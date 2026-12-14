@@ -1,0 +1,623 @@
+# Wivah — API Design Document (ADD)
+
+**Document version:** 1.8  
+**API style:** REST  
+**Backend:** NestJS  
+**API specification:** Swagger / OpenAPI  
+**Status:** Updated working baseline; verify against original PDF before production API PDF
+
+> Reconstructed from project decisions available in the conversation. This is not a verbatim conversion of the original API PDF and endpoint details must be validated before implementation.
+
+## 1. Purpose
+
+Describe REST API conventions, authentication, authorization, major endpoint groups and critical workflow contracts for Wivah.
+
+## 2. API principles
+
+- REST over HTTPS.
+- JSON request and response bodies unless an upload is performed directly to object storage.
+- Backend is authoritative for validation, business rules and authorization.
+- Document endpoints using Swagger/OpenAPI.
+- Use consistent error responses and HTTP status codes.
+- Use pagination for list/search endpoints.
+- Do not return raw session tokens in JSON when using secure cookie sessions.
+
+## 3. Authentication
+
+Use secure session-based authentication.
+
+Cookie guidance:
+- `HttpOnly`
+- `Secure` in production
+- appropriate `SameSite`
+- suitable expiry and rotation/revocation rules
+
+Apply CSRF protection appropriate to the cookie-authentication design.
+
+### Illustrative endpoint groups
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/register` | Register account |
+| POST | `/auth/login` | Sign in |
+| POST | `/auth/logout` | End session |
+| GET | `/auth/session` | Get current session/user |
+| POST | `/auth/verify` | Complete configured verification |
+
+Exact request/response fields and verification mechanism remain to be confirmed.
+
+## 4. User endpoints
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/users/me` | Get current user |
+| PATCH | `/users/me` | Update permitted account details |
+| GET | `/users/me/profiles` | List profiles accessible to current user |
+
+## 5. Profile endpoints
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/profiles` | Create a profile |
+| GET | `/profiles/:profileId` | Get a profile subject to access rules |
+| PATCH | `/profiles/:profileId/draft` | Update a draft |
+| POST | `/profiles/:profileId/revisions` | Create a new revision |
+| POST | `/profiles/:profileId/submit` | Submit current revision for review |
+| GET | `/profiles/:profileId/revisions` | List authorised revision history |
+
+An edit to an approved profile must create a new revision. It must not mutate the currently published revision.
+
+## 6. Profile access and guardian endpoints
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/profiles/:profileId/access-requests` | Request profile access |
+| POST | `/profiles/:profileId/access-requests/:requestId/approve` | Grant access after owner consent |
+| GET | `/profiles/:profileId/access` | List authorised access grants |
+| DELETE | `/profiles/:profileId/access/:accessId` | Revoke access |
+
+The backend must validate the actor's authority and record consent/authorization. Access types include `OWNER`, `GUARDIAN`, `EDITOR` and `VIEWER`.
+
+## 7. Photo upload endpoints
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/profiles/:profileId/photos/upload-url` | Request short-lived signed upload URL |
+| POST | `/profiles/:profileId/photos/confirm` | Confirm upload and persist metadata |
+| DELETE | `/profiles/:profileId/photos/:photoId` |
+| POST | `/admin/photos/:photoId/approve` |
+| POST | `/admin/photos/:photoId/reject` | Remove photo where permitted |
+
+The browser uploads bytes directly to the private R2 bucket using the signed URL. The backend validates permissions and stores metadata. Read URLs must be short-lived and issued only after access checks.
+
+## 8. Search and discovery
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/profiles/search` | Search eligible profiles |
+| GET | `/profiles/:profileId/public` | Retrieve only fields permitted for the caller |
+
+Search must return only approved, published profiles that satisfy profile status and visibility rules. Apply pagination and validate filter inputs. Do not rely on frontend filtering to protect private data.
+
+## 9. Interests and shortlists
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/interests` | Express interest |
+| GET | `/interests/received` | List received interests |
+| GET | `/interests/sent` | List sent interests |
+| POST | `/interests/:interestId/accept` | Accept interest |
+| POST | `/interests/:interestId/reject` | Reject interest |
+| POST | `/interests/:interestId/withdraw` | Withdraw sent interest |
+| POST | `/shortlists` | Add a profile to shortlist |
+| DELETE | `/shortlists/:profileId` | Remove a profile from shortlist |
+
+Prevent duplicate active interests for the same profile pair, including reverse-direction duplicates.
+
+## 10. Admin moderation endpoints
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/admin/approvals` | List pending submissions |
+| GET | `/admin/approvals/:revisionId` | Review a submission |
+| POST | `/admin/approvals/:revisionId/approve` | Approve revision |
+| POST | `/admin/approvals/:revisionId/reject` | Reject revision |
+| POST | `/admin/approvals/:revisionId/request-changes` | Request corrections |
+| POST | `/admin/profiles/:profileId/suspend` | Suspend profile |
+| POST | `/admin/profiles/:profileId/unpublish` | Remove from discovery |
+| POST | `/admin/profiles/:profileId/restore` | Restore eligible profile |
+
+Administrative endpoints require server-side admin authorization and audit logging. Admin accounts should use MFA.
+
+## 11. Consent and notifications
+
+Illustrative endpoint group:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/consents` | List consent records visible to caller |
+| POST | `/consents` | Record consent |
+| POST | `/consents/:consentId/withdraw` | Withdraw consent |
+| GET | `/notifications` | List notifications |
+| POST | `/notifications/:notificationId/read` | Mark notification read |
+
+## 12. Authorization rules
+
+Every protected endpoint must verify:
+
+1. The user has a valid active session.
+2. The user account is in an allowed status.
+3. The user's role permits the operation.
+4. The user has the required access to the specific profile.
+5. The requested profile/revision is in a state that permits the operation.
+6. Visibility and consent rules permit the requested data to be returned.
+
+Do not rely on hidden UI controls as an authorization mechanism.
+
+## 13. Response and error conventions
+
+Use a consistent JSON response envelope. A possible convention is:
+
+```json
+{
+  "data": {},
+  "meta": {}
+}
+```
+
+A possible error structure is:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The request could not be processed.",
+    "details": []
+  }
+}
+```
+
+These are proposed conventions to standardise in the implementation; confirm them against the original API document before coding.
+
+Use appropriate HTTP status codes, including:
+- `200` successful read/update.
+- `201` resource created.
+- `204` successful operation with no response body.
+- `400` invalid request.
+- `401` unauthenticated.
+- `403` authenticated but not permitted.
+- `404` resource not found or intentionally undisclosed.
+- `409` state or uniqueness conflict.
+- `422` semantic validation failure, if adopted consistently.
+- `429` rate limit exceeded.
+- `500` unexpected server error.
+
+## 14. Validation and security
+
+- Validate all request bodies, parameters and query strings on the server.
+- Apply rate limits to login, verification and interest submission.
+- Avoid exposing internal stack traces.
+- Never log passwords, OTPs, session secrets or signed URLs.
+- Apply safe file type, size and upload validation.
+- Use short-lived signed storage URLs.
+- Ensure shared links do not bypass profile visibility rules.
+- Audit administrative decisions and sensitive access changes.
+
+## 15. Transactional workflows
+
+### Approval
+
+Approval should run as a transaction:
+1. Verify the revision is awaiting review.
+2. Record the decision and reviewer.
+3. Mark the revision approved.
+4. Update the profile's `published_revision_id`.
+5. Update profile status as appropriate.
+6. Write an outbox/notification event.
+
+If the transaction fails, the published revision must remain unchanged.
+
+### Notifications
+
+Persist notification/outbox work so provider outages do not undo the underlying business transaction. Delivery jobs should be retryable and idempotent.
+
+## 16. NestJS module organisation
+
+```text
+apps/api/src/
+├── auth/
+├── users/
+├── profile-access/
+├── profiles/
+├── profile-revisions/
+├── photos/
+├── approvals/
+├── consent/
+├── search/
+├── interests/
+├── notifications/
+├── admin/
+├── audit/
+└── common/
+```
+
+Each module should own its DTOs, controllers, services and persistence integration as appropriate. Keep business logic out of controllers.
+
+## 17. Testing
+
+- Unit-test validation and business rules.
+- Integration-test database constraints and transactions.
+- Test authorization for every role and profile-access type.
+- End-to-end test registration, profile submission, approval, search and interest workflows.
+- Test signed upload/read URL expiry and access controls.
+- Test rate limiting and error handling.
+
+## 18. Open API decisions
+
+- Exact endpoint paths and versioning convention.
+- Exact request and response schemas.
+- Registration and verification fields.
+- Search filter and sort contract.
+- Whether shortlist is represented by a dedicated table/API or another model.
+- Exact error envelope and validation status conventions.
+- Public profile route and shared-link behaviour.
+- Idempotency strategy for sensitive write operations.
+
+## 19. Related documents
+
+- `../01-product/PRD.md`
+- `../02-architecture/SDAD.md`
+- `../03-database/DDD.md`
+
+---
+
+# Approved MVP API contract decisions — v1.1
+
+**Decision status:** Approved working baseline on 12 December 2026.
+
+## 19. Base path and conventions
+
+- Base path: `/api/v1`.
+- Transport: HTTPS.
+- REST resources and JSON bodies.
+- Secure session-cookie authentication; do not return raw session tokens in JSON.
+- Swagger/OpenAPI is the API contract and documentation source.
+- Use backend DTO validation for all inputs.
+- Use page-based pagination for the MVP.
+- Direct-to-R2 uploads are the exception to JSON body transfer.
+
+## 20. Response envelope
+
+Successful responses use:
+
+```json
+{
+  "data": {},
+  "meta": {}
+}
+```
+
+For paginated responses:
+
+```json
+{
+  "data": [],
+  "meta": {
+    "page": 1,
+    "pageSize": 20,
+    "totalItems": 0,
+    "totalPages": 0
+  }
+}
+```
+
+The default page size is 20 and the maximum page size is 100 unless an endpoint documents a stricter limit.
+
+## 21. Error envelope
+
+Use a consistent error shape:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The request could not be processed.",
+    "details": []
+  }
+}
+```
+
+Do not expose stack traces, database errors, secrets or sensitive internal implementation details. Validation details should identify the invalid field without echoing sensitive values.
+
+## 22. HTTP status conventions
+
+| Status | Meaning |
+|---|---|
+| `200` | Successful read or update |
+| `201` | Resource created |
+| `204` | Successful operation with no response body |
+| `400` | Malformed or invalid request |
+| `401` | Authentication required or session invalid |
+| `403` | Authenticated but not authorised |
+| `404` | Resource not found or intentionally undisclosed |
+| `409` | Conflict with current state or uniqueness rule |
+| `422` | Semantically invalid request, where adopted consistently |
+| `429` | Rate limit exceeded |
+| `500` | Unexpected server error |
+
+## 23. Endpoint naming baseline
+
+All routes below are relative to `/api/v1`.
+
+### Authentication
+
+| Method | Path |
+|---|---|
+| POST | `/auth/register` |
+| POST | `/auth/login` |
+| POST | `/auth/logout` |
+| GET | `/auth/session` |
+| POST | `/auth/verify-otp` |
+| POST | `/auth/resend-otp` |
+
+MVP registration accepts full name, required email, optional mobile number, and user type (`BRIDE`, `GROOM`, `PARENT_GUARDIAN`). Email is the only OTP channel in MVP; mobile is optional and unverified.
+
+### Users and profiles
+
+| Method | Path |
+|---|---|
+| GET | `/users/me` |
+| PATCH | `/users/me` |
+| GET | `/users/me/profiles` |
+| POST | `/profiles` |
+| GET | `/profiles/:profileId` |
+| PATCH | `/profiles/:profileId/draft` |
+| POST | `/profiles/:profileId/revisions` |
+| POST | `/profiles/:profileId/submit` |
+| GET | `/profiles/:profileId/revisions` |
+| GET | `/profiles/search` |
+
+Search and profile detail responses must enforce profile visibility and field-level privacy rules on the server.
+
+### Guardian access and consent
+
+| Method | Path |
+|---|---|
+| POST | `/profiles/:profileId/access-requests` |
+| POST | `/profiles/:profileId/access-requests/:requestId/approve` |
+| POST | `/profiles/:profileId/access-requests/:requestId/reject` |
+| GET | `/profiles/:profileId/access` |
+| DELETE | `/profiles/:profileId/access/:accessId` |
+
+Only the profile owner or another explicitly authorised actor may grant or revoke access. Every grant must have a corresponding consent record.
+
+### Photos
+
+| Method | Path |
+|---|---|
+| POST | `/profiles/:profileId/photos/upload-url` |
+| POST | `/profiles/:profileId/photos/confirm` |
+| PATCH | `/profiles/:profileId/photos/order` |
+| DELETE | `/profiles/:profileId/photos/:photoId` |
+| POST | `/admin/photos/:photoId/approve` |
+| POST | `/admin/photos/:photoId/reject` |
+
+MVP policy: JPEG, PNG and WebP; maximum 5 MB per image; maximum 10 photos per profile. Upload and read URLs are short-lived. The bucket remains private. Photo metadata is associated with a profile revision and separate processing/moderation states. The server verifies actual file content and upload ownership; clients cannot set object keys or lifecycle states. Incomplete uploads expire after 24 hours and are removed by a daily cleanup job. Processing and moderation behaviour is specified in `../11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`.
+
+Admin photo review endpoints require the `ADMIN` role, record the decision and reviewer in the audit trail, and require a reason for rejection. The approve/reject actions are idempotent only when repeated with the same final decision; conflicting decisions must be rejected or explicitly handled by the service.
+
+### Interests and shortlists
+
+| Method | Path |
+|---|---|
+| POST | `/interests` |
+| GET | `/interests/received` |
+| GET | `/interests/sent` |
+| POST | `/interests/:interestId/accept` |
+| POST | `/interests/:interestId/reject` |
+| POST | `/interests/:interestId/withdraw` |
+| POST | `/shortlists` |
+| DELETE | `/shortlists/:profileId` |
+
+### Admin moderation
+
+| Method | Path |
+|---|---|
+| GET | `/admin/approvals` |
+| GET | `/admin/approvals/:revisionId` |
+| POST | `/admin/approvals/:revisionId/approve` |
+| POST | `/admin/approvals/:revisionId/reject` |
+| POST | `/admin/approvals/:revisionId/request-changes` |
+| POST | `/admin/profiles/:profileId/suspend` |
+| POST | `/admin/profiles/:profileId/unpublish` |
+| POST | `/admin/profiles/:profileId/restore` |
+
+Rejection, change requests, suspension and restoration require a reason. Decisions must be written to approval history and audit logs.
+
+### Notifications and consent
+
+| Method | Path |
+|---|---|
+| GET | `/notifications` |
+| POST | `/notifications/:notificationId/read` |
+| GET | `/consents` |
+| POST | `/consents` |
+| POST | `/consents/:consentId/withdraw` |
+
+## 24. Authentication, privacy and authorisation
+
+- Use secure, HttpOnly session cookies with Secure in production and appropriate SameSite configuration.
+- Apply CSRF protection appropriate to the cookie-based design.
+- Validate active account status and role on every protected request.
+- Validate profile-level access for every profile operation.
+- Enforce `PUBLIC`, `REGISTERED_USERS` and `PRIVATE` visibility server-side.
+- Do not expose phone, email, full address or family contact details by default.
+- Guardian grants require explicit owner approval and must be revocable.
+- Rate-limit login, OTP/resend and interest submission.
+- Do not log passwords, OTPs, session secrets or signed URLs.
+
+## 25. OpenAPI and shared types
+
+NestJS DTOs and Swagger/OpenAPI define the API contract. Generate frontend API types/client definitions from the OpenAPI specification where practical. `packages/shared` may contain stable domain-independent shared types, but frontend code must not import Prisma models.
+
+## 26. Workflow transaction requirements
+
+Profile approval must atomically:
+1. Verify the revision is pending review.
+2. Record reviewer, decision and reason where applicable.
+3. Mark the revision approved.
+4. Update the profile's `published_revision_id`.
+5. Update profile status as appropriate.
+6. Persist an outbox event for notifications.
+
+If the transaction fails, the previously published revision remains unchanged.
+
+## 27. Remaining API implementation details
+
+Before endpoint coding, define exact DTO schemas, field constraints, sort/filter allowlists, OTP expiry and retry policy, session expiry/rotation, idempotency for sensitive operations, upload confirmation checks and exact admin permission matrix.
+
+
+## Profile DTO and validation alignment (proposed)
+
+The profile API is organised around the ten sections in `Wivah_Profile_Field_Specification_v1.0.md`. Draft save endpoints may accept incomplete data; submit endpoints validate all required and conditional fields on the server. The required submission fields proposed for MVP are `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode` and `city`. The server enforces the adult-only rule (18+), enum membership, maximum lengths, array limits, conditional `Other` descriptions and min/max consistency.
+
+Recommended endpoint shape (align names with the existing endpoint inventory before implementation):
+
+- `POST /api/v1/profiles` — create a draft profile.
+- `GET /api/v1/profiles/me` — retrieve the caller's authorised profile and draft state.
+- `PATCH /api/v1/profiles/me/revisions/current` — save draft section data.
+- `POST /api/v1/profiles/me/revisions/current/submit` — validate and submit the revision for review.
+- `GET /api/v1/profiles/{profileId}` — return only the viewer-authorised projection of the published revision.
+
+Do not accept `objectKey`, moderation status, processing status, approval status, owner identity or published revision ID as client-controlled fields. Photo upload uses a server-issued upload authorization; completion is verified server-side.
+
+## Response privacy shaping
+
+The API must produce viewer-specific DTOs. Apply the same authorization and field filtering to search cards, profile details, recommendations, shared links, image URLs and any exports. Never serialize the persistence entity directly. Public responses must not include date of birth, email, phone, exact address, family contact details, partner preferences, guardian records or consent records. Registered-user responses still omit contact information by default. Contact details require a separate authorised and auditable sharing flow.
+
+A shared profile URL is only a locator; it does not grant access. `PRIVATE` profiles are not discoverable. `REGISTERED_USERS` requires an authenticated eligible account. `PUBLIC` exposes only the approved public projection and approved photos explicitly enabled for public preview.
+
+**Decision status:** Approved profile-field enums, optionality and validation rules are specified in the Profile Field Specification and its approved-decision section. Finalise the exact catalogue provider and field-visibility policy before production OpenAPI generation and migrations.
+
+
+
+## Approved profile-field API decisions — 12 December 2026
+
+The profile DTOs and OpenAPI schema must implement these approved rules:
+
+- Accept the gender enum `WOMAN`, `MAN`, `NON_BINARY`, `SELF_DESCRIBED`, `PREFER_NOT_TO_SAY`; `genderDescription` is required only for `SELF_DESCRIBED`.
+- Accept marital status `NEVER_MARRIED`, `DIVORCED`, `WIDOWED`, `SEPARATED`, `OTHER`; the corresponding description is required for `OTHER`.
+- Religion/community, education, career and family fields are optional and may be omitted from draft and submission payloads.
+- Income is an optional band, not an exact numeric salary. Initial India bands are below 3 LPA, 3–5, 5–10, 10–20, 20–30, 30–50, 50 LPA+, and `PREFER_NOT_TO_SAY`. `incomeCurrency` is `INR` in the initial MVP (ISO 4217 representation).
+- Location payloads use country/state/city catalogue identifiers where available; country code uses ISO 3166-1 alpha-2. The selected catalogue source is a configuration decision still pending.
+- Mother tongue accepts multiple language IDs; at most one can be marked primary. Reject duplicate language IDs and multiple primary selections.
+- Photo upload is not required to create or submit a profile. The publish/approval workflow must prevent public discoverability until at least one photo is approved for the published revision.
+- Profile DTOs contain `displayName`; do not add a legal-name field to the matrimonial profile API in the MVP. Account registration name remains separate.
+
+The privacy projection remains independently enforced. API DTO acceptance does not grant read access to any field.
+
+## Approved privacy API decisions — 12 December 2026
+
+The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
+
+## Registration and OTP contact rule
+
+MVP registration requests must contain a valid `email`; `mobileNumber` is optional. Send the verification/login OTP to the email address through Resend and verify it before account activation. Authentication is passwordless; no password is required. Mobile is unverified in MVP and must not be accepted as an OTP channel, login identifier or recovery route. SMS/mobile OTP is deferred to Phase 2.
+
+
+## Authentication API decisions — approved 2026-12-12
+
+Authentication is passwordless email OTP in MVP, delivered through Resend. Registration/login requires email; mobile is optional and unverified. OTP challenge validity is 5 minutes; resend cooldown is 60 seconds; verification attempts are capped at five per challenge. Initial limits are five sends per contact per rolling hour and 20 per IP per rolling hour, plus risk-based throttling. Sessions allow multiple devices, idle-expire after 30 minutes and have a 7-day absolute maximum lifetime. Provide current-session logout and logout-all, plus session listing/revocation. Recovery supports a verified secondary contact or audited admin-assisted recovery. Suggested endpoints and security requirements are in `07-authentication/Authentication_Session_Specification_v1.0.md`; reconcile endpoint names with the OpenAPI contract before implementation.
+
+
+## Approved decision — Admin role model (2026-12-12)
+
+Admin endpoints in the MVP require the `ADMIN` role and backend-enforced authorization. Do not expose separate Super Admin or Support Admin role checks or APIs. Sensitive actions must be authenticated, authorised, reasoned where applicable, and audit logged. Admin MFA is mandatory.
+
+
+
+## Approved decision — Profile discovery approach (2026-12-13)
+
+Wivah MVP will provide **both manual search and preference-based recommendations**:
+
+- **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
+- **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
+- These are two complementary discovery experiences, not mutually exclusive modes.
+- All results must respect profile approval/publication status, field-level privacy rules, visibility settings, access permissions and user/account status.
+- Search and recommendation responses must use privacy-safe response projections; the frontend must not receive hidden fields and merely conceal them in the UI.
+
+**Scope boundary:** the high-level product choice is approved. Exact filters, filter combinations, ranking/scoring, recommendation refresh cadence, exclusions, pagination/sorting and any paid/boosted placement rules are not yet approved and must be specified before implementation. No AI/ML matching is implied by this decision.
+
+
+## Approved decision — Search filters, location and sorting (2026-12-13)
+
+The following manual-search behaviours are approved for the Wivah MVP:
+
+- **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
+- **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
+- **Sorting:** the MVP offers **Recommended**, **Recently Joined**, **Age: Low to High**, and **Age: High to Low**. Recommended is the default sort for the recommendation experience; manual search may use the user's selected sort, with a documented deterministic tie-breaker.
+- **Filter scope:** basic filters include age range, gender, country/state/city and marital status. Additional structured filters include religion, community, mother tongue, height range, education, profession/employment status and optional advanced filters such as income, lifestyle and family attributes, subject to the approved profile fields and privacy rules.
+- **Eligibility and privacy:** all search modes return only profiles eligible for discovery. The backend enforces approval/publication state, visibility, section privacy, authentication/access rules and photo visibility. Search must not reveal private profile fields.
+- **No ranking algorithm is approved by this decision:** the Recommended sort and automatic recommendation experience still require a separate, explicit ranking/matching specification. Until then, do not invent compatibility scores, AI/ML ranking, paid boosts or hidden prioritisation.
+
+
+
+## Approved decision — Matching API behaviour (2026-12-13)
+
+The recommendation endpoint returns eligible published profiles ranked using the user's saved partner preferences. Each preference criterion supports an explicit `MANDATORY` or `FLEXIBLE` mode. Mandatory criteria are applied as hard eligibility filters; flexible criteria contribute to the weighted score.
+
+The initial score weights are: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, and height 5. Return a match percentage based on preference alignment and, where useful, a concise explanation of matched criteria. Do not describe the percentage as probability of relationship success.
+
+A small freshness bonus may be used as a configurable ranking adjustment after hard filters; it must not override mandatory preferences. Exact bonus magnitude is a configuration/calibration detail, not yet fixed. Incomplete approved profiles may be returned with a lower confidence/quality treatment; absent data must not be counted as a match.
+
+For the recommendation feed, exclude profiles viewed by the requesting user within the preceding 30 days. This suppression applies only to automatic recommendations, not explicit manual search. All endpoints must enforce publication, visibility, consent and authorization checks server-side.
+
+
+## Approved MVP decision: Recommendation behaviour v1.0
+
+**Status:** APPROVED
+
+The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+
+- Calculate a normalised weighted score out of 100.
+- Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
+- Treat missing candidate data as unknown, not as a mismatch. Omit unavailable criteria from the score denominator and renormalise the remaining applicable weights.
+- Apply a freshness bonus of up to 3 points after the base compatibility score; cap the final displayed score at 100.
+- Show the top three matching reasons alongside the score. Reasons must be based only on known, matching data and must not reveal private fields.
+- Recalculate recommendations when the user's profile or partner preferences change, and run a scheduled nightly refresh.
+- Cache recommendation results for 15 minutes. Invalidate affected cached results when relevant profile or preference data changes.
+- The score communicates alignment with stated preferences. It must not be described as a prediction of relationship or marriage success.
+
+The previously approved category weights remain: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, and height 5 (total 100).
+
+Implementation notes: the exact mathematical curve within each category, the freshness decay schedule, tie-breaking order, and cache invalidation key strategy are engineering details to be specified and tested during implementation. They must preserve the approved behaviours above. A missing value must never be silently converted into a negative match.
+
+
+## Revision note — 2026-12-13
+
+This document is updated to include the approved Recommendation Behaviour v1.0 rules. See `../09-discovery/Recommendation_Behaviour_Specification_v1.0.md` for the authoritative operational specification.
+
+
+## Approved API decision — email-only OTP delivery (2026-12-13)
+
+- OTP request DTOs require email for MVP; mobile number is optional profile/contact data only.
+- OTP request/verify/resend endpoints operate on email channel only in MVP.
+- Do not expose an SMS channel selector or mobile OTP endpoint in MVP.
+- Delivery status and provider message identifiers are internal; public API responses must not expose provider secrets or unnecessary provider internals.
+- Resend webhook endpoint must verify the provider signature, deduplicate event IDs, tolerate out-of-order events and update internal delivery state.
+- Delivery failures must not activate accounts. Return a neutral retryable response without disclosing provider internals; apply existing OTP cooldown and rate limits.
+- Keep a provider adapter boundary for Phase 2 SMS, but do not expose or enable SMS until separately approved.

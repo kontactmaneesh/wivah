@@ -1,0 +1,22 @@
+{
+  "name": "wivah",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.9.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,green \"npm run dev --workspace=@wivah/web\" \"npm run start:dev --workspace=@wivah/api\"",
+    "build": "npm run build --workspaces --if-present",
+    "dev:web": "npm run dev --workspace=@wivah/web",
+    "dev:api": "npm run start:dev --workspace=@wivah/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

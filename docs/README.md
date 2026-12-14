@@ -1,0 +1,126 @@
+# Wivah Documentation
+
+This folder contains the product and engineering documentation for Wivah. Keep all project documentation under this directory.
+
+## Document structure
+
+```text
+docs/
+├── 01-product/
+│   └── PRD.md
+├── 02-architecture/
+│   └── SDAD.md
+├── 03-database/
+│   └── DDD.md
+├── 04-api/
+│   └── ADD.md
+├── 05-profile-specification/
+│   └── Wivah_Profile_Field_Specification_v1.0.md
+├── 06-privacy/
+│   └── Wivah_Privacy_Matrix_v1.0.md
+├── 07-authentication/
+│   ├── Authentication_Decisions_v1.0.md
+│   └── Authentication_Session_Specification_v1.0.md
+├── 09-discovery/
+│   └── Discovery_and_Matching_Decisions_v1.1.md
+└── README.md
+```
+
+## Core documents
+
+| Folder | File | Purpose |
+|---|---|---|
+| `01-product` | `PRD.md` | Product requirements and scope |
+| `02-architecture` | `SDAD.md` | System design and architecture |
+| `03-database` | `DDD.md` | Database design and data model |
+| `04-api` | `ADD.md` | API design and contracts |
+
+## Supporting specifications
+
+- `05-profile-specification/`: approved profile sections, fields, types and validation rules.
+- `06-privacy/`: approved MVP profile visibility, viewer projections, photo-preview and moderator-access rules.
+
+## Decision status — 12 December 2026
+
+- Profile-field decisions: **Approved**.
+- Privacy matrix: **Approved for MVP**.
+- PRD, SDAD, DDD and ADD: updated to reflect both approved decision sets.
+- Authentication and session baseline: **Approved for MVP**; delivery provider and operational retention details remain to be selected.
+- Operational backup/restore and incident targets: **Still open**.
+
+These documents are working drafts reconstructed from project decisions in the conversation; they have not been verified line-by-line against the original PDFs. Update relevant documents together whenever an approved product or technical decision changes.
+
+
+## Authentication decision recorded
+
+Registration and login use email OTP only through Resend. Email verification is required; mobile is optional and unverified in MVP. SMS/mobile OTP is deferred to Phase 2. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+
+## Authentication baseline — 12 December 2026
+
+Passwordless OTP login is approved. MVP registration/login requires verified email and uses Resend; mobile is optional and unverified. SMS/mobile OTP is deferred to Phase 2. OTP validity is 5 minutes; resend cooldown 60 seconds; maximum five attempts per challenge; initial send limits five per contact/hour and 20 per IP/hour plus risk controls. Multiple concurrent devices are allowed. Sessions idle-expire after 30 minutes and have a 7-day absolute lifetime. Current-device and all-device logout are supported. Recovery uses a verified secondary contact or audited admin-assisted recovery. See `07-authentication/`.
+
+Keep this README and all affected core documents updated whenever a project decision is approved. Proposed defaults must remain labelled as proposals until user approval.
+
+
+## Latest approved decision — Admin roles
+
+As of 2026-12-12, Wivah MVP uses only one admin role: `ADMIN`. `SUPER_ADMIN` and `SUPPORT_ADMIN` are excluded from the initial release. See `08-admin/Admin_Roles_and_Permissions_v1.0.md`.
+
+
+
+## Latest approved decision — Discovery approach
+
+As of 2026-12-13, Wivah MVP will support **both manual profile search and preference-based recommended matches**. Exact filters, matching/ranking logic, sorting and refresh behaviour remain open. All discovery responses must enforce approval, publication, privacy and access rules server-side. See `09-discovery/Discovery_and_Matching_Decisions_v1.0.md`.
+
+
+## Latest approved discovery decisions — 2026-12-13
+
+- Manual search and automatic recommendations are both included in the MVP.
+- Catalogue/set-valued search filters support multiple selections. Values within one filter use OR semantics; separate filter categories use AND semantics.
+- Wivah MVP is India-only. Location data follows State/UT → District → Sub-district → Locality (with India as the sole enabled country); PIN code is separate.
+- Sort options are Recommended, Recently Joined, Age: Low to High and Age: High to Low.
+- The exact recommendation ranking/scoring algorithm remains pending and must be specified separately.
+
+When a decision is approved, update every affected document and increment its document version. Keep proposed and pending items clearly distinguished from approved decisions.
+
+
+## Latest approved decision — Recommended matching (2026-12-13)
+
+- Users choose `MANDATORY` or `FLEXIBLE` for each supported partner preference.
+- Weighted score out of 100: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, height 5.
+- A small configurable freshness bonus is approved; its numeric magnitude remains open for calibration and cannot override mandatory criteria.
+- Incomplete approved profiles may appear with a lower confidence/quality treatment.
+- Previously viewed profiles are suppressed from automatic recommendations for 30 days, but remain discoverable through manual search.
+- Display the compatibility percentage as preference alignment, not relationship-success prediction.
+- Matching remains a module within the NestJS modular monolith.
+
+See `09-discovery/Discovery_and_Matching_Decisions_v1.0.md` (document version 1.2).
+
+
+## Decision history — 2026-12-13
+
+- **APPROVED — Recommendation Behaviour v1.0:** normalised weighted score; mandatory preferences selected by the user; missing data excluded from denominator rather than treated as mismatch; freshness bonus up to 3 points; top three match explanations; recalculate on profile/preference changes; nightly refresh; 15-minute cache with relevant invalidation. See `09-discovery/Recommendation_Behaviour_Specification_v1.0.md`.
+
+
+## Reference data
+
+- Approved India-only catalogue direction and governance: `10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
+- International location catalogues and GeoNames are out of scope for MVP.
+- LGD, Census of India and NCO 2015 source directions are subject to the verification gates documented in the specification.
+
+## Documentation package v2.2
+
+This package records the approved India-only reference-data direction. It does not close the separate open workstreams for SMS delivery, retention/deletion, operations or MVP contact exchange. Photo operations are specified in the v2.4 release.
+
+
+## Documentation package v2.3 — email-only OTP MVP (2026-12-13)
+
+This release supersedes the earlier either-email-or-mobile authentication channel decision for MVP. Resend is selected for email OTP. Mobile is optional and unverified; SMS delivery/mobile OTP are deferred to Phase 2. The delivery lifecycle, outbox, webhook, retry and failure requirements are documented in `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+The following workstreams remain open: SMS provider selection/compliance for Phase 2; data retention/deletion; backup/restore and incident operations; MVP contact exchange.
+
+
+## Documentation package v2.4 — MVP photo operations (2026-12-13)
+
+This release adds the approved MVP photo lifecycle, processing/moderation states, Admin checklist, retry behaviour and 24-hour incomplete-upload cleanup. See `11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`. General data retention/deletion remains deferred.
