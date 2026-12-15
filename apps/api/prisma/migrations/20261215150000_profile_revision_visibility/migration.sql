@@ -122,3 +122,4 @@ ALTER TABLE "profile_revisions" ADD CONSTRAINT "profile_revisions_profileId_fkey
 
 -- AddForeignKey
 ALTER TABLE "profile_section_visibilities" ADD CONSTRAINT "profile_section_visibilities_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+

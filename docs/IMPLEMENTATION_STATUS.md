@@ -21,7 +21,14 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 ## Still to verify locally
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
-- The profile/revision migration has not yet been applied in this workspace; the SQL was generated from the before/after Prisma schemas. Database-backed endpoint behavior and insertion of the six seed profiles still need local PostgreSQL.
+- The landing-page guest search and public-summary UI still use sample content and need to be connected to the verified API routes.
+
+## Verified locally
+
+- Applied migration `20261215150000_profile_revision_visibility` to local `wivah_dev`; Prisma reported the schema is in sync.
+- Ran `npm run db:seed --workspace=@wivah/api`; six fictional public profiles were inserted (three Bride, three Groom).
+- Manually checked guest search: Bride search returned three profiles, Groom + Kochi returned one, and Bride + age 24–32 + `engineer` returned one.
+- Manually checked a public-summary response; it returned only the public projection and did not include date of birth.
 
 ## Pending product decisions to revisit
 
@@ -29,10 +36,9 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Start local PostgreSQL and apply the profile/revision migration.
-2. Run `npm run db:seed --workspace=@wivah/api` to insert the local demo profiles, then verify guest search and public summaries against PostgreSQL.
-3. Connect the landing-page guest search and profile-summary UI to these API routes.
-4. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
+1. Connect the landing-page guest search and profile-summary UI to these API routes, replacing the sample content.
+2. Review the guest flow in the browser, including loading, empty, and error states.
+3. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
 
 ## Tracking rule
 
