@@ -1,5 +1,6 @@
 import { Icon } from './Icon';
 import type { PreviewAction } from '../dashboard.types';
+import { Link } from 'react-router-dom';
 
 interface DashboardHeaderProps {
   query: string;
@@ -13,10 +14,10 @@ interface DashboardHeaderProps {
 export function DashboardHeader({ query, onQueryChange, onMenuToggle, onScrollToNotifications, onPreviewAction, menuOpen }: DashboardHeaderProps) {
   return (
     <header className="topbar">
-      <a className="brand" href="#dashboard" aria-label="Wivah dashboard">
+      <Link className="brand" to="/" aria-label="Wivah public homepage">
         <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
         <span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span>
-      </a>
+      </Link>
       <label className="global-search">
         <Icon name="search" size={17} />
         <input type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search sample matches by name, city or profession…" aria-label="Search sample matches by name, city or profession" />
