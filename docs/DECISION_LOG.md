@@ -11,6 +11,20 @@
 - **Pending review before broader public launch:** decide how guest search should include public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender. Under the MVP Bride/Groom-only selector, neither option returns these profiles; direct public profile URLs remain available under the normal privacy rules.
 - Details are maintained in the PRD, architecture, API design and privacy matrix.
 
+## 2026-12-15 — Email OTP signup experience (APPROVED)
+
+- Signup collects email only; the user enters a six-digit OTP before account activation.
+- After successful registration verification, route to the current member dashboard at `/dashboard`.
+- The current dashboard is a sample-data preview. Profile setup/onboarding after verification is deferred and must be decided as a later flow.
+- Email OTP is the only MVP authentication channel; mobile/SMS remains deferred as recorded in the authentication decisions.
+- Full authentication requirements and policy: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+## 2026-12-15 — Local dashboard demo access (APPROVED)
+
+- Keep email OTP as the only real-user signup/login flow; do not authenticate users by email address alone.
+- Provide a labeled local development preview for the sample member dashboard without creating an account or session.
+- Make the demo preview route available only in development builds and redirect from it in production.
+
 ## 2026-12-13 — Recommendation behaviour v1.0 (APPROVED)
 
 - User-approved: normalised weighted score out of 100.

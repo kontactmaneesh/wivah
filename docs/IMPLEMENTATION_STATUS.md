@@ -21,8 +21,19 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Still to verify locally
 
-- Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
+- Real Resend email delivery and the full OTP journey have not yet been verified because local Resend credentials are not configured.
+- Visually review the signup and OTP screens in the browser, including narrow/mobile layouts and loading/error states.
 - Visually review the connected guest flow in a browser, including loading, empty, error, pagination, and responsive states.
+
+## Implemented locally, not yet pushed
+
+- Replaced the placeholder signup/login pages with an email-only form and six-digit OTP verification step.
+- Connected request, resend, and verify actions to the existing API; added the 60-second resend countdown, code input validation, accessible status/error messages, and credentialed verification requests for the HttpOnly session cookie.
+- Successful registration or login routes to the current `/dashboard`; profile setup remains deferred per the approved MVP decision.
+- Fixed the OTP request failure caused by Prisma trying to decode PostgreSQL advisory-lock `void` results; all auth, email-delivery, and webhook lock paths now return a Prisma-supported value.
+- Generated the local OTP HMAC and email-outbox encryption secrets in the ignored `apps/api/.env` file; Resend API key and sender address still need to be configured before delivery can be verified.
+- Added a local-only `/demo/dashboard` preview entry from login/signup. It displays a clear demo notice, creates no user/session, and redirects away in production; real authentication remains email OTP.
+- Web production build and `git diff --check` passed. End-to-end delivery remains blocked on local Resend configuration.
 
 ## Verified locally
 
@@ -37,11 +48,13 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 ## Pending product decisions to revisit
 
 - Pending review before broader public launch: guest-search discoverability for public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender.
+- Revisit whether new members should complete profile setup/onboarding after email verification. Current MVP decision is to send them to `/dashboard`; profile setup is deferred.
 
 ## Next steps
 
 1. Complete a browser visual review of guest search and public summaries; fix any issues found.
-2. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
+2. Configure local Resend/OTP secrets and verify the complete signup/login email flow.
+3. Revisit profile setup/onboarding after the initial dashboard destination is in place.
 
 ## Tracking rule
 

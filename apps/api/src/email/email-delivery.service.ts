@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { EmailDeliveryStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from './outbox-payload-cipher.service';
 import {
   EMAIL_PROVIDER,
@@ -259,9 +260,7 @@ export async function lockProviderMessageId(
   tx: Prisma.TransactionClient,
   providerMessageId: string,
 ): Promise<void> {
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${providerMessageId}, 0))`,
-  );
+  await acquireAdvisoryTransactionLock(tx, providerMessageId);
 }
 
 function classifyFailure(error: unknown): EmailProviderError {

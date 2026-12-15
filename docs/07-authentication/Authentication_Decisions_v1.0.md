@@ -3,6 +3,7 @@
 ## Approved registration rule
 
 - MVP registration and login use **email OTP only**.
+- The initial signup screen collects only the user's email address; profile details are not collected before email verification.
 - A valid email address is required and must be verified before account activation.
 - Mobile number is optional profile/contact information in MVP; it is not an authentication or verification channel.
 - Mobile OTP verification and SMS delivery are deferred to Phase 2.
@@ -31,3 +32,19 @@ See `Authentication_Session_Specification_v1.0.md` for full security requirement
 ## Approved authentication channel change — 2026-12-13
 
 The MVP is email-only for OTP authentication. Resend is the selected email delivery provider. Mobile number is optional and remains unverified in MVP; SMS OTP and mobile verification are deferred to Phase 2. The previously approved either-email-or-mobile registration rule is superseded for MVP. Preserve a provider adapter boundary so a future SMS provider can be added without changing OTP generation, challenge validation or session management.
+
+## Approved MVP signup destination — 2026-12-15
+
+- Signup begins with email only and continues to the six-digit email OTP verification screen.
+- After successful registration verification, send the member to the existing member dashboard at `/dashboard`.
+- The current dashboard is a preview using sample data. Profile setup/onboarding after verification is deferred and must be decided before implementing that follow-up flow.
+
+## Pending signup follow-up
+
+- Revisit whether newly registered members should complete profile setup/onboarding before reaching the dashboard. Until that decision is made, keep the approved MVP destination as the current dashboard.
+
+## Local development access
+
+- Real member login and signup continue to require email OTP; do not accept an email address alone as authentication.
+- During local development, a clearly labeled demo preview may open sample dashboard data without creating an account or session.
+- Keep the demo preview route available only in development builds. It must redirect away in production.

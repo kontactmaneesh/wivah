@@ -18,6 +18,7 @@ import {
   randomUUID,
 } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
+import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
 import { OtpCryptoService } from './otp-crypto.service';
 
@@ -462,7 +463,7 @@ async function acquireRateLimitLocks(
 ): Promise<void> {
   const keys = [`otp-email:${email}`, ...(ip ? [`otp-ip:${ip}`] : [])].sort();
   for (const key of keys) {
-    await tx.$queryRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    await acquireAdvisoryTransactionLock(tx, key);
   }
 }
 
@@ -471,9 +472,7 @@ async function acquireEmailLock(
   email: string,
 ): Promise<void> {
   const key = `otp-email:${email}`;
-  await tx.$queryRaw(
-    Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
-  );
+  await acquireAdvisoryTransactionLock(tx, key);
 }
 
 async function revokeChallenge(

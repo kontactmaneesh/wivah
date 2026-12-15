@@ -8,7 +8,7 @@ import { RecommendedMatches } from './components/RecommendedMatches';
 import { WelcomeBanner } from './components/WelcomeBanner';
 import { sampleMatches } from './data/mockDashboardData';
 
-export function DashboardPage() {
+export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
   const [query, setQuery] = useState('');
   const [savedProfileIds, setSavedProfileIds] = useState<string[]>([]);
   const [toast, setToast] = useState('');
@@ -49,6 +49,12 @@ export function DashboardPage() {
       <div className="app-body">
         <DashboardSidebar isOpen={menuOpen} onNavigate={() => setMenuOpen(false)} onPreviewAction={showPreviewMessage} />
         <main className="dashboard-main">
+          {isDemoPreview && (
+            <aside className="dashboard-demo-banner" role="note">
+              <strong>Local demo preview</strong>
+              <span>This sample dashboard is for development only. No email was verified and no account is signed in.</span>
+            </aside>
+          )}
           <div className="dashboard-grid">
             <div className="main-column">
               <WelcomeBanner />
