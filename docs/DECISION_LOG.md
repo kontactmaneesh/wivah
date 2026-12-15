@@ -4,9 +4,11 @@
 - The landing page and guest browsing/search are available without registration.
 - Guests may browse and open only approved, published, discovery-eligible profiles with `PUBLIC` visibility.
 - Public summaries use the profile's permitted public projection, including photos only when approved and individually opted into public preview.
-- Guest search filters: city, age range, and broad profession/education, only where the filtered field is itself public.
+- Guest search filters: Bride/Groom (Bride selected initially, no All option), city, age range, and broad profession/education, only where the filtered field is itself public. Bride/Groom map to `WOMAN`/`MAN` profile genders.
+- Use temporary images during development; select approved/licensed production assets before launch. OTP entry remains outside the landing page and in the separate authentication experience.
 - Sign-in is required to shortlist or express interest. Messaging and contact exchange remain unavailable in MVP.
 - Use the label **Approved** for moderation status; do not imply identity-document verification, which is out of scope.
+- **Pending review before broader public launch:** decide how guest search should include public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender. Under the MVP Bride/Groom-only selector, neither option returns these profiles; direct public profile URLs remain available under the normal privacy rules.
 - Details are maintained in the PRD, architecture, API design and privacy matrix.
 
 ## 2026-12-13 — Recommendation behaviour v1.0 (APPROVED)

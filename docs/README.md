@@ -22,7 +22,7 @@ docs/
 ├── 05-profile-specification/
 │   └── Wivah_Profile_Field_Specification_v1.0.md
 ├── 06-privacy/
-│   └── Wivah_Privacy_Matrix_v1.1.md
+│   └── Wivah_Privacy_Matrix_v1.2.md
 ├── 07-authentication/
 │   ├── Authentication_Decisions_v1.0.md
 │   └── Authentication_Session_Specification_v1.0.md
@@ -132,4 +132,4 @@ This release adds the approved MVP photo lifecycle, processing/moderation states
 
 ## Approved decision — Public landing page and guest discovery (2026-12-15)
 
-Guests may browse and search approved, published `PUBLIC` profiles without an account, using the privacy-safe public projection and the approved guest filters. Sign-in is required to shortlist or express interest. Messaging and contact exchange remain outside the MVP. Moderation-approved profiles use the **Approved** label; the MVP does not claim identity-document verification. See the PRD, API design, architecture and privacy matrix.
+Guests may browse and search approved, published `PUBLIC` profiles without an account, using the privacy-safe public projection. The MVP guest search offers Bride/Groom only (Bride initially selected), plus city, age, and broad profession/education filters; there is no All option. Sign-in is required to shortlist or express interest. Messaging and contact exchange remain outside the MVP. Moderation-approved profiles use the **Approved** label; the MVP does not claim identity-document verification. Other supported gender values do not appear through the Bride/Groom guest search and are a follow-up to review before broader public launch. OTP entry is separate from the landing page, and temporary images will be used during development. See the PRD, API design, architecture and privacy matrix.

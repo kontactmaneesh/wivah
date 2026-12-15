@@ -19,9 +19,15 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 
+## Local documentation updates, not yet pushed
+
+- Guest-search filter is now specified as Bride or Groom only, initially Bride; no All option.
+- Landing-page OTP entry is excluded. Temporary images are approved for development.
+- Pending review before broader public launch: guest-search discoverability for public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender.
+
 ## Next steps
 
-1. Implement the public landing and guest-browsing experience using sample profiles.
+1. Implement the public landing and guest-browsing experience using sample profiles and temporary images, with the approved Bride/Groom filter.
 2. Add or connect the anonymous public-search and profile-summary APIs, enforcing the documented privacy projection.
 3. Configure local Resend/OTP secrets in the ignored `apps/api/.env` file and perform an end-to-end OTP check.
 

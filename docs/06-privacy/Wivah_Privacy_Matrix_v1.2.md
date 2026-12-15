@@ -1,7 +1,7 @@
 # Wivah — Privacy Matrix
 
-**Version:** 1.1
-**Status:** APPROVED for the Wivah MVP; guest-experience update approved 15 December 2026
+**Version:** 1.2
+**Status:** APPROVED for the Wivah MVP; guest-experience updates approved 15 December 2026
 **Scope:** Profile visibility, viewer-specific projections, photo previews and moderation access.
 
 This matrix is authoritative for MVP privacy behaviour. The backend enforces it across discovery, profile cards, profile details, recommendations, shared links, photo delivery and exports. A shared URL never bypasses authorization.
@@ -16,6 +16,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 6. Moderators see calculated age and an age-eligibility result, not exact date of birth in the standard moderation interface. Any exceptional operational access to DOB must be separately authorized, purpose-limited and audited; it is not part of ordinary moderation.
 7. Anonymous guests may browse/search and open only approved, published profiles with `PUBLIC` visibility, using exactly the public projection defined here. Guest filtering is limited to city, age range and broad profession/education values that are themselves visible in that projection.
 8. The UI may label moderation-approved profiles **Approved**. Do not claim identity verification; government identity-document verification is outside the MVP.
+9. The MVP guest-search selector has only Bride and Groom options (Bride selected initially), mapped to `WOMAN` and `MAN` profiles. Other supported gender values are not returned by either guest-search option; public profile URLs continue to use the normal public projection. Revisit this guest-search limitation before broader public launch.
 
 ## 2. Field and section access matrix
 

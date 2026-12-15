@@ -418,7 +418,7 @@ These decisions do not finalise field-level privacy. Do not infer public visibil
 
 ## Approved privacy data decisions — 12 December 2026
 
-The authoritative MVP rules are in `../06-privacy/Wivah_Privacy_Matrix_v1.1.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
+The authoritative MVP rules are in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
 
 ## Authentication data decision — contact methods
 

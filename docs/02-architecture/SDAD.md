@@ -1,6 +1,6 @@
 # Wivah — System Design & Architecture Document (SDAD)
 
-**Document version:** 1.9
+**Document version:** 2.0
 **Product:** Wivah  
 **Status:** Updated working baseline; verify against original PDF before production architecture PDF
 
@@ -200,7 +200,7 @@ wivah/
 
 ## 15. Public and member frontend
 
-The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. Guest profile reads use the API's public projection. Frontend route guards are for navigation only; the API enforces access and privacy.
+The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. Guest profile reads use the API's public projection. Frontend route guards are for navigation only; the API enforces access and privacy. The landing page follows the supplied design reference, with primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration and OTP entry in the separate authentication experience.
 
 ## 16. Frontend performance
 
@@ -321,7 +321,7 @@ The application must use the approved profile enums, optionality and data rules 
 
 ## Approved privacy architecture decisions — 12 December 2026
 
-The approved MVP privacy matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.1.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
+The approved MVP privacy matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
 
 ## Authentication decision — contact verification
 

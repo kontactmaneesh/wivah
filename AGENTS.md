@@ -18,7 +18,7 @@ Before changing product behavior, check the relevant specifications under `docs/
 - Data model and persistence constraints: `docs/03-database/DDD.md`
 - REST API contract: `docs/04-api/ADD.md`
 - Profile fields: `docs/05-profile-specification/Wivah_Profile_Field_Specification_v1.0.md`
-- Privacy projections: `docs/06-privacy/Wivah_Privacy_Matrix_v1.1.md`
+- Privacy projections: `docs/06-privacy/Wivah_Privacy_Matrix_v1.2.md`
 - Authentication and sessions: `docs/07-authentication/Authentication_Session_Specification_v1.0.md`
 - Admin role and permissions: `docs/08-admin/Admin_Roles_and_Permissions_v1.0.md`
 - Discovery and matching: use the latest approved decision document and `docs/09-discovery/Recommendation_Behaviour_Specification_v1.0.md`.
