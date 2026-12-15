@@ -21,7 +21,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Still to verify locally
 
-- Real Resend email delivery and the full OTP journey have not yet been verified because local Resend credentials are not configured.
+- Real Resend email delivery and the full OTP journey are deferred until a sender domain and Resend credentials are available. OTP remains required for real-user authentication.
 - Visually review the signup and OTP screens in the browser, including narrow/mobile layouts and loading/error states.
 - Visually review the connected guest flow in a browser, including loading, empty, error, pagination, and responsive states.
 
@@ -33,6 +33,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Fixed the OTP request failure caused by Prisma trying to decode PostgreSQL advisory-lock `void` results; all auth, email-delivery, and webhook lock paths now return a Prisma-supported value.
 - Generated the local OTP HMAC and email-outbox encryption secrets in the ignored `apps/api/.env` file; Resend API key and sender address still need to be configured before delivery can be verified.
 - Added a local-only `/demo/dashboard` preview entry from login/signup. It displays a clear demo notice, creates no user/session, and redirects away in production; real authentication remains email OTP.
+- Dashboard **View profile** now opens a responsive detail dialog for the selected sample match, showing its portrait, age, city, profession, education, preference alignment, and match reasons. The dialog labels the content as sample data; it is not yet connected to a recommendations/profile API.
 - Web production build and `git diff --check` passed. End-to-end delivery remains blocked on local Resend configuration.
 
 ## Verified locally
@@ -40,7 +41,8 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Applied migration `20261215150000_profile_revision_visibility` to local `wivah_dev`; Prisma reported the schema is in sync.
 - Ran `npm run db:seed --workspace=@wivah/api`; six fictional public profiles were inserted (three Bride, three Groom).
 - Verified local guest search API responses: Bride and Groom each returned their three expected demo profiles; all six public-summary routes returned matching records; all six AI sample image URLs returned HTTP 200.
-- Verified the local web app returned HTTP 200 and confirmed the card links and `/profiles/:profileId` route use the returned profile IDs. A browser visual interaction review is still pending.
+- Verified the local web app returned HTTP 200 and confirmed the card links and `/profiles/:profileId` route use the returned profile IDs.
+- Reviewed both profile click flows in desktop Chrome: landing-page **View Summary** opened the selected API-backed public profile with its privacy notice, and dashboard **View profile** opened the selected sample profile in a centered dialog. The general guest-filter and signup/OTP browser review remains pending.
 - Manually checked guest search: Bride search returned three profiles, Groom + Kochi returned one, and Bride + age 24–32 + `engineer` returned one.
 - Manually checked a public-summary response; it returned only the public projection and did not include date of birth.
 - Prisma Studio was started at `http://localhost:5555`; README and DDD now document how to open it and locate the profile tables.
@@ -52,9 +54,9 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Complete a browser visual review of guest search and public summaries; fix any issues found.
-2. Configure local Resend/OTP secrets and verify the complete signup/login email flow.
-3. Revisit profile setup/onboarding after the initial dashboard destination is in place.
+1. Review guest-search filters and signup/OTP screens in the browser, including loading, error, and responsive states; fix any issues found.
+2. Decide the next member-profile scope (draft creation/editing and how it connects to the dashboard); profile setup remains deferred until approved.
+3. Configure Resend and verify real-user OTP delivery when a sender domain is available.
 
 ## Tracking rule
 

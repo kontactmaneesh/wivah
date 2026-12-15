@@ -1,18 +1,18 @@
-import type { MatchProfile, PreviewAction } from '../dashboard.types';
+import type { MatchProfile } from '../dashboard.types';
 import { Icon } from './Icon';
 
 interface RecommendedMatchesProps {
   profiles: MatchProfile[];
   savedProfileIds: string[];
   onToggleSaved: (profileId: string) => void;
-  onPreviewAction: PreviewAction;
+  onViewProfile: (profile: MatchProfile) => void;
 }
 
-function RecommendedMatchCard({ profile, isSaved, onToggleSaved, onPreviewAction }: {
+function RecommendedMatchCard({ profile, isSaved, onToggleSaved, onViewProfile }: {
   profile: MatchProfile;
   isSaved: boolean;
   onToggleSaved: (profileId: string) => void;
-  onPreviewAction: PreviewAction;
+  onViewProfile: (profile: MatchProfile) => void;
 }) {
   return (
     <article className="match-card panel">
@@ -33,13 +33,13 @@ function RecommendedMatchCard({ profile, isSaved, onToggleSaved, onPreviewAction
         <div className="match-reasons" aria-label="Preference match reasons">
           {profile.reasons.map((reason) => <span key={reason}><Icon name="check" size={13} />{reason}</span>)}
         </div>
-        <button className="button button-primary match-view-button" type="button" onClick={() => onPreviewAction('Profile details will be connected after the API is ready.')}>View profile</button>
+        <button className="button button-primary match-view-button" type="button" onClick={() => onViewProfile(profile)}>View profile</button>
       </div>
     </article>
   );
 }
 
-export function RecommendedMatches({ profiles, savedProfileIds, onToggleSaved, onPreviewAction }: RecommendedMatchesProps) {
+export function RecommendedMatches({ profiles, savedProfileIds, onToggleSaved, onViewProfile }: RecommendedMatchesProps) {
   return (
     <section id="recommendations" className="recommendations-section" aria-labelledby="recommendations-title">
       <div className="section-heading-row">
@@ -52,7 +52,7 @@ export function RecommendedMatches({ profiles, savedProfileIds, onToggleSaved, o
       {profiles.length > 0 ? (
         <div className="match-grid">
           {profiles.map((profile) => (
-            <RecommendedMatchCard key={profile.id} profile={profile} isSaved={savedProfileIds.includes(profile.id)} onToggleSaved={onToggleSaved} onPreviewAction={onPreviewAction} />
+            <RecommendedMatchCard key={profile.id} profile={profile} isSaved={savedProfileIds.includes(profile.id)} onToggleSaved={onToggleSaved} onViewProfile={onViewProfile} />
           ))}
         </div>
       ) : (

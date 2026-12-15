@@ -5,14 +5,17 @@ import { DashboardHeader } from './components/DashboardHeader';
 import { DashboardSidebar } from './components/DashboardSidebar';
 import { ProfileCompletionCard } from './components/ProfileCompletionCard';
 import { RecommendedMatches } from './components/RecommendedMatches';
+import { MatchProfileDialog } from './components/MatchProfileDialog';
 import { WelcomeBanner } from './components/WelcomeBanner';
 import { sampleMatches } from './data/mockDashboardData';
+import type { MatchProfile } from './dashboard.types';
 
 export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
   const [query, setQuery] = useState('');
   const [savedProfileIds, setSavedProfileIds] = useState<string[]>([]);
   const [toast, setToast] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedProfile, setSelectedProfile] = useState<MatchProfile | null>(null);
 
   const visibleProfiles = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -60,7 +63,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
               <WelcomeBanner />
               <ProfileCompletionCard onEditProfile={showPreviewMessage} />
               <ActivitySummary savedCount={8 + savedProfileIds.length} />
-              <RecommendedMatches profiles={visibleProfiles} savedProfileIds={savedProfileIds} onToggleSaved={toggleSavedProfile} onPreviewAction={showPreviewMessage} />
+              <RecommendedMatches profiles={visibleProfiles} savedProfileIds={savedProfileIds} onToggleSaved={toggleSavedProfile} onViewProfile={setSelectedProfile} />
             </div>
             <DashboardAside onPreviewAction={showPreviewMessage} />
           </div>
@@ -68,6 +71,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
         </main>
       </div>
       {toast && <div className="toast-message" role="status">{toast}</div>}
+      {selectedProfile && <MatchProfileDialog profile={selectedProfile} onClose={() => setSelectedProfile(null)} />}
     </div>
   );
 }

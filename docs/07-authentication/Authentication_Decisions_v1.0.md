@@ -48,3 +48,4 @@ The MVP is email-only for OTP authentication. Resend is the selected email deliv
 - Real member login and signup continue to require email OTP; do not accept an email address alone as authentication.
 - During local development, a clearly labeled demo preview may open sample dashboard data without creating an account or session.
 - Keep the demo preview route available only in development builds. It must redirect away in production.
+- Real-user OTP remains the authentication requirement, but Resend setup and live email verification are deferred until a sender domain is available.
