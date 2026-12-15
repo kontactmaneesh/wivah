@@ -79,6 +79,17 @@ npm run db:generate --workspace=@wivah/api
 npm run db:migrate --workspace=@wivah/api
 ```
 
+After the profile migration has been applied, load fictional, repeatable local
+profiles for guest-search development:
+
+```sh
+npm run db:seed --workspace=@wivah/api
+```
+
+The seed command only accepts a local database host and refuses to run when
+`NODE_ENV=production`. It creates three Bride and three Groom profiles using
+`example.test` addresses; it does not send email or create photos.
+
 To stop PostgreSQL while keeping its data volume:
 
 ```sh

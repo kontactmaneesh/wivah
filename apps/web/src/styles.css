@@ -401,7 +401,7 @@ a { color: inherit; text-decoration: none; }
 .landing-hero-copy > p { max-width: 600px; margin: 0; color: #625d5e; font-size: 14px; line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
 .hero-actions .button { min-height: 42px; padding: 0 19px; font-size: 12px; }
-.landing-hero-image { position: relative; min-height: 340px; background: #eadcc8 url("https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=85") center 46% / cover no-repeat; }
+.landing-hero-image { position: relative; min-height: 340px; background: #eadcc8 url("/images/landing-hero.png") center 46% / cover no-repeat; }
 .landing-hero-image::before { position: absolute; inset: 0 auto 0 0; width: 36px; background: linear-gradient(90deg, rgba(255, 253, 250, 0.6), transparent); content: ""; }
 .hero-image-caption { position: absolute; right: 14px; bottom: 13px; padding: 6px 10px; border: 1px solid rgba(255, 253, 250, 0.7); border-radius: 999px; color: #4c3d36; background: rgba(255, 253, 250, 0.82); font-size: 9px; }
 .guest-search-section { margin-top: 18px; scroll-margin-top: 90px; }

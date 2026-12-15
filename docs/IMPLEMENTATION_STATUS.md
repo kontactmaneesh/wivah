@@ -20,6 +20,17 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 ## Still to verify locally
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
+- The profile/revision migration has not yet been applied locally. The checked-in SQL was generated from the before/after Prisma schemas and matches the schema diff; Docker access from this session was denied, so database-backed endpoint behavior remains unverified.
+
+## Implemented locally, not yet pushed
+
+- Added profile, revision, and section-visibility Prisma models with approval/publication state and a checked-in migration.
+- Prisma schema validation passed; the migration still needs to be applied once local PostgreSQL is running.
+- Added anonymous `GET /api/v1/profiles/search` and `GET /api/v1/profiles/:profileId/public` endpoints. Search supports required Bride/Groom category, inclusive age bounds, city, broad profession/education keyword, and pagination. Both routes enforce approved + published + public profile eligibility and project only publicly visible fields. Exact DOB, account data, and photos are excluded.
+- Documented the implemented guest-search query parameters and response projection in `docs/04-api/ADD.md`.
+- Added an idempotent, local-only Prisma seed script for six fictional approved/public profiles (three Bride, three Groom), and documented its command in `README.md`. It refuses production and non-local database hosts. The records have not been inserted yet because the profile migration has not been applied in this session.
+- Replaced the landing-page hero’s remote stock image with a local asset based on the brighter couple image supplied in chat.
+- API build, Prisma schema validation, and `git diff --check` passed for this local change.
 
 ## Pending product decisions to revisit
 
@@ -27,9 +38,10 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Connect guest search and public profile summaries to backend APIs, enforcing the documented privacy projection.
-2. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
-3. Review the landing page in the browser and adjust any visual details you want changed.
+1. Start local PostgreSQL and apply the profile/revision migration.
+2. Run `npm run db:seed --workspace=@wivah/api` to insert the local demo profiles, then verify guest search and public summaries against PostgreSQL.
+3. Connect the landing-page guest search and profile-summary UI to these API routes.
+4. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
 
 ## Tracking rule
 

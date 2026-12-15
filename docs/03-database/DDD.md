@@ -1,6 +1,6 @@
 # Wivah — Database Design Document (DDD)
 
-**Document version:** 1.8  
+**Document version:** 1.9
 **Database:** PostgreSQL  
 **ORM:** Prisma  
 **Status:** Updated working baseline; verify against original PDF before production database PDF
@@ -65,6 +65,16 @@ erDiagram
 ## 5. Table responsibilities and key fields
 
 The following is a logical outline. Exact column types, nullability, naming and migration details must be confirmed in the implementation schema.
+
+### Implemented Prisma profile foundation — 15 December 2026
+
+- `profiles` stores the creator, lifecycle status, profile visibility, and the pointer to the currently published revision. New profiles default to `DRAFT` and `PRIVATE` so they cannot become discoverable by default.
+- `profile_revisions` stores a unique revision number per profile, its moderation status, and typed basic/search fields: display name, gender, date of birth, height, marital status, headline/about text, country/state/city, highest qualification, and profession. Draft fields remain nullable; submission validation must enforce required fields.
+- The published-revision foreign key is composite and binds the selected revision to the same profile. Publishing an approved revision and updating the pointer must happen transactionally.
+- `profile_section_visibilities` stores controlled per-section visibility overrides, unique per profile and section. Missing override rows use the approved section defaults in the privacy matrix.
+- Approval timestamps are stored on revision records. A full append-only `approval_history` table and moderation workflow are separate follow-up work; do not treat the current status fields as a replacement for the audit trail.
+
+These models are defined in `apps/api/prisma/schema.prisma` and introduced by migration `20261215150000_profile_revision_visibility`.
 
 ### `users`
 

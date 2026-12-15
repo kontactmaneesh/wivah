@@ -1,10 +1,10 @@
 # Wivah — API Design Document (ADD)
 
-**Document version:** 2.0
+**Document version:** 2.1
 **API style:** REST  
 **Backend:** NestJS  
 **API specification:** Swagger / OpenAPI  
-**Status:** Updated working baseline; verify against original PDF before production API PDF
+**Status:** Working API baseline; guest search and public-summary route contracts are implemented and documented
 
 > Reconstructed from project decisions available in the conversation. This is not a verbatim conversion of the original API PDF and endpoint details must be validated before implementation.
 
@@ -113,9 +113,29 @@ Search must return only approved, published profiles that satisfy profile status
 
 `GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests. For an anonymous caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection.
 
-Guest search includes a required Bride/Groom selector (Bride is the initial UI selection), plus city, age-range, and broad profession/education filters. Bride maps to profiles with `WOMAN` gender; Groom maps to profiles with `MAN` gender. There is no All option in the MVP guest selector. Profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender will not match either selector; they remain accessible by a valid public profile URL if their profile is otherwise public. This is an MVP limitation to revisit before broader public launch.
+Implemented guest-search query parameters are:
+
+| Parameter | Required | Validation / behavior |
+|---|---:|---|
+| `category` | Yes | `BRIDE` or `GROOM`; maps to `WOMAN` or `MAN`. There is no All option. |
+| `minAge` | No | Integer from 18 to 100, inclusive. |
+| `maxAge` | No | Integer from 18 to 100, inclusive; must be at least `minAge` when both are supplied. |
+| `city` | No | Non-empty, trimmed text up to 100 characters; case-insensitive exact match. Applied only when Location is public. |
+| `keyword` | No | Non-empty, trimmed text up to 100 characters; case-insensitive partial match against public profession or highest-qualification fields only. |
+| `page` | No | Positive integer; defaults to 1. |
+| `pageSize` | No | Integer from 1 to 100; defaults to 20. |
+
+Example: `GET /api/v1/profiles/search?category=BRIDE&minAge=24&maxAge=32&city=Bengaluru&keyword=engineer&page=1&pageSize=20`.
+
+The search response uses the standard envelope and includes `data` plus `meta.page`, `meta.pageSize`, `meta.totalItems`, and `meta.totalPages`. Each summary may contain `id`, `displayName`, calculated `age`, `gender`, `maritalStatus`, and only those optional `city`, `countryCode`, `highestQualification`, `profession`, `headline`, and `aboutMe` values whose sections are public. Exact date of birth and contact details are never returned. Photos are omitted until the photo model and public-preview controls are implemented.
+
+Bride is the initial UI selection. Profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender do not match either selector; they remain accessible by a valid public profile URL if otherwise public. This is an MVP limitation to revisit before broader public launch.
+
+Public summary returns the same safe field projection without pagination. It returns `404` when a profile is not approved, published, public, or otherwise eligible; this avoids distinguishing private and nonexistent profile IDs.
 
 Apply a filter only against a corresponding field that is visible in the public projection; filtering must not disclose hidden values through result inclusion, counts, or error differences. Use pagination and the normal validation/error envelope.
+
+Current implementation note (15 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints are anonymous read-only routes and do not expose creator/account data, workflow state, revision internals, DOB, or photos.
 
 Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
 

@@ -14,7 +14,7 @@ export function LandingHero() {
           <button className="button button-outline" type="button" onClick={() => scrollToPageSection('browse')}>Browse as Guest</button>
         </div>
       </div>
-      <div className="landing-hero-image" role="img" aria-label="Temporary wedding celebration photo">
+      <div className="landing-hero-image" role="img" aria-label="Indian wedding couple smiling together">
         <span className="hero-image-caption">A thoughtful beginning</span>
       </div>
     </section>

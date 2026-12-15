@@ -18,6 +18,59 @@ enum UserRoleName {
   ADMIN
 }
 
+enum ProfileStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ProfileRevisionStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  REGISTERED_USERS
+  PRIVATE
+}
+
+enum ProfileSectionKey {
+  BASIC_INFORMATION
+  RELIGION_COMMUNITY
+  LOCATION
+  EDUCATION
+  CAREER
+  FAMILY_DETAILS
+  LIFESTYLE
+  PARTNER_PREFERENCES
+  ABOUT_ME
+  PHOTOS
+}
+
+enum ProfileGender {
+  WOMAN
+  MAN
+  NON_BINARY
+  SELF_DESCRIBED
+  PREFER_NOT_TO_SAY
+}
+
+enum MaritalStatus {
+  NEVER_MARRIED
+  DIVORCED
+  WIDOWED
+  SEPARATED
+  OTHER
+}
+
 enum SessionStatus {
   ACTIVE
   REVOKED
@@ -61,8 +114,79 @@ model User {
   roles           UserRole[]
   sessions        Session[]
   otpChallenges   OtpChallenge[]
+  profilesCreated Profile[]
 
   @@map("users")
+}
+
+model Profile {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  createdByUserId     String                    @db.Uuid
+  status              ProfileStatus             @default(DRAFT)
+  visibility          ProfileVisibility         @default(PRIVATE)
+  publishedRevisionId String?                   @unique @db.Uuid
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+  createdBy           User                      @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  revisions           ProfileRevision[]         @relation("ProfileRevisions")
+  publishedRevision   ProfileRevision?          @relation("ProfilePublishedRevision", fields: [id, publishedRevisionId], references: [profileId, id], onDelete: NoAction, onUpdate: NoAction)
+  sectionVisibilities ProfileSectionVisibility[]
+
+  @@index([createdByUserId])
+  @@index([status, visibility])
+  @@unique([id, publishedRevisionId])
+  @@map("profiles")
+}
+
+model ProfileRevision {
+  id                    String               @id @default(uuid()) @db.Uuid
+  profileId             String               @db.Uuid
+  revisionNumber        Int
+  status                ProfileRevisionStatus @default(DRAFT)
+  displayName           String?              @db.VarChar(80)
+  gender                ProfileGender?
+  genderDescription     String?              @db.VarChar(100)
+  dateOfBirth           DateTime?            @db.Date
+  heightCm              Int?
+  maritalStatus         MaritalStatus?
+  maritalStatusDetails  String?              @db.VarChar(100)
+  headline              String?              @db.VarChar(120)
+  aboutMe               String?              @db.VarChar(1000)
+  countryCode           String?              @db.Char(2)
+  state                 String?              @db.VarChar(100)
+  city                  String?              @db.VarChar(100)
+  highestQualification  String?              @db.VarChar(150)
+  profession            String?              @db.VarChar(120)
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  profile               Profile              @relation("ProfileRevisions", fields: [profileId], references: [id], onDelete: Cascade)
+  publishedBy           Profile?             @relation("ProfilePublishedRevision")
+
+  @@unique([profileId, revisionNumber])
+  @@unique([profileId, id])
+  @@index([profileId, status])
+  @@index([status, submittedAt])
+  @@index([gender, city])
+  @@index([dateOfBirth])
+  @@index([profession])
+  @@index([highestQualification])
+  @@map("profile_revisions")
+}
+
+model ProfileSectionVisibility {
+  id         String            @id @default(uuid()) @db.Uuid
+  profileId  String            @db.Uuid
+  section    ProfileSectionKey
+  visibility ProfileVisibility
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  profile    Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, section])
+  @@index([profileId, visibility])
+  @@map("profile_section_visibilities")
 }
 
 model UserRole {
