@@ -13,6 +13,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Resend delivery adapter, email outbox/webhook handling, and OTP request, resend, and verify endpoints (`ea83fc1`).
 - Public landing page and guest discovery requirements, including privacy-safe access rules (`f8d9d99`).
 - Refined landing-page MVP decisions: Bride/Groom-only guest filter, separate OTP flow, temporary imagery, and documented follow-up for other gender values (`f8fe368`).
+- Component-based public landing page, sample-data guest search, and public profile summary route (`9c2b685`).
 - Local PostgreSQL container was started and the checked-in migrations were applied successfully.
 - API build, Prisma schema validation, and `git diff --check` passed for the authentication implementation.
 
@@ -20,22 +21,15 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 
-## Implemented locally, not yet pushed
-
-- Public landing page at `/`, sample-data search for Bride/Groom and approved guest filters, public profile summary route, and links to the dashboard and separate login/register placeholders.
-- Landing UI is split into reusable header, hero, search form, profile card/grid, and informational-section components; search filters and profile types are separated from presentation.
-- OTP entry is not included in the landing page; profile search is sample data and is not connected to the backend yet.
-- Web build and `git diff --check` passed for this implementation.
-
 ## Pending product decisions to revisit
 
 - Pending review before broader public launch: guest-search discoverability for public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender.
 
 ## Next steps
 
-1. Review the landing page in the browser and adjust any visual details you want changed.
-2. Add or connect the anonymous public-search and profile-summary APIs, enforcing the documented privacy projection.
-3. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
+1. Connect guest search and public profile summaries to backend APIs, enforcing the documented privacy projection.
+2. Build the separate email authentication UI and configure local Resend/OTP secrets before end-to-end email verification.
+3. Review the landing page in the browser and adjust any visual details you want changed.
 
 ## Tracking rule
 
