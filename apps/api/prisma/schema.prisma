@@ -47,6 +47,8 @@ enum EmailDeliveryStatus {
   BOUNCED
   FAILED
   UNKNOWN
+  SENDING
+  SUPPRESSED
 }
 
 model User {

@@ -88,9 +88,41 @@ docker compose -f infrastructure/local/docker-compose.yml stop
 Start it again later with the `up -d` command above. Do not commit `.env` files
 or real credentials.
 
+## Resend email delivery configuration
+
+Email sending and webhook handling use server-side Resend configuration in
+`apps/api/.env`:
+
+- `RESEND_API_KEY`: API key created in Resend.
+- `RESEND_FROM_EMAIL`: sender address on a domain verified with Resend.
+- `RESEND_WEBHOOK_SECRET`: signing secret for the Resend webhook endpoint.
+- `OTP_HMAC_SECRET`: random secret of at least 32 bytes for OTP verifiers.
+- `EMAIL_OUTBOX_ENCRYPTION_KEYS`: JSON map of key versions to base64-encoded 32-byte keys.
+- `EMAIL_OUTBOX_CURRENT_KEY_VERSION`: key version used for new outbox payloads.
+- `OTP_TTL_SECONDS`, `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_VERIFICATION_ATTEMPTS`,
+  `OTP_MAX_SENDS_PER_EMAIL_PER_HOUR`, and `OTP_MAX_SENDS_PER_IP_PER_HOUR`:
+  configurable OTP policy; defaults are `300`, `60`, `5`, `5`, and `20`.
+
+Generate the OTP HMAC secret and an outbox encryption key with
+`openssl rand -hex 32` and `openssl rand -base64 32`, respectively. Put the
+base64 key in the JSON key map, for example with version `1`. Retain old map
+entries while encrypted outbox records may still use those versions.
+
+Configure a Resend webhook to send email delivery events to
+`https://<your-api-host>/api/v1/webhooks/resend`. For local development, the
+API must be reachable by Resend through a secure development tunnel before
+webhooks can be delivered. The API can start without these values, but OTP
+requests require the HMAC and outbox encryption keys, and queued email will not
+be delivered until the Resend API key and sender are configured. Webhook
+processing requires its signing secret. Keep these values out of source control
+and out of the web app environment.
+
 ## Workspace layout
 
 - `apps/web`: React, TypeScript and Vite frontend.
 - `apps/api`: NestJS backend and REST API.
 - `packages/shared`: small cross-app TypeScript contracts. Do not put Prisma models here.
 - `docs`: product and engineering specifications.
+
+For the current implementation progress and next steps, see
+[`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).

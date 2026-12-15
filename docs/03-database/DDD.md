@@ -108,6 +108,10 @@ is persisted in `encryptedPayload`; the encryption key stays outside the
 database and is versioned with `payloadKeyVersion`. Never store OTP content in
 plaintext or delivery logs.
 
+`SENDING` is an internal outbox-worker claim state. `SUPPRESSED` marks a
+deliberately non-deliverable record used to keep OTP request responses neutral;
+neither state represents provider delivery.
+
 ### `email_webhook_events`
 
 Stores provider event IDs and minimal event metadata so duplicate Resend

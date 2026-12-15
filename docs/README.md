@@ -4,8 +4,13 @@ This folder contains the product and engineering documentation for Wivah. Keep a
 
 ## Document structure
 
+Current build progress and implementation next steps are tracked in
+[`IMPLEMENTATION_STATUS.md`](IMPLEMENTATION_STATUS.md).
+
 ```text
 docs/
+├── IMPLEMENTATION_STATUS.md
+├── DECISION_LOG.md
 ├── 01-product/
 │   └── PRD.md
 ├── 02-architecture/

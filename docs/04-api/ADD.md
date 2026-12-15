@@ -367,14 +367,39 @@ All routes below are relative to `/api/v1`.
 
 | Method | Path |
 |---|---|
-| POST | `/auth/register` |
-| POST | `/auth/login` |
-| POST | `/auth/logout` |
-| GET | `/auth/session` |
-| POST | `/auth/verify-otp` |
-| POST | `/auth/resend-otp` |
+| POST | `/auth/otp/request` |
+| POST | `/auth/otp/verify` |
+| POST | `/auth/otp/resend` |
 
-MVP registration accepts full name, required email, optional mobile number, and user type (`BRIDE`, `GROOM`, `PARENT_GUARDIAN`). Email is the only OTP channel in MVP; mobile is optional and unverified.
+OTP request and resend accept
+`{ "email": "...", "purpose": "REGISTRATION|LOGIN|RECOVERY" }`.
+Verification accepts
+`{ "email": "...", "purpose": "...", "code": "123456" }`. Request and
+resend return `202` with the same neutral message and no challenge identifier
+regardless of whether the address is eligible. Verification returns a generic
+invalid/expired error or sets an HttpOnly `wivah_session` cookie and returns an
+authenticated success envelope. OTPs expire after five minutes, allow five
+attempts, and are purpose-bound. Sending is limited to one per contact per 60
+seconds and five per contact per rolling hour. OTP request attempts, including
+ineligible requests, are limited to 20 per IP per rolling hour to prevent
+enumeration requests from bypassing the IP throttle.
+Invalid verification
+attempts, unknown addresses and provider failures do not disclose account state.
+
+These endpoints establish email verification and a session. Registration-only
+profile details (such as name and profile subject) are collected by the later
+profile/account setup flow; they are not part of the OTP request payload. Email
+is the only OTP channel in MVP; mobile is optional and unverified.
+
+### Provider webhooks
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/webhooks/resend` | Verify and process Resend email delivery events |
+
+The Resend webhook endpoint requires the raw request body and valid `svix-id`,
+`svix-timestamp`, and `svix-signature` headers. Event IDs are deduplicated in
+the database. Provider message IDs and delivery states remain internal.
 
 ### Users and profiles
 
