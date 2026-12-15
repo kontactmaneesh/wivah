@@ -1,7 +1,7 @@
 # Wivah — Privacy Matrix
 
-**Version:** 1.0  
-**Status:** APPROVED for the Wivah MVP on 12 December 2026  
+**Version:** 1.1
+**Status:** APPROVED for the Wivah MVP; guest-experience update approved 15 December 2026
 **Scope:** Profile visibility, viewer-specific projections, photo previews and moderation access.
 
 This matrix is authoritative for MVP privacy behaviour. The backend enforces it across discovery, profile cards, profile details, recommendations, shared links, photo delivery and exports. A shared URL never bypasses authorization.
@@ -14,6 +14,8 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 4. Public photo preview is allowed only when the owner explicitly enables it **per photo**, and only after that photo is approved. Originals remain private.
 5. Public education/career preview is limited to highest qualification, broad profession/occupation and industry, when the relevant section is public. Institution name, graduation year, employer name, income and detailed work location are not public.
 6. Moderators see calculated age and an age-eligibility result, not exact date of birth in the standard moderation interface. Any exceptional operational access to DOB must be separately authorized, purpose-limited and audited; it is not part of ordinary moderation.
+7. Anonymous guests may browse/search and open only approved, published profiles with `PUBLIC` visibility, using exactly the public projection defined here. Guest filtering is limited to city, age range and broad profession/education values that are themselves visible in that projection.
+8. The UI may label moderation-approved profiles **Approved**. Do not claim identity verification; government identity-document verification is outside the MVP.
 
 ## 2. Field and section access matrix
 
@@ -78,6 +80,7 @@ The owner may choose a profile preset (`PUBLIC`, `REGISTERED_USERS`, `PRIVATE`) 
 8. Exact DOB is not displayed to standard moderators. The moderation interface receives calculated age and age-eligibility outcome only.
 9. Owner visibility changes must take effect across search, caches, shared links and photo delivery. Cache keys and invalidation must account for viewer and visibility context.
 10. Never serialize persistence entities directly. Use viewer-specific response DTOs/projections.
+11. Guest search and public profile detail are anonymous read-only capabilities. Require authentication for shortlist and interest actions. Messaging and contact exchange are not available in the MVP.
 
 ## 6. Implementation notes
 

@@ -18,10 +18,15 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 
+## Documentation updated locally, not yet pushed
+
+- Public landing page and guest discovery requirements are recorded in the PRD, architecture, API design, privacy matrix, and decision log.
+
 ## Next steps
 
-1. Configure local Resend/OTP secrets in the ignored `apps/api/.env` file and perform an end-to-end OTP check.
-2. Review and fix any issues found during that check, then update this tracker.
+1. Implement the public landing and guest-browsing experience using sample profiles.
+2. Add or connect the anonymous public-search and profile-summary APIs, enforcing the documented privacy projection.
+3. Configure local Resend/OTP secrets in the ignored `apps/api/.env` file and perform an end-to-end OTP check.
 
 ## Tracking rule
 

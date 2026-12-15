@@ -1,4 +1,14 @@
 
+## 2026-12-15 — Public landing page and guest discovery (APPROVED)
+
+- The landing page and guest browsing/search are available without registration.
+- Guests may browse and open only approved, published, discovery-eligible profiles with `PUBLIC` visibility.
+- Public summaries use the profile's permitted public projection, including photos only when approved and individually opted into public preview.
+- Guest search filters: city, age range, and broad profession/education, only where the filtered field is itself public.
+- Sign-in is required to shortlist or express interest. Messaging and contact exchange remain unavailable in MVP.
+- Use the label **Approved** for moderation status; do not imply identity-document verification, which is out of scope.
+- Details are maintained in the PRD, architecture, API design and privacy matrix.
+
 ## 2026-12-13 — Recommendation behaviour v1.0 (APPROVED)
 
 - User-approved: normalised weighted score out of 100.

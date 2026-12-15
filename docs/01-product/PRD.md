@@ -1,6 +1,6 @@
 # Wivah — Product Requirements Document (PRD)
 
-**Document version:** 3.8  
+**Document version:** 3.9
 **Product:** Wivah  
 **Repository:** `wivah`  
 **Status:** Updated working baseline; verify against original PDF before production PDF
@@ -152,6 +152,15 @@ Administrators must be able to:
 - Apply visibility rules consistently.
 - Support pagination and filtering.
 - Do not expose private fields in public search responses.
+
+### Public landing page and guest browsing — approved 15 December 2026
+
+- The public landing page is available without an account and provides registration/sign-in actions plus guest browsing.
+- Guests may search and open profiles only when the profile is approved, published, eligible for discovery, and has profile visibility set to `PUBLIC`. A profile or section marked `REGISTERED_USERS` or `PRIVATE` is not exposed to a guest.
+- Guest search supports city, age range, and broad profession/education filters. A filter may only use fields that are part of the profile's permitted public projection; filtering must not reveal a hidden field.
+- A guest's profile summary may show all fields allowed by that profile's public privacy settings, including eligible approved photos that the owner enabled for public preview. It must use the same server-side public projection as guest search.
+- Guests must sign in before shortlisting or expressing interest. Messaging and contact exchange are not available in the MVP; profile visibility does not disclose contact information.
+- Use an **Approved** label for moderation approval. Do not label profiles **Verified** in a way that implies identity-document verification, which is outside the MVP.
 
 ### Interests and shortlisting
 
@@ -448,7 +457,7 @@ The submission-required profile fields remain `displayName`, `gender`, `dateOfBi
 
 ## Approved privacy decisions — 12 December 2026
 
-The MVP privacy policy is approved and maintained in `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
+The MVP privacy policy is approved and maintained in `../06-privacy/Wivah_Privacy_Matrix_v1.1.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
 
 ## Authentication decision — contact verification
 

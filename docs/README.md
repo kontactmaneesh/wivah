@@ -22,7 +22,7 @@ docs/
 ├── 05-profile-specification/
 │   └── Wivah_Profile_Field_Specification_v1.0.md
 ├── 06-privacy/
-│   └── Wivah_Privacy_Matrix_v1.0.md
+│   └── Wivah_Privacy_Matrix_v1.1.md
 ├── 07-authentication/
 │   ├── Authentication_Decisions_v1.0.md
 │   └── Authentication_Session_Specification_v1.0.md
@@ -129,3 +129,7 @@ The following workstreams remain open: SMS provider selection/compliance for Pha
 ## Documentation package v2.4 — MVP photo operations (2026-12-13)
 
 This release adds the approved MVP photo lifecycle, processing/moderation states, Admin checklist, retry behaviour and 24-hour incomplete-upload cleanup. See `11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`. General data retention/deletion remains deferred.
+
+## Approved decision — Public landing page and guest discovery (2026-12-15)
+
+Guests may browse and search approved, published `PUBLIC` profiles without an account, using the privacy-safe public projection and the approved guest filters. Sign-in is required to shortlist or express interest. Messaging and contact exchange remain outside the MVP. Moderation-approved profiles use the **Approved** label; the MVP does not claim identity-document verification. See the PRD, API design, architecture and privacy matrix.

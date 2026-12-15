@@ -1,6 +1,6 @@
 # Wivah — API Design Document (ADD)
 
-**Document version:** 1.8  
+**Document version:** 1.9
 **API style:** REST  
 **Backend:** NestJS  
 **API specification:** Swagger / OpenAPI  
@@ -108,6 +108,14 @@ Illustrative endpoint group:
 | GET | `/profiles/:profileId/public` | Retrieve only fields permitted for the caller |
 
 Search must return only approved, published profiles that satisfy profile status and visibility rules. Apply pagination and validate filter inputs. Do not rely on frontend filtering to protect private data.
+
+### Public guest access — approved 15 December 2026
+
+`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests. For an anonymous caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.1.md`. A profile detail request must not reveal fields or photos that are not in that projection.
+
+Guest search may accept city, age-range, and broad profession/education filters. Apply a filter only against a corresponding field that is visible in the public projection; filtering must not disclose hidden values through result inclusion, counts, or error differences. Use pagination and the normal validation/error envelope.
+
+Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
 
 ## 9. Interests and shortlists
 
@@ -557,7 +565,7 @@ The privacy projection remains independently enforced. API DTO acceptance does n
 
 ## Approved privacy API decisions — 12 December 2026
 
-The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
+The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.1.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
 
 ## Registration and OTP contact rule
 
