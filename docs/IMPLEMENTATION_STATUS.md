@@ -11,16 +11,13 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Member dashboard preview using sample data (`57336c0`).
 - Local PostgreSQL and Prisma setup, foundation schema, and OTP/email-outbox persistence (`a426dfa`).
 - Resend delivery adapter, email outbox/webhook handling, and OTP request, resend, and verify endpoints (`ea83fc1`).
+- Public landing page and guest discovery requirements, including privacy-safe access rules (`f8d9d99`).
 - Local PostgreSQL container was started and the checked-in migrations were applied successfully.
 - API build, Prisma schema validation, and `git diff --check` passed for the authentication implementation.
 
 ## Still to verify locally
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
-
-## Documentation updated locally, not yet pushed
-
-- Public landing page and guest discovery requirements are recorded in the PRD, architecture, API design, privacy matrix, and decision log.
 
 ## Next steps
 
