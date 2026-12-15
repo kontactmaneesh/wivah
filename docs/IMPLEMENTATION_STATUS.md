@@ -12,6 +12,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Local PostgreSQL and Prisma setup, foundation schema, and OTP/email-outbox persistence (`a426dfa`).
 - Resend delivery adapter, email outbox/webhook handling, and OTP request, resend, and verify endpoints (`ea83fc1`).
 - Public landing page and guest discovery requirements, including privacy-safe access rules (`f8d9d99`).
+- Refined landing-page MVP decisions: Bride/Groom-only guest filter, separate OTP flow, temporary imagery, and documented follow-up for other gender values (`f8fe368`).
 - Local PostgreSQL container was started and the checked-in migrations were applied successfully.
 - API build, Prisma schema validation, and `git diff --check` passed for the authentication implementation.
 
@@ -19,10 +20,8 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 
-## Local documentation updates, not yet pushed
+## Pending product decisions to revisit
 
-- Guest-search filter is now specified as Bride or Groom only, initially Bride; no All option.
-- Landing-page OTP entry is excluded. Temporary images are approved for development.
 - Pending review before broader public launch: guest-search discoverability for public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender.
 
 ## Next steps
