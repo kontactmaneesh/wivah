@@ -17,19 +17,12 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Local PostgreSQL container was started and the checked-in migrations were applied successfully.
 - API build, Prisma schema validation, and `git diff --check` passed for the authentication implementation.
 - Profile/revision/visibility schema and migration, anonymous public search and summary endpoints, fictional local seed script, and landing hero image update (`28e0c36`). API build, Prisma validation, seed syntax check, and whitespace checks passed.
+- Connected landing-page guest search and **View Summary** to the public APIs; added API-backed Bride/Groom, age, city, and keyword filters with loading, error, empty, and pagination states. Added six labeled AI-generated portraits for fixed demo IDs, updated local API configuration guidance, and documented the feature (`f297474`). Web build and `git diff --check` passed.
 
 ## Still to verify locally
 
 - Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 - Visually review the connected guest flow in a browser, including loading, empty, error, pagination, and responsive states.
-
-## Implemented locally, not yet pushed
-
-- Connected the landing-page search form to `GET /api/v1/profiles/search` and the **View Summary** page to `GET /api/v1/profiles/:profileId/public`.
-- Replaced hard-coded guest profile filtering with server filters for Bride/Groom, age, city, and broad profession/education keyword; added loading, error, empty, and pagination states.
-- Added six fictional AI-generated illustrative portraits for the fixed local demo profiles. The frontend maps them by demo profile ID and labels them “AI sample image”; public APIs remain photo-free, and every other profile uses initials.
-- Documented `VITE_API_BASE_URL` and the API CORS origin pairing in `README.md`.
-- Web production build and `git diff --check` passed with the illustrative portraits; the browser interaction flow still needs local visual review.
 
 ## Verified locally
 
