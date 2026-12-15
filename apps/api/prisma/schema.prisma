@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum UserRoleName {
+  MEMBER
+  ADMIN
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum OtpPurpose {
+  REGISTRATION
+  LOGIN
+  RECOVERY
+}
+
+enum OtpChallengeStatus {
+  ACTIVE
+  CONSUMED
+  REVOKED
+  LOCKED
+}
+
+enum EmailProvider {
+  RESEND
+}
+
+enum EmailDeliveryStatus {
+  QUEUED
+  ACCEPTED
+  DELIVERED
+  BOUNCED
+  FAILED
+  UNKNOWN
+}
+
+model User {
+  id              String        @id @default(uuid()) @db.Uuid
+  email           String        @unique @db.VarChar(320)
+  emailVerifiedAt DateTime?
+  status          UserStatus    @default(PENDING_VERIFICATION)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  roles           UserRole[]
+  sessions        Session[]
+  otpChallenges   OtpChallenge[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId    String       @db.Uuid
+  role      UserRoleName
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model Session {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  secretHash        String        @unique @db.VarChar(128)
+  status            SessionStatus @default(ACTIVE)
+  userAgent         String?       @db.VarChar(512)
+  ipAddress         String?       @db.VarChar(64)
+  lastSeenAt        DateTime      @default(now())
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([idleExpiresAt])
+  @@index([absoluteExpiresAt])
+  @@map("sessions")
+}
+
+model OtpChallenge {
+  id             String             @id @default(uuid()) @db.Uuid
+  userId         String?            @db.Uuid
+  email          String             @db.VarChar(320)
+  purpose        OtpPurpose
+  status         OtpChallengeStatus @default(ACTIVE)
+  verifierHash   String             @db.Char(64)
+  expiresAt      DateTime
+  attemptCount   Int                @default(0)
+  maxAttempts    Int                @default(5)
+  requestIp      String?            @db.VarChar(45)
+  consumedAt     DateTime?
+  revokedAt      DateTime?
+  lockedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  user           User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  emailDelivery  EmailDelivery?
+
+  @@index([email, createdAt])
+  @@index([requestIp, createdAt])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("otp_challenges")
+}
+
+model EmailDelivery {
+  id                 String              @id @default(uuid()) @db.Uuid
+  challengeId        String              @unique @db.Uuid
+  provider           EmailProvider       @default(RESEND)
+  status             EmailDeliveryStatus @default(QUEUED)
+  idempotencyKey     String              @unique @db.VarChar(128)
+  providerMessageId  String?             @unique @db.VarChar(255)
+  encryptedPayload   Bytes?              @db.ByteA
+  payloadKeyVersion  Int?
+  attemptCount       Int                 @default(0)
+  nextAttemptAt      DateTime?
+  lastErrorCategory  String?             @db.VarChar(100)
+  queuedAt           DateTime            @default(now())
+  acceptedAt         DateTime?
+  deliveredAt        DateTime?
+  bouncedAt          DateTime?
+  failedAt           DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  challenge          OtpChallenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  webhookEvents      EmailWebhookEvent[]
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@map("email_deliveries")
+}
+
+model EmailWebhookEvent {
+  id                String         @id @default(uuid()) @db.Uuid
+  provider          EmailProvider  @default(RESEND)
+  providerEventId   String         @unique @db.VarChar(255)
+  deliveryId        String?        @db.Uuid
+  providerMessageId String?        @db.VarChar(255)
+  eventType         String         @db.VarChar(64)
+  receivedAt        DateTime       @default(now())
+  processedAt       DateTime?
+  delivery          EmailDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryId, receivedAt])
+  @@index([providerMessageId])
+  @@map("email_webhook_events")
+}

@@ -29,6 +29,9 @@ Define the logical data model, relationships, lifecycle states, constraints and 
 | `roles` | Role definitions |
 | `user_roles` | User-to-role assignments |
 | `sessions` | Active login sessions |
+| `otp_challenges` | Purpose-bound, expiring OTP verification challenges |
+| `email_deliveries` | Resend email outbox and delivery lifecycle tracking |
+| `email_webhook_events` | Idempotency records for provider delivery webhooks |
 | `profiles` | Stable profile identity and lifecycle |
 | `profile_access` | User access to a profile |
 | `profile_revisions` | Versioned profile content |
@@ -86,6 +89,31 @@ Joins users to roles. Enforce uniqueness for each `(user_id, role_id)` pair.
 ### `sessions`
 
 Stores server-side session records, expiry and revocation metadata. Never store raw reusable credentials in logs.
+
+### `otp_challenges`
+
+Stores email-only, purpose-bound OTP challenges. Persist the normalized email,
+optional user reference, purpose, keyed verifier hash, expiry, attempt limit and
+count, lifecycle timestamps, and request IP used for rolling-window rate
+limits. Never store the plaintext OTP. The request IP is sensitive metadata;
+its retention period remains subject to the general retention decision.
+
+### `email_deliveries`
+
+Stores one logical Resend delivery per OTP challenge, including an idempotency
+key, provider message ID, delivery state, retry counters/schedule, error
+category, and lifecycle timestamps. If the worker needs to retry an email after
+a process restart, its payload must be encrypted by the application before it
+is persisted in `encryptedPayload`; the encryption key stays outside the
+database and is versioned with `payloadKeyVersion`. Never store OTP content in
+plaintext or delivery logs.
+
+### `email_webhook_events`
+
+Stores provider event IDs and minimal event metadata so duplicate Resend
+webhooks can be rejected idempotently. Verify webhook signatures before
+accepting events. Persist only event data needed to associate the provider
+message with its delivery and update its state.
 
 ### `profiles`
 
