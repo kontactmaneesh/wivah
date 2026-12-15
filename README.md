@@ -22,7 +22,7 @@ The local addresses and ports are:
 
 | Service | Address | Port |
 |---|---|---:|
-| Member dashboard (web UI) | <http://127.0.0.1:5173> | `5173` |
+| Wivah web app (public landing page) | <http://127.0.0.1:5173> | `5173` |
 | NestJS API | <http://127.0.0.1:3000/api/v1> | `3000` |
 | API health check | <http://127.0.0.1:3000/api/v1/health> | `3000` |
 | PostgreSQL (local Docker container) | `127.0.0.1` | `5432` |
@@ -32,9 +32,15 @@ To start only one service, run its command from the repository root:
 - Web UI only: `npm run dev:web`
 - API only: `npm run dev:api`
 
-Open the dashboard at <http://127.0.0.1:5173>. Open the API health check at
+Open the public landing page at <http://127.0.0.1:5173>. Open the API health check at
 <http://127.0.0.1:3000/api/v1/health>; a healthy response looks like
 `{"data":{"status":"ok"},"meta":{}}`.
+
+The guest profile search and public-summary page call
+`http://127.0.0.1:3000/api/v1` by default. If the API uses a different address,
+set `VITE_API_BASE_URL` in `apps/web/.env.local` to its `/api/v1` base URL and
+set `WEB_ORIGIN` in `apps/api/.env` to the exact web origin. Restart the web
+and API development processes after changing these values.
 
 If the API reports `EADDRINUSE` on port `3000`, another API process is already
 using that port. Leave that process running and use the health check URL above,
@@ -88,7 +94,11 @@ npm run db:seed --workspace=@wivah/api
 
 The seed command only accepts a local database host and refuses to run when
 `NODE_ENV=production`. It creates three Bride and three Groom profiles using
-`example.test` addresses; it does not send email or create photos.
+`example.test` addresses; it does not send email or add photos to profile data.
+The web app maps those six fixed demo profile IDs to fictional, AI-generated
+illustrative portraits in `apps/web/public/images/demo-profiles/`. The cards and
+summary page label them as AI sample images; they are not member photos. Any
+other profile continues to use initials.
 
 ### View local database tables in Prisma Studio
 

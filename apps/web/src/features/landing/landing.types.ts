@@ -1,17 +1,21 @@
 export type PublicProfileCategory = 'BRIDE' | 'GROOM';
 
-export interface PublicProfile {
+export type PublicProfileGender = 'WOMAN' | 'MAN' | 'NON_BINARY' | 'SELF_DESCRIBED' | 'PREFER_NOT_TO_SAY';
+
+export type PublicMaritalStatus = 'NEVER_MARRIED' | 'DIVORCED' | 'WIDOWED' | 'SEPARATED' | 'OTHER';
+
+export interface PublicProfileSummary {
   id: string;
-  name: string;
+  displayName: string;
   age: number;
-  category: PublicProfileCategory;
-  genderLabel: string;
-  maritalStatus: string;
-  city: string;
-  profession: string;
-  education: string;
-  headline: string;
-  image: string;
+  gender: PublicProfileGender;
+  maritalStatus: PublicMaritalStatus | null;
+  city?: string;
+  countryCode?: string;
+  highestQualification?: string;
+  profession?: string;
+  headline?: string;
+  aboutMe?: string;
 }
 
 export interface GuestSearchFilters {
@@ -19,4 +23,16 @@ export interface GuestSearchFilters {
   ageRange: string;
   city: string;
   keyword: string;
+}
+
+export interface PublicProfileSearchMeta {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface PublicProfileSearchResult {
+  data: PublicProfileSummary[];
+  meta: PublicProfileSearchMeta;
 }

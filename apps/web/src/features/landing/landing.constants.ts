@@ -17,5 +17,5 @@ export const AGE_RANGE_OPTIONS = [
   { value: '18-23', label: '18–23 yrs' },
   { value: '24-32', label: '24–32 yrs' },
   { value: '33-40', label: '33–40 yrs' },
-  { value: '41-150', label: '41+ yrs' },
+  { value: '41+', label: '41+ yrs' },
 ];

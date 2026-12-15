@@ -1,17 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Icon } from '../../dashboard/components/Icon';
 import { AGE_RANGE_OPTIONS, INITIAL_GUEST_FILTERS, PROFILE_CATEGORY_OPTIONS } from '../landing.constants';
-import type { GuestSearchFilters, PublicProfile } from '../landing.types';
-import { getGuestProfileCities } from '../landing.utils';
+import type { GuestSearchFilters } from '../landing.types';
 
 interface GuestSearchFormProps {
-  profiles: PublicProfile[];
   onSearch: (filters: GuestSearchFilters) => void;
+  isSearching: boolean;
 }
 
-export function GuestSearchForm({ profiles, onSearch }: GuestSearchFormProps) {
+export function GuestSearchForm({ onSearch, isSearching }: GuestSearchFormProps) {
   const [filters, setFilters] = useState(INITIAL_GUEST_FILTERS);
-  const cities = getGuestProfileCities(profiles);
 
   function updateFilter<Key extends keyof GuestSearchFilters>(key: Key, value: GuestSearchFilters[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -39,16 +37,15 @@ export function GuestSearchForm({ profiles, onSearch }: GuestSearchFormProps) {
         </label>
         <label className="guest-field guest-city-field">
           <span>City</span>
-          <select value={filters.city} onChange={(event) => updateFilter('city', event.target.value)}>
-            <option value="">All Cities</option>
-            {cities.map((city) => <option key={city} value={city}>{city}</option>)}
-          </select>
+          <input value={filters.city} onChange={(event) => updateFilter('city', event.target.value)} maxLength={100} placeholder="e.g. Bengaluru" />
         </label>
         <label className="guest-field guest-keyword-field">
           <span>Profession or Education</span>
-          <input value={filters.keyword} onChange={(event) => updateFilter('keyword', event.target.value)} placeholder="e.g. Engineer, MBA, Designer…" />
+          <input value={filters.keyword} onChange={(event) => updateFilter('keyword', event.target.value)} maxLength={100} placeholder="e.g. Engineer, MBA, Designer…" />
         </label>
-        <button className="button button-primary guest-search-button" type="submit"><Icon name="search" size={15} /> Search</button>
+        <button className="button button-primary guest-search-button" type="submit" disabled={isSearching}>
+          <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}
+        </button>
       </form>
       <p className="guest-search-note">Guest results show public profile summaries only. Sign in to express interest or shortlist someone.</p>
     </section>

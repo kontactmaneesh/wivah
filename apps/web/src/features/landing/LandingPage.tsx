@@ -1,24 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { GuestSearchForm } from './components/GuestSearchForm';
-import { LandingFooter } from './components/LandingStorySections';
-import { HowItWorksSection } from './components/LandingStorySections';
-import { TrustSection } from './components/LandingStorySections';
+import { HowItWorksSection, LandingFooter, TrustSection } from './components/LandingStorySections';
 import { LandingHero } from './components/LandingHero';
 import { PublicHeader } from './components/PublicHeader';
 import { PublicProfileGrid } from './components/PublicProfileGrid';
 import { INITIAL_GUEST_FILTERS } from './landing.constants';
 import type { GuestSearchFilters } from './landing.types';
-import { filterGuestProfiles, scrollToPageSection } from './landing.utils';
-import { publicProfiles } from './publicProfiles';
+import { scrollToPageSection } from './landing.utils';
+import { usePublicProfileSearch } from './hooks/usePublicProfileSearch';
 
 export function LandingPage() {
   const location = useLocation();
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_GUEST_FILTERS);
-  const visibleProfiles = useMemo(
-    () => filterGuestProfiles(publicProfiles, appliedFilters),
-    [appliedFilters],
-  );
+  const [page, setPage] = useState(1);
+  const { profiles, meta, isLoading, error, retry } = usePublicProfileSearch(appliedFilters, page);
 
   useEffect(() => {
     if (location.hash) {
@@ -27,7 +23,13 @@ export function LandingPage() {
   }, [location.hash]);
 
   function applySearch(filters: GuestSearchFilters) {
-    setAppliedFilters(filters);
+    setAppliedFilters({ ...filters });
+    setPage(1);
+    window.requestAnimationFrame(() => scrollToPageSection('profile-results'));
+  }
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
     window.requestAnimationFrame(() => scrollToPageSection('profile-results'));
   }
 
@@ -36,8 +38,15 @@ export function LandingPage() {
       <PublicHeader showSectionNavigation />
       <main>
         <LandingHero />
-        <GuestSearchForm profiles={publicProfiles} onSearch={applySearch} />
-        <PublicProfileGrid profiles={visibleProfiles} />
+        <GuestSearchForm onSearch={applySearch} isSearching={isLoading} />
+        <PublicProfileGrid
+          profiles={profiles}
+          meta={meta}
+          isLoading={isLoading}
+          error={error}
+          onRetry={retry}
+          onPageChange={changePage}
+        />
         <HowItWorksSection />
         <TrustSection />
       </main>

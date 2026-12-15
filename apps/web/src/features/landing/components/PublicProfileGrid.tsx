@@ -1,21 +1,53 @@
 import { Icon } from '../../dashboard/components/Icon';
-import type { PublicProfile } from '../landing.types';
+import type { PublicProfileSearchMeta, PublicProfileSummary } from '../landing.types';
 import { PublicProfileCard } from './PublicProfileCard';
 
-export function PublicProfileGrid({ profiles }: { profiles: PublicProfile[] }) {
+interface PublicProfileGridProps {
+  profiles: PublicProfileSummary[];
+  meta: PublicProfileSearchMeta;
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onPageChange: (page: number) => void;
+}
+
+export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, onPageChange }: PublicProfileGridProps) {
+  const firstResult = meta.totalItems === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
+  const lastResult = firstResult === 0 ? 0 : firstResult + profiles.length - 1;
+
   return (
     <section id="profile-results" className="page-width public-profiles-section" aria-labelledby="profiles-heading">
       <div className="public-section-heading">
         <div>
           <h2 id="profiles-heading">Explore Approved Profiles</h2>
-          <p>Browse sample public summaries. Private details stay private.</p>
+          <p>Browse public profile summaries. Private details stay private.</p>
         </div>
-        <span className="results-count">Showing {profiles.length} sample {profiles.length === 1 ? 'profile' : 'profiles'}</span>
+        {!isLoading && !error && <span className="results-count">{meta.totalItems === 0 ? 'No profiles found' : `Showing ${firstResult}–${lastResult} of ${meta.totalItems}`}</span>}
       </div>
-      {profiles.length > 0 ? (
+      {isLoading ? (
+        <div className="public-empty-state" role="status" aria-live="polite">
+          <span className="loading-indicator" aria-hidden="true" />
+          <strong>Loading public profiles…</strong>
+          <span>Applying your search preferences.</span>
+        </div>
+      ) : error ? (
+        <div className="public-empty-state public-error-state" role="alert">
+          <Icon name="help" size={22} />
+          <strong>Profiles are temporarily unavailable</strong>
+          <span>{error}</span>
+          <button className="button button-outline" type="button" onClick={onRetry}>Try again</button>
+        </div>
+      ) : profiles.length > 0 ? (
         <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} />)}</div>
       ) : (
-        <div className="public-empty-state"><Icon name="search" size={22} /><strong>No sample profiles match those filters</strong><span>Try a different city, age group, or keyword.</span></div>
+        <div className="public-empty-state"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
+      )}
+      {!isLoading && !error && meta.totalPages > 1 && (
+        <nav className="public-pagination" aria-label="Public profile results pages">
+          <button className="button button-outline" type="button" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)}>Previous</button>
+          <span>Page {meta.page} of {meta.totalPages}</span>
+          <button className="button button-outline" type="button" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)}>Next</button>
+        </nav>
       )}
     </section>
   );

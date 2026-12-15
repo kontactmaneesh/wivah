@@ -1,24 +1,112 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
 import { PublicHeader } from './components/PublicHeader';
-import { findPublicProfile } from './publicProfiles';
+import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
+import type { PublicProfileSummary } from './landing.types';
+import { getIllustrativePortrait } from './illustrativePortraits';
 
-export function PublicProfilePage() {
-  const { profileId } = useParams();
-  const profile = findPublicProfile(profileId);
+function initialsFor(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase();
+}
 
-  if (!profile) {
-    return (
+function genderLabel(gender: PublicProfileSummary['gender']) {
+  const labels: Record<PublicProfileSummary['gender'], string> = {
+    WOMAN: 'Woman',
+    MAN: 'Man',
+    NON_BINARY: 'Non-binary',
+    SELF_DESCRIBED: 'Self-described',
+    PREFER_NOT_TO_SAY: 'Prefer not to say',
+  };
+  return labels[gender];
+}
+
+function maritalStatusLabel(status: NonNullable<PublicProfileSummary['maritalStatus']>) {
+  const labels: Record<NonNullable<PublicProfileSummary['maritalStatus']>, string> = {
+    NEVER_MARRIED: 'Never married',
+    DIVORCED: 'Divorced',
+    WIDOWED: 'Widowed',
+    SEPARATED: 'Separated',
+    OTHER: 'Other',
+  };
+  return labels[status];
+}
+
+function PublicProfileMessage({ title, message, action }: { title: string; message: string; action: ReactNode }) {
+  return (
+    <div className="public-site">
+      <PublicHeader />
       <main className="public-message-page">
         <div className="public-message-card">
           <span className="brand-mark"><Icon name="heart" size={17} /></span>
-          <h1>Profile not found</h1>
-          <p>This sample public profile may have been removed.</p>
-          <Link className="button button-primary" to="/">Back to Wivah</Link>
+          <h1>{title}</h1>
+          <p>{message}</p>
+          {action}
         </div>
       </main>
+    </div>
+  );
+}
+
+export function PublicProfilePage() {
+  const { profileId } = useParams();
+  const [profile, setProfile] = useState<PublicProfileSummary | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<'not-found' | 'unavailable' | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoading(true);
+    setProfile(null);
+    setError(null);
+
+    if (!profileId) {
+      setError('not-found');
+      setIsLoading(false);
+      return () => controller.abort();
+    }
+
+    getPublicProfileSummary(profileId, controller.signal)
+      .then(setProfile)
+      .catch((requestError: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(requestError instanceof PublicProfilesApiError && requestError.status === 404 ? 'not-found' : 'unavailable');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [profileId, retryCount]);
+
+  if (isLoading) {
+    return <PublicProfileMessage title="Loading profile summary" message="Fetching the public details for this profile." action={<span className="loading-indicator" aria-label="Loading" />} />;
+  }
+
+  if (error === 'not-found') {
+    return <PublicProfileMessage title="Profile not found" message="This public profile is unavailable or may have been removed." action={<Link className="button button-primary" to="/#browse">Back to public profiles</Link>} />;
+  }
+
+  if (error || !profile) {
+    return (
+      <PublicProfileMessage
+        title="Profile summary unavailable"
+        message="We could not load this public profile. Check that the API is running, then try again."
+        action={<button className="button button-outline" type="button" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>}
+      />
     );
   }
+
+  const location = [profile.city, profile.countryCode].filter(Boolean).join(', ');
+  const portrait = getIllustrativePortrait(profile.id);
+  const facts = [
+    { label: 'Gender', value: genderLabel(profile.gender) },
+    ...(profile.maritalStatus ? [{ label: 'Marital status', value: maritalStatusLabel(profile.maritalStatus) }] : []),
+    ...(profile.profession ? [{ label: 'Profession', value: profile.profession }] : []),
+    ...(profile.highestQualification ? [{ label: 'Highest qualification', value: profile.highestQualification }] : []),
+  ];
 
   return (
     <div className="public-site profile-detail-page">
@@ -26,22 +114,24 @@ export function PublicProfilePage() {
       <main className="page-width public-profile-detail">
         <Link className="detail-back-link" to="/#browse"><span aria-hidden="true">←</span> Back to public profiles</Link>
         <article className="detail-card">
-          <div className="detail-photo-wrap">
-            <img src={profile.image} alt={`Sample portrait for ${profile.name}`} />
-            <span className="approved-label"><span aria-hidden="true">✓</span> Approved · Sample</span>
+          <div className="detail-profile-placeholder">
+            {portrait ? (
+              <img className="detail-profile-image" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner." />
+            ) : (
+              <span aria-hidden="true">{initialsFor(profile.displayName)}</span>
+            )}
+            {portrait ? <small className="ai-sample-label">AI sample image · not the member’s photo</small> : <small>Public profile summary</small>}
           </div>
           <div className="detail-content">
-            <span className="detail-kicker">{profile.category === 'BRIDE' ? 'Bride profile' : 'Groom profile'} · Public summary</span>
-            <h1>{profile.name}, {profile.age}</h1>
-            <p className="detail-location"><Icon name="pin" size={16} />{profile.city}</p>
-            <p className="detail-headline">{profile.headline}</p>
+            <span className="detail-kicker">Public profile summary</span>
+            <h1>{profile.displayName}, {profile.age}</h1>
+            {location && <p className="detail-location"><Icon name="pin" size={16} />{location}</p>}
+            {profile.headline && <p className="detail-headline">{profile.headline}</p>}
+            {profile.aboutMe && <p className="detail-about">{profile.aboutMe}</p>}
             <div className="detail-public-facts">
-              <div><span>Gender</span><strong>{profile.genderLabel}</strong></div>
-              <div><span>Marital status</span><strong>{profile.maritalStatus}</strong></div>
-              <div><span>Profession</span><strong>{profile.profession}</strong></div>
-              <div><span>Highest qualification</span><strong>{profile.education}</strong></div>
+              {facts.map((fact) => <div key={fact.label}><span>{fact.label}</span><strong>{fact.value}</strong></div>)}
             </div>
-            <aside className="detail-privacy-note"><Icon name="help" size={17} /><p>This is a sample public summary. Private details such as contact information are not shown to guests.</p></aside>
+            <aside className="detail-privacy-note"><Icon name="help" size={17} /><p>This guest view contains only the profile’s public summary. Contact details are not shown.</p></aside>
             <div className="detail-actions"><Link className="button button-primary" to="/register">Register to Express Interest <Icon name="arrow" size={15} /></Link><Link className="detail-login-link" to="/login">Already have an account? Login</Link></div>
           </div>
         </article>
