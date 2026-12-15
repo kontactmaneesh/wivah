@@ -10,22 +10,18 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Monorepo scaffold for the React web app, NestJS API, shared package, and project documentation (`da2081f`).
 - Member dashboard preview using sample data (`57336c0`).
 - Local PostgreSQL and Prisma setup, foundation schema, and OTP/email-outbox persistence (`a426dfa`).
+- Resend delivery adapter, email outbox/webhook handling, and OTP request, resend, and verify endpoints (`ea83fc1`).
 - Local PostgreSQL container was started and the checked-in migrations were applied successfully.
+- API build, Prisma schema validation, and `git diff --check` passed for the authentication implementation.
 
-## Implemented locally, not yet pushed
+## Still to verify locally
 
-- Resend email provider configuration and delivery adapter.
-- Email outbox delivery, webhook verification/processing, and related delivery-state migrations.
-- OTP request, resend, and verify API endpoints with rate limits and server-side session creation.
-- README and API/database documentation updates for the local email-auth setup.
-
-The API build and Prisma schema validation have passed for this local work. The current local migrations have also been applied. Real Resend delivery and the complete email OTP journey have not yet been verified because the Resend credentials and webhook configuration are not set up.
+- Real Resend email delivery and the full OTP journey have not yet been verified because Resend credentials and webhook configuration are not set up.
 
 ## Next steps
 
-1. Review the uncommitted authentication, email, migration, and documentation changes.
-2. Configure local Resend/OTP secrets in the ignored `apps/api/.env` file and perform an end-to-end OTP check.
-3. After review, commit and push the completed work to `dev`.
+1. Configure local Resend/OTP secrets in the ignored `apps/api/.env` file and perform an end-to-end OTP check.
+2. Review and fix any issues found during that check, then update this tracker.
 
 ## Tracking rule
 
