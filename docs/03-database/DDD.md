@@ -76,6 +76,21 @@ The following is a logical outline. Exact column types, nullability, naming and 
 
 These models are defined in `apps/api/prisma/schema.prisma` and introduced by migration `20261215150000_profile_revision_visibility`.
 
+### Inspecting local database records
+
+For local development, use Prisma Studio rather than the Docker Desktop Images
+screen to browse table rows. From the repository root, run:
+
+```sh
+npm run db:studio --workspace=@wivah/api -- --port 5555 --browser none
+```
+
+Open <http://localhost:5555>. The Studio model names map to the PostgreSQL
+tables as follows: `Profile` → `profiles`, `ProfileRevision` →
+`profile_revisions`, and `ProfileSectionVisibility` →
+`profile_section_visibilities`. Setup, migration, seed, and shutdown commands
+are in the local database section of [`README.md`](../../README.md).
+
 ### `users`
 
 Stores account identity and lifecycle.

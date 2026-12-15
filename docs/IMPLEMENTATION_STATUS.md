@@ -29,6 +29,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Ran `npm run db:seed --workspace=@wivah/api`; six fictional public profiles were inserted (three Bride, three Groom).
 - Manually checked guest search: Bride search returned three profiles, Groom + Kochi returned one, and Bride + age 24–32 + `engineer` returned one.
 - Manually checked a public-summary response; it returned only the public projection and did not include date of birth.
+- Prisma Studio was started at `http://localhost:5555`; README and DDD now document how to open it and locate the profile tables.
 
 ## Pending product decisions to revisit
 

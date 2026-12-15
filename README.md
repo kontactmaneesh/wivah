@@ -90,6 +90,26 @@ The seed command only accepts a local database host and refuses to run when
 `NODE_ENV=production`. It creates three Bride and three Groom profiles using
 `example.test` addresses; it does not send email or create photos.
 
+### View local database tables in Prisma Studio
+
+Make sure PostgreSQL is running and the migrations have been applied. From the
+repository root, start Prisma Studio:
+
+```sh
+npm run db:studio --workspace=@wivah/api -- --port 5555 --browser none
+```
+
+Then open <http://localhost:5555> in a web browser. Docker Desktop's **Images**
+or **Containers** screens show the PostgreSQL service/container, not its table
+rows. Prisma Studio is the browser view for the database records.
+
+In Prisma Studio, open `Profile` for profile approval/publication state,
+`ProfileRevision` for the profile fields and current revision content, and
+`ProfileSectionVisibility` for section privacy overrides. The seeded demo
+records use the `example.test` email domain in `User`. Press **Control+C** in
+the terminal running Prisma Studio to stop the viewer; this does not stop
+PostgreSQL or delete the records.
+
 To stop PostgreSQL while keeping its data volume:
 
 ```sh
