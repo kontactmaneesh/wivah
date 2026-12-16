@@ -1,0 +1,31 @@
+export type ProfileGender = 'WOMAN' | 'MAN' | 'NON_BINARY' | 'SELF_DESCRIBED' | 'PREFER_NOT_TO_SAY';
+export type MaritalStatus = 'NEVER_MARRIED' | 'DIVORCED' | 'WIDOWED' | 'SEPARATED' | 'OTHER';
+
+export interface ProfileDraftFields {
+  displayName: string | null;
+  gender: ProfileGender | null;
+  genderDescription: string | null;
+  dateOfBirth: string | null;
+  heightCm: number | null;
+  maritalStatus: MaritalStatus | null;
+  maritalStatusDetails: string | null;
+  headline: string | null;
+  aboutMe: string | null;
+  countryCode: string | null;
+  state: string | null;
+  city: string | null;
+  highestQualification: string | null;
+  profession: string | null;
+}
+
+export interface MemberProfileDraft {
+  id: string;
+  status: string;
+  visibility: 'PRIVATE' | 'PUBLIC' | 'REGISTERED_USERS';
+  revision: (ProfileDraftFields & { id: string; revisionNumber: number; status: string }) | null;
+  completion: {
+    percent: number;
+    completeRequiredFields: number;
+    requiredFields: number;
+  };
+}

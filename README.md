@@ -36,6 +36,13 @@ Open the public landing page at <http://127.0.0.1:5173>. Open the API health che
 <http://127.0.0.1:3000/api/v1/health>; a healthy response looks like
 `{"data":{"status":"ok"},"meta":{}}`.
 
+For the local member preview, open <http://127.0.0.1:5173/demo/dashboard> and
+choose **My Profile**. The development-only Rahul Sharma sample lets you explore
+all ten documented profile sections without OTP. Its fictional draft is saved
+in this browser's local storage and is not sent to the API. **Reset Rahul's
+sample** restores the starter values. The mock profile route is unavailable in
+production builds; it is not a real account or authentication method.
+
 The guest profile search and public-summary page call
 `http://127.0.0.1:3000/api/v1` by default. If the API uses a different address,
 set `VITE_API_BASE_URL` in `apps/web/.env.local` to its `/api/v1` base URL and

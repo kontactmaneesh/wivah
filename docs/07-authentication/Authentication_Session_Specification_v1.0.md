@@ -61,6 +61,7 @@ Rate limits are initial production defaults and should be configurable. Apply ad
 - `POST /auth/logout` revokes the current session. `POST /auth/logout-all` revokes every active session for the user.
 - Provide a session listing/revocation capability so users can review and terminate other sessions.
 - Protect cookie-authenticated state-changing requests against CSRF; validate Origin/Referer where appropriate and use a CSRF token strategy.
+- The current browser API uses a random double-submit token: authenticated `GET /auth/csrf` sets a readable `wivah_csrf` cookie and returns its value; state-changing API calls send the same value in `X-CSRF-Token`. The API also requires the request Origin (or Referer origin) to match `WEB_ORIGIN`.
 
 ## 6. Account recovery and contact changes
 

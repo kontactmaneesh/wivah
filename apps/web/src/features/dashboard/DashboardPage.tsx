@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { DashboardAside } from './components/DashboardAside';
 import { ActivitySummary } from './components/ActivitySummary';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -9,13 +10,39 @@ import { MatchProfileDialog } from './components/MatchProfileDialog';
 import { WelcomeBanner } from './components/WelcomeBanner';
 import { sampleMatches } from './data/mockDashboardData';
 import type { MatchProfile } from './dashboard.types';
+import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
+import type { MemberProfileDraft } from '../profiles/profile.types';
+import { getMockRequiredCompletion } from '../profiles/mockProfileData';
 
 export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [savedProfileIds, setSavedProfileIds] = useState<string[]>([]);
   const [toast, setToast] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<MatchProfile | null>(null);
+  const [memberProfile, setMemberProfile] = useState<MemberProfileDraft | null>(null);
+  const [profileLoading, setProfileLoading] = useState(!isDemoPreview);
+  const [profileStatusError, setProfileStatusError] = useState(false);
+
+  useEffect(() => {
+    if (isDemoPreview) return;
+    const controller = new AbortController();
+    getMyProfiles(controller.signal)
+      .then((profiles) => setMemberProfile(profiles[0] ?? null))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ProfileApiError && error.status === 401) {
+          navigate('/login', { replace: true });
+        } else {
+          setProfileStatusError(true);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProfileLoading(false);
+      });
+    return () => controller.abort();
+  }, [isDemoPreview, navigate]);
 
   const visibleProfiles = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -37,6 +64,10 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
     setSavedProfileIds((current) => current.includes(profileId)
       ? current.filter((id) => id !== profileId)
       : [...current, profileId]);
+  }
+
+  function openProfileManagement() {
+    navigate('/member/profiles');
   }
 
   return (
@@ -61,11 +92,23 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
           <div className="dashboard-grid">
             <div className="main-column">
               <WelcomeBanner />
-              <ProfileCompletionCard onEditProfile={showPreviewMessage} />
+              <ProfileCompletionCard
+                onEditProfile={openProfileManagement}
+                completionPercent={isDemoPreview ? getMockRequiredCompletion().percent : profileStatusError ? 0 : memberProfile?.completion.percent ?? 0}
+                profileStatus={isDemoPreview ? 'DRAFT' : profileStatusError ? 'UNAVAILABLE' : memberProfile?.status ?? 'NOT_STARTED'}
+                description={isDemoPreview
+                  ? 'Local Rahul sample draft. Edit your sample profile to try the documented sections.'
+                  : profileStatusError
+                    ? 'We could not load profile status. Open your profile page to try again.'
+                    : memberProfile
+                      ? 'Your draft is private while you complete it.'
+                      : 'Create your private profile draft to get started.'}
+                isLoading={profileLoading}
+              />
               <ActivitySummary savedCount={8 + savedProfileIds.length} />
               <RecommendedMatches profiles={visibleProfiles} savedProfileIds={savedProfileIds} onToggleSaved={toggleSavedProfile} onViewProfile={setSelectedProfile} />
             </div>
-            <DashboardAside onPreviewAction={showPreviewMessage} />
+            <DashboardAside onPreviewAction={showPreviewMessage} onEditProfile={openProfileManagement} />
           </div>
           <footer className="dashboard-footer">A thoughtful start to meaningful connections.</footer>
         </main>

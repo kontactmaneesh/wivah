@@ -194,6 +194,8 @@ a { color: inherit; text-decoration: none; }
 .completion-heading-row h2 { margin: 0; color: #332f30; font-family: "Playfair Display", Georgia, serif; font-size: 17px; font-weight: 600; }
 .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid #d8e5d6; border-radius: 999px; color: #4a6b4e; background: #f1f6ef; font-size: 9px; font-weight: 500; }
 .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #668d69; }
+.status-badge-draft { border-color: #eadcc8; color: #806844; background: #f9f3e8; }
+.status-badge-draft .status-dot { background: #c5a46d; }
 .completion-copy p { margin: 5px 0 0; color: #625d5e; font-size: 10px; line-height: 1.5; }
 .completion-action { min-width: 128px; }
 

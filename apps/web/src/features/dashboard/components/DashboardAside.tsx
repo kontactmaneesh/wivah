@@ -2,7 +2,7 @@ import { quickActions } from '../data/mockDashboardData';
 import type { PreviewAction } from '../dashboard.types';
 import { Icon } from './Icon';
 
-export function DashboardAside({ onPreviewAction }: { onPreviewAction: PreviewAction }) {
+export function DashboardAside({ onPreviewAction, onEditProfile }: { onPreviewAction: PreviewAction; onEditProfile: () => void }) {
   return (
     <aside className="right-column" aria-label="Dashboard updates and actions">
       <section id="notifications" className="side-panel panel" aria-labelledby="updates-title">
@@ -19,7 +19,7 @@ export function DashboardAside({ onPreviewAction }: { onPreviewAction: PreviewAc
         <h2 id="quick-actions-title">Quick actions</h2>
         <div className="quick-action-list">
           {quickActions.map((action) => (
-            <button key={action.label} className="quick-action" type="button" onClick={() => onPreviewAction(action.message)}>
+            <button key={action.label} className="quick-action" type="button" onClick={action.label === 'Edit profile' ? onEditProfile : () => onPreviewAction(action.message)}>
               <Icon name={action.icon} size={16} /><span>{action.label}</span><Icon name="arrow" size={14} />
             </button>
           ))}

@@ -42,6 +42,7 @@ Apply CSRF protection appropriate to the cookie-authentication design.
 | POST | `/auth/login` | Sign in |
 | POST | `/auth/logout` | End session |
 | GET | `/auth/session` | Get current session/user |
+| GET | `/auth/csrf` | Return a CSRF token for the authenticated browser session |
 | POST | `/auth/verify` | Complete configured verification |
 
 Exact request/response fields and verification mechanism remain to be confirmed.
@@ -70,6 +71,20 @@ Illustrative endpoint group:
 | GET | `/profiles/:profileId/revisions` | List authorised revision history |
 
 An edit to an approved profile must create a new revision. It must not mutate the currently published revision.
+
+### Implemented private member drafts — 15 December 2026
+
+These endpoints require an active verified session cookie. `GET /auth/csrf` returns a double-submit token and sets the matching `wivah_csrf` cookie. Cookie-authenticated write requests must include that value in `X-CSRF-Token` and have an `Origin` (or `Referer`) matching the configured `WEB_ORIGIN`.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/profiles/me` | List profiles created by the signed-in user with their current draft and required-field completion |
+| POST | `/api/v1/profiles` | Create a `PRIVATE` profile and its first empty `DRAFT` revision |
+| PATCH | `/api/v1/profiles/:profileId/draft` | Update supported fields on the creator’s draft revision only |
+
+The first editor slice supports basic information, location, education, career, headline and about-me fields. Draft saves may be incomplete. The server calculates completion across `displayName`, `gender` (plus description when self-described), `dateOfBirth`, `maritalStatus` (plus details for Other), `countryCode` and `city`. The server enforces adult-only dates and the profile-field length/type constraints.
+
+The current draft API authorizes the creating account through `createdByUserId`; guardian/editor profile-access grants are not implemented yet. This slice does not submit drafts for approval, edit approved revisions, change visibility, upload photos, or edit the remaining profile sections. New profiles always start private, and the anonymous search/summary API remains restricted to approved public revisions.
 
 ## 6. Profile access and guardian endpoints
 

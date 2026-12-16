@@ -1,17 +1,30 @@
-import type { PreviewAction } from '../dashboard.types';
+export function ProfileCompletionCard({
+  onEditProfile,
+  completionPercent = 80,
+  profileStatus = 'APPROVED',
+  description = 'Your approved profile stays visible while you update your draft.',
+  isLoading = false,
+}: {
+  onEditProfile: () => void;
+  completionPercent?: number;
+  profileStatus?: string;
+  description?: string;
+  isLoading?: boolean;
+}) {
+  const percent = Math.max(0, Math.min(100, completionPercent));
+  const statusLabel = profileStatus.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export function ProfileCompletionCard({ onEditProfile }: { onEditProfile: PreviewAction }) {
   return (
     <section id="profile-completion" className="completion-card panel" aria-labelledby="completion-title">
-      <div className="completion-ring" aria-label="Profile 80 percent complete"><span>80%</span></div>
+      <div className="completion-ring" style={{ background: `conic-gradient(#70283f 0deg ${percent * 3.6}deg, #eadcc8 ${percent * 3.6}deg 360deg)` }} aria-label={`Profile ${percent} percent complete`}><span>{percent}%</span></div>
       <div className="completion-copy">
         <div className="completion-heading-row">
           <h2 id="completion-title">Profile completion</h2>
-          <span className="status-badge"><span className="status-dot" /> Approved</span>
+          <span className={`status-badge ${profileStatus === 'DRAFT' || profileStatus === 'NOT_STARTED' ? 'status-badge-draft' : ''}`}><span className="status-dot" /> {isLoading ? 'Loading' : statusLabel}</span>
         </div>
-        <p>Your approved profile stays visible while you update your draft.</p>
+        <p>{isLoading ? 'Loading your profile status…' : description}</p>
       </div>
-      <button className="button button-outline completion-action" type="button" onClick={() => onEditProfile('Profile editing will be connected in a later step.')}>Complete profile</button>
+      <button className="button button-outline completion-action" type="button" onClick={onEditProfile}>{profileStatus === 'NOT_STARTED' ? 'Create profile' : 'Complete profile'}</button>
     </section>
   );
 }

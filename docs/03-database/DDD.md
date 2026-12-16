@@ -76,6 +76,8 @@ The following is a logical outline. Exact column types, nullability, naming and 
 
 These models are defined in `apps/api/prisma/schema.prisma` and introduced by migration `20261215150000_profile_revision_visibility`.
 
+The first member draft API uses `profiles.created_by_user_id` to authorize the account that created a private draft. `profile_access` grants for guardians/editors and owner-transfer workflows are not yet represented in the Prisma schema; add them before implementing shared profile management.
+
 ### Inspecting local database records
 
 For local development, use Prisma Studio rather than the Docker Desktop Images

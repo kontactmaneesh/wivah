@@ -25,6 +25,13 @@
 - Provide a labeled local development preview for the sample member dashboard without creating an account or session.
 - Make the demo preview route available only in development builds and redirect from it in production.
 
+## 2026-12-16 — Local mock member profile preview (APPROVED)
+
+- While real OTP delivery and member authentication are being designed, provide a development-only mock member profile flow using the Rahul Sharma sample.
+- Let the local preview explore the ten documented profile sections and save fictional draft values in browser-local demo storage. Do not send those values to the API or treat them as real member data.
+- Keep the mock route unavailable in production. It is a UI/product preview, not a substitute login or production persistence mechanism.
+- The Photos section may preview file selection only; actual private upload, processing, moderation, and visibility remain a separate implementation.
+
 ## 2026-12-13 — Recommendation behaviour v1.0 (APPROVED)
 
 - User-approved: normalised weighted score out of 100.

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
@@ -31,6 +31,14 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 - `apps/api/.env` is ignored by Git and contains local OTP secrets. Resend API credentials and a verified sender domain are not configured, so real email delivery remains deferred. Never commit `.env` or share its secret values.
 
+## Implemented locally, not yet pushed
+
+- Added authenticated member profile draft APIs: list profiles created by the signed-in user, create a private draft with an empty first revision, and update only that creator’s editable draft. Session expiry is enforced and profile writes require the configured web origin plus a double-submit CSRF token.
+- Added a responsive member profile page linked from the dashboard. It supports basic information, location, education, career, headline and about-me fields; displays live required-field completion; and keeps profile data private until a separate submission/approval flow exists.
+- Connected the dashboard profile completion card to the signed-in member’s first profile in the authenticated API flow. The local preview dashboard remains sample data and now links to the separate local mock profile editor.
+- No database migration was needed; the existing profile/revision schema is used. API/web workspace builds passed. Browser editing with a verified session remains unverified because Resend is not configured.
+- Added a development-only local Rahul Sharma mock profile preview for all ten sections in the Profile Field Specification. The profile draft is saved only to browser local storage and is not sent to the API; the dashboard demo links into it. Photo selection is preview-only. The mock route is not available in production builds.
+
 ## Verified locally
 
 - Applied migration `20261215150000_profile_revision_visibility` to local `wivah_dev`; Prisma reported the schema is in sync.
@@ -49,9 +57,9 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Review guest-search filters and signup/OTP screens in the browser, including loading, error, and responsive states; fix any issues found.
-2. Decide the next member-profile scope (draft creation/editing and how it connects to the dashboard); profile setup remains deferred until approved.
-3. Configure Resend and verify real-user OTP delivery when a sender domain is available.
+1. Review the local Rahul mock profile page in the browser, including all sections, draft save/reset, progress, and narrow layouts; fix any issues found.
+2. Decide and implement real OTP authentication separately; then connect member drafts to the authenticated profile API and database rather than local mock storage.
+3. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
 
 ## Tracking rule
 
