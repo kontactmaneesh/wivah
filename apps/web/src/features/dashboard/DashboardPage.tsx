@@ -12,7 +12,8 @@ import { sampleMatches } from './data/mockDashboardData';
 import type { MatchProfile } from './dashboard.types';
 import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
-import { getMockRequiredCompletion } from '../profiles/mockProfileData';
+import { getMockRequiredCompletion, rahulSampleProfile, type MockProfileFields } from '../profiles/mockProfileData';
+import { loadLocalMockProfile } from '../profiles/mockProfile.api';
 
 export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
   const navigate = useNavigate();
@@ -22,12 +23,23 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<MatchProfile | null>(null);
   const [memberProfile, setMemberProfile] = useState<MemberProfileDraft | null>(null);
+  const [mockProfileFields, setMockProfileFields] = useState<MockProfileFields>(rahulSampleProfile);
   const [profileLoading, setProfileLoading] = useState(!isDemoPreview);
   const [profileStatusError, setProfileStatusError] = useState(false);
 
   useEffect(() => {
-    if (isDemoPreview) return;
     const controller = new AbortController();
+    if (isDemoPreview) {
+      loadLocalMockProfile(controller.signal)
+        .then((fields) => {
+          if (fields) setMockProfileFields({ ...rahulSampleProfile, ...fields });
+        })
+        .catch(() => {
+          // Keep the visible sample defaults if the local database is unavailable.
+        });
+      return () => controller.abort();
+    }
+
     getMyProfiles(controller.signal)
       .then((profiles) => setMemberProfile(profiles[0] ?? null))
       .catch((error: unknown) => {
@@ -94,7 +106,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
               <WelcomeBanner />
               <ProfileCompletionCard
                 onEditProfile={openProfileManagement}
-                completionPercent={isDemoPreview ? getMockRequiredCompletion().percent : profileStatusError ? 0 : memberProfile?.completion.percent ?? 0}
+                completionPercent={isDemoPreview ? getMockRequiredCompletion(mockProfileFields).percent : profileStatusError ? 0 : memberProfile?.completion.percent ?? 0}
                 profileStatus={isDemoPreview ? 'DRAFT' : profileStatusError ? 'UNAVAILABLE' : memberProfile?.status ?? 'NOT_STARTED'}
                 description={isDemoPreview
                   ? 'Local Rahul sample draft. Edit your sample profile to try the documented sections.'

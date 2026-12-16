@@ -105,12 +105,12 @@ enum EmailDeliveryStatus {
 }
 
 model User {
-  id              String        @id @default(uuid()) @db.Uuid
-  email           String        @unique @db.VarChar(320)
+  id              String         @id @default(uuid()) @db.Uuid
+  email           String         @unique @db.VarChar(320)
   emailVerifiedAt DateTime?
-  status          UserStatus    @default(PENDING_VERIFICATION)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  status          UserStatus     @default(PENDING_VERIFICATION)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
   roles           UserRole[]
   sessions        Session[]
   otpChallenges   OtpChallenge[]
@@ -120,49 +120,49 @@ model User {
 }
 
 model Profile {
-  id                  String                    @id @default(uuid()) @db.Uuid
-  createdByUserId     String                    @db.Uuid
-  status              ProfileStatus             @default(DRAFT)
-  visibility          ProfileVisibility         @default(PRIVATE)
-  publishedRevisionId String?                   @unique @db.Uuid
-  createdAt           DateTime                  @default(now())
-  updatedAt           DateTime                  @updatedAt
-  createdBy           User                      @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
-  revisions           ProfileRevision[]         @relation("ProfileRevisions")
-  publishedRevision   ProfileRevision?          @relation("ProfilePublishedRevision", fields: [id, publishedRevisionId], references: [profileId, id], onDelete: NoAction, onUpdate: NoAction)
+  id                  String                     @id @default(uuid()) @db.Uuid
+  createdByUserId     String                     @db.Uuid
+  status              ProfileStatus              @default(DRAFT)
+  visibility          ProfileVisibility          @default(PRIVATE)
+  publishedRevisionId String?                    @unique @db.Uuid
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  createdBy           User                       @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  revisions           ProfileRevision[]          @relation("ProfileRevisions")
+  publishedRevision   ProfileRevision?           @relation("ProfilePublishedRevision", fields: [id, publishedRevisionId], references: [profileId, id], onDelete: NoAction, onUpdate: NoAction)
   sectionVisibilities ProfileSectionVisibility[]
 
+  @@unique([id, publishedRevisionId])
   @@index([createdByUserId])
   @@index([status, visibility])
-  @@unique([id, publishedRevisionId])
   @@map("profiles")
 }
 
 model ProfileRevision {
-  id                    String               @id @default(uuid()) @db.Uuid
-  profileId             String               @db.Uuid
-  revisionNumber        Int
-  status                ProfileRevisionStatus @default(DRAFT)
-  displayName           String?              @db.VarChar(80)
-  gender                ProfileGender?
-  genderDescription     String?              @db.VarChar(100)
-  dateOfBirth           DateTime?            @db.Date
-  heightCm              Int?
-  maritalStatus         MaritalStatus?
-  maritalStatusDetails  String?              @db.VarChar(100)
-  headline              String?              @db.VarChar(120)
-  aboutMe               String?              @db.VarChar(1000)
-  countryCode           String?              @db.Char(2)
-  state                 String?              @db.VarChar(100)
-  city                  String?              @db.VarChar(100)
-  highestQualification  String?              @db.VarChar(150)
-  profession            String?              @db.VarChar(120)
-  submittedAt           DateTime?
-  reviewedAt            DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-  profile               Profile              @relation("ProfileRevisions", fields: [profileId], references: [id], onDelete: Cascade)
-  publishedBy           Profile?             @relation("ProfilePublishedRevision")
+  id                   String                @id @default(uuid()) @db.Uuid
+  profileId            String                @db.Uuid
+  revisionNumber       Int
+  status               ProfileRevisionStatus @default(DRAFT)
+  displayName          String?               @db.VarChar(80)
+  gender               ProfileGender?
+  genderDescription    String?               @db.VarChar(100)
+  dateOfBirth          DateTime?             @db.Date
+  heightCm             Int?
+  maritalStatus        MaritalStatus?
+  maritalStatusDetails String?               @db.VarChar(100)
+  headline             String?               @db.VarChar(120)
+  aboutMe              String?               @db.VarChar(1000)
+  countryCode          String?               @db.Char(2)
+  state                String?               @db.VarChar(100)
+  city                 String?               @db.VarChar(100)
+  highestQualification String?               @db.VarChar(150)
+  profession           String?               @db.VarChar(120)
+  submittedAt          DateTime?
+  reviewedAt           DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  profile              Profile               @relation("ProfileRevisions", fields: [profileId], references: [id], onDelete: Cascade)
+  publishedBy          Profile?              @relation("ProfilePublishedRevision")
 
   @@unique([profileId, revisionNumber])
   @@unique([profileId, id])
@@ -187,6 +187,17 @@ model ProfileSectionVisibility {
   @@unique([profileId, section])
   @@index([profileId, visibility])
   @@map("profile_section_visibilities")
+}
+
+// This singleton stores fictional local preview data only. Its API route is
+// disabled unless the API runs in development with LOCAL_MOCK_MEMBER_ENABLED.
+model LocalMockProfileDraft {
+  id        String   @id @db.VarChar(32)
+  fields    Json     @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("local_mock_profile_drafts")
 }
 
 model UserRole {
@@ -220,22 +231,22 @@ model Session {
 }
 
 model OtpChallenge {
-  id             String             @id @default(uuid()) @db.Uuid
-  userId         String?            @db.Uuid
-  email          String             @db.VarChar(320)
-  purpose        OtpPurpose
-  status         OtpChallengeStatus @default(ACTIVE)
-  verifierHash   String             @db.Char(64)
-  expiresAt      DateTime
-  attemptCount   Int                @default(0)
-  maxAttempts    Int                @default(5)
-  requestIp      String?            @db.VarChar(45)
-  consumedAt     DateTime?
-  revokedAt      DateTime?
-  lockedAt       DateTime?
-  createdAt      DateTime           @default(now())
-  user           User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
-  emailDelivery  EmailDelivery?
+  id            String             @id @default(uuid()) @db.Uuid
+  userId        String?            @db.Uuid
+  email         String             @db.VarChar(320)
+  purpose       OtpPurpose
+  status        OtpChallengeStatus @default(ACTIVE)
+  verifierHash  String             @db.Char(64)
+  expiresAt     DateTime
+  attemptCount  Int                @default(0)
+  maxAttempts   Int                @default(5)
+  requestIp     String?            @db.VarChar(45)
+  consumedAt    DateTime?
+  revokedAt     DateTime?
+  lockedAt      DateTime?
+  createdAt     DateTime           @default(now())
+  user          User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  emailDelivery EmailDelivery?
 
   @@index([email, createdAt])
   @@index([requestIp, createdAt])
@@ -245,26 +256,26 @@ model OtpChallenge {
 }
 
 model EmailDelivery {
-  id                 String              @id @default(uuid()) @db.Uuid
-  challengeId        String              @unique @db.Uuid
-  provider           EmailProvider       @default(RESEND)
-  status             EmailDeliveryStatus @default(QUEUED)
-  idempotencyKey     String              @unique @db.VarChar(128)
-  providerMessageId  String?             @unique @db.VarChar(255)
-  encryptedPayload   Bytes?              @db.ByteA
-  payloadKeyVersion  Int?
-  attemptCount       Int                 @default(0)
-  nextAttemptAt      DateTime?
-  lastErrorCategory  String?             @db.VarChar(100)
-  queuedAt           DateTime            @default(now())
-  acceptedAt         DateTime?
-  deliveredAt        DateTime?
-  bouncedAt          DateTime?
-  failedAt           DateTime?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  challenge          OtpChallenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  webhookEvents      EmailWebhookEvent[]
+  id                String              @id @default(uuid()) @db.Uuid
+  challengeId       String              @unique @db.Uuid
+  provider          EmailProvider       @default(RESEND)
+  status            EmailDeliveryStatus @default(QUEUED)
+  idempotencyKey    String              @unique @db.VarChar(128)
+  providerMessageId String?             @unique @db.VarChar(255)
+  encryptedPayload  Bytes?              @db.ByteA
+  payloadKeyVersion Int?
+  attemptCount      Int                 @default(0)
+  nextAttemptAt     DateTime?
+  lastErrorCategory String?             @db.VarChar(100)
+  queuedAt          DateTime            @default(now())
+  acceptedAt        DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  challenge         OtpChallenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  webhookEvents     EmailWebhookEvent[]
 
   @@index([status, nextAttemptAt])
   @@index([createdAt])

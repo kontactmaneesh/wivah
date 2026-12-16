@@ -39,9 +39,18 @@ Open the public landing page at <http://127.0.0.1:5173>. Open the API health che
 For the local member preview, open <http://127.0.0.1:5173/demo/dashboard> and
 choose **My Profile**. The development-only Rahul Sharma sample lets you explore
 all ten documented profile sections without OTP. Its fictional draft is saved
-in this browser's local storage and is not sent to the API. **Reset Rahul's
-sample** restores the starter values. The mock profile route is unavailable in
-production builds; it is not a real account or authentication method.
+through a local API endpoint to PostgreSQL, so it remains available after a
+browser refresh and appears in Prisma Studio as `LocalMockProfileDraft`. The
+Rahul starter row is created the first time you open the page.
+**Reset Rahul's sample** restores the starter values in that local table.
+
+The API endpoint is enabled only when `NODE_ENV=development` and
+`LOCAL_MOCK_MEMBER_ENABLED=true` are set in `apps/api/.env`. It also accepts
+requests only from the configured web origin and loopback connections. These
+settings are included in `.env.example`; restart the API after setting them.
+The mock profile route is unavailable in production builds and is not a real
+account or authentication method. The Photos section only previews filenames;
+it does not upload files.
 
 The guest profile search and public-summary page call
 `http://127.0.0.1:3000/api/v1` by default. If the API uses a different address,
@@ -121,8 +130,11 @@ or **Containers** screens show the PostgreSQL service/container, not its table
 rows. Prisma Studio is the browser view for the database records.
 
 In Prisma Studio, open `Profile` for profile approval/publication state,
-`ProfileRevision` for the profile fields and current revision content, and
-`ProfileSectionVisibility` for section privacy overrides. The seeded demo
+`ProfileRevision` for the profile fields and current revision content,
+`ProfileSectionVisibility` for section privacy overrides, and
+`LocalMockProfileDraft` for the local Rahul mock editor's saved field map. The
+mock table contains fictional development-preview data, not a member account.
+The seeded demo
 records use the `example.test` email domain in `User`. Press **Control+C** in
 the terminal running Prisma Studio to stop the viewer; this does not stop
 PostgreSQL or delete the records.

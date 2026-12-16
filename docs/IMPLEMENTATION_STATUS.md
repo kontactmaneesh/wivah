@@ -20,14 +20,21 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Profile/revision/visibility schema and migration, anonymous public search and summary endpoints, fictional local seed script, and landing hero image update (`28e0c36`). API build, Prisma validation, seed syntax check, and whitespace checks passed.
 - Connected landing-page guest search and **View Summary** to the public APIs; added API-backed Bride/Groom, age, city, and keyword filters with loading, error, empty, and pagination states. Added six labeled AI-generated portraits for fixed demo IDs, updated local API configuration guidance, and documented the feature (`f297474`). Web build and `git diff --check` passed.
 - Dashboard **View profile** now opens a centered, responsive dialog for the selected sample match, with its portrait, profile facts, preference alignment, and match reasons. Verified the selected profile opens correctly in desktop Chrome (`578c943`).
-- Member profile drafts and local mock editor (`2362221`): added creator-authorized private draft APIs with session and CSRF checks, plus an authenticated editor for the currently supported database fields. Added a development-only Rahul Sharma mock member page covering all ten documented sections; it saves fictional values to browser local storage and does not call the API. The Photos section only previews selected filenames. API/web build and `git diff --check` passed.
+- Initial member profile draft and local mock editor (`2362221`): added creator-authorized private draft APIs with session and CSRF checks, plus an authenticated editor for the database fields then supported. The first Rahul sample editor used browser storage; the local-only changes below replace that persistence with PostgreSQL. The Photos section remains filename preview only.
+
+## Implemented locally, not yet pushed
+
+- Replaced browser-only mock profile storage with a local API and PostgreSQL table. The dev-only `GET/PUT /api/v1/dev/mock-member/profile` endpoint persists all ten editor sections; it is guarded by development mode, an explicit enable flag, the configured web origin, and loopback-only Host/client checks. Applied migration `20261216120000_local_mock_profile_drafts` locally.
+- The mock page and demo dashboard now load the saved draft from PostgreSQL. The first visit initializes the Rahul starter row; reset writes those starter values back to the local table. Photo selection remains preview-only.
+- Verified the local mock endpoint read an empty state, wrote a fictional Rahul value, read it back with the same value, and removed that one verification row. Prisma validation, client generation, API/web builds, and `git diff --check` passed.
+- Reviewed and exercised the implementation again: all 54 editor field keys are accepted by the API; GET/PUT/read-back succeeded; wrong-origin and unknown-field requests returned 403 and 400; the existing Rahul draft was restored after the write check. Prisma reports all migrations applied, and API/web builds plus `git diff --check` pass. The editor is disabled while its initial database load or save is in progress.
 
 ## Still to verify locally
 
 - Real Resend email delivery and the full OTP journey are deferred until a sender domain and Resend credentials are available. OTP remains required for real-user authentication.
 - Visually review the signup and OTP screens in the browser, including narrow/mobile layouts and loading/error states.
 - Visually review guest-search filters in a browser, including loading, empty, error, pagination, and responsive states; the public summary click-through has been reviewed on desktop.
-- Visually review the ten-section local mock profile page, draft save/reset, and narrow layouts. Real member profile editing remains unverified until OTP authentication is configured and exercised.
+- Visually review the ten-section local mock profile page, database-backed save/reset, dashboard completion refresh, and narrow layouts. Real member profile editing remains unverified until OTP authentication is configured and exercised.
 
 ## Local-only configuration
 
@@ -51,8 +58,8 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Review the local Rahul mock profile page in the browser, including all sections, draft save/reset, progress, and narrow layouts; fix any issues found.
-2. Decide and implement real OTP authentication separately; then connect member drafts to the authenticated profile API and database rather than local mock storage.
+1. Review the local Rahul mock profile page in the browser, including database-backed save/reset, progress refresh, and narrow layouts; fix any issues found.
+2. Decide and implement real OTP authentication separately; then extend the authenticated profile API and typed database schema to cover the remaining documented sections.
 3. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
 
 ## Tracking rule

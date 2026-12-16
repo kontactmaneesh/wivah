@@ -86,6 +86,17 @@ The first editor slice supports basic information, location, education, career, 
 
 The current draft API authorizes the creating account through `createdByUserId`; guardian/editor profile-access grants are not implemented yet. This slice does not submit drafts for approval, edit approved revisions, change visibility, upload photos, or edit the remaining profile sections. New profiles always start private, and the anonymous search/summary API remains restricted to approved public revisions.
 
+### Local mock member profile preview — development only
+
+This endpoint is a local UI preview bridge, not part of the production member API contract. It stores the fictional Rahul sample's ten-section editor values in the dedicated `local_mock_profile_drafts` PostgreSQL table. It is enabled only when `NODE_ENV=development` and `LOCAL_MOCK_MEMBER_ENABLED=true`; the API guard also requires the configured `WEB_ORIGIN`, a loopback client address, and a loopback Host header. Disable it in every hosted environment.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/dev/mock-member/profile` | Read the singleton local mock profile draft; returns `fields: null` before its first save |
+| PUT | `/api/v1/dev/mock-member/profile` | Replace the saved mock profile field map after checking field names, string values, field lengths, and request size |
+
+The mock editor uses fictional values and does not create a `User`, `Profile`, or authenticated session. The Photo section remains filename preview only. This JSON persistence is scoped to the local mock; the real profile schema and authenticated endpoints continue to use typed fields and require their own full-section implementation.
+
 ## 6. Profile access and guardian endpoints
 
 Illustrative endpoint group:

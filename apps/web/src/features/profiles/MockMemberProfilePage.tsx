@@ -1,7 +1,8 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { getMockRequiredCompletion, readMockProfile, rahulSampleProfile, saveMockProfile, type MockProfileFields } from './mockProfileData';
+import { clearLegacyMockProfile, getMockRequiredCompletion, rahulSampleProfile, readLegacyMockProfile, type MockProfileFields } from './mockProfileData';
+import { loadLocalMockProfile, MockProfileApiError, saveLocalMockProfile } from './mockProfile.api';
 
 type Field = {
   key: string;
@@ -144,38 +145,80 @@ function SectionField({ field, value, onChange }: { field: Field; value: string;
 }
 
 export function MockMemberProfilePage() {
-  const [fields, setFields] = useState<MockProfileFields>(() => readMockProfile());
+  const [fields, setFields] = useState<MockProfileFields>({ ...rahulSampleProfile });
   const [activeSectionId, setActiveSectionId] = useState(sections[0].id);
   const [feedback, setFeedback] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [photoNames, setPhotoNames] = useState<string[]>([]);
   const activeSection = sections.find((section) => section.id === activeSectionId) ?? sections[0];
   const requiredCompletion = useMemo(() => getMockRequiredCompletion(fields), [fields]);
   const completedSections = sections.filter((section) => section.fields.length > 0 && section.fields.some((field) => fields[field.key]?.trim())).length;
 
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadOrInitialize() {
+      try {
+        const stored = await loadLocalMockProfile(controller.signal);
+        if (controller.signal.aborted) return;
+        if (stored) {
+          clearLegacyMockProfile();
+          setFields({ ...rahulSampleProfile, ...stored });
+          return;
+        }
+        const legacy = readLegacyMockProfile();
+        const initial = legacy ? { ...rahulSampleProfile, ...legacy } : rahulSampleProfile;
+        const saved = await saveLocalMockProfile(initial);
+        clearLegacyMockProfile();
+        if (!controller.signal.aborted) setFields({ ...rahulSampleProfile, ...saved });
+      } catch (loadError: unknown) {
+        if (!controller.signal.aborted) setError(loadError instanceof Error ? loadError.message : 'Could not load the local mock profile.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }
+    void loadOrInitialize();
+    return () => controller.abort();
+  }, []);
+
   function updateField(key: string, value: string) {
     setFields((current) => ({ ...current, [key]: value }));
     setFeedback('');
+    setError('');
   }
 
-  function saveDraft(event: FormEvent<HTMLFormElement>) {
+  async function saveDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setIsSaving(true);
+    setFeedback('');
+    setError('');
     try {
-      saveMockProfile(fields);
-      setFeedback('Demo draft saved on this device. It remains private and is not sent to the API.');
-    } catch {
-      setFeedback('This browser could not save the demo draft. Check local storage settings and try again.');
+      const saved = await saveLocalMockProfile(fields);
+      setFields({ ...rahulSampleProfile, ...saved });
+      setFeedback('Demo draft saved to the local PostgreSQL database.');
+    } catch (saveError: unknown) {
+      setError(saveError instanceof MockProfileApiError ? saveError.message : 'Could not save the local mock profile.');
+    } finally {
+      setIsSaving(false);
     }
   }
 
-  function resetSample() {
+  async function resetSample() {
     const sample = { ...rahulSampleProfile };
     setFields(sample);
     setPhotoNames([]);
+    setError('');
+    setFeedback('');
+    setIsSaving(true);
     try {
-      saveMockProfile(sample);
-      setFeedback('Rahul’s sample profile has been restored.');
-    } catch {
-      setFeedback('The sample is reset for this page, but this browser could not save it.');
+      const saved = await saveLocalMockProfile(sample);
+      setFields({ ...rahulSampleProfile, ...saved });
+      setFeedback('Rahul’s sample profile has been restored in the local database.');
+    } catch (resetError: unknown) {
+      setError(resetError instanceof MockProfileApiError ? resetError.message : 'Could not reset the local mock profile.');
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -194,10 +237,13 @@ export function MockMemberProfilePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-[#d7e1d4] bg-[#f4f8f2] px-3 py-1 text-xs font-semibold text-[#45664b]"><span className="size-1.5 rounded-full bg-[#66896f]" />Local demo member · Rahul Sharma</span>
             <h1 className="mt-3 font-serif text-3xl font-semibold sm:text-4xl">My Profile</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625d5e]">Explore the profile form using fictional sample details. This local demo does not sign in, send data to the API, or publish a profile.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625d5e]">Explore the profile form using fictional sample details. This local demo uses a development-only API and does not sign in or publish a profile.</p>
           </div>
-          <button className="rounded-lg border border-[#d9cbbb] bg-[#fffdfa] px-4 py-2.5 text-sm font-medium text-[#70283f] hover:bg-[#f9f3e8]" type="button" onClick={resetSample}>Reset Rahul’s sample</button>
+          <button className="rounded-lg border border-[#d9cbbb] bg-[#fffdfa] px-4 py-2.5 text-sm font-medium text-[#70283f] hover:bg-[#f9f3e8] disabled:opacity-50" type="button" onClick={resetSample} disabled={isSaving || isLoading}>Reset Rahul’s sample</button>
         </div>
+
+        {isLoading && <p className="mb-5 rounded-lg border border-[#e6ddd3] bg-white p-4 text-sm text-[#817b77]" role="status">Loading Rahul’s profile from the local database…</p>}
+        {error && <div className="mb-5 rounded-lg border border-[#e8c7c4] bg-[#fff6f4] p-4 text-sm text-[#8d332c]" role="alert"><p>{error}</p><button className="mt-3 font-semibold underline" type="button" onClick={() => window.location.reload()}>Retry</button></div>}
 
         <div className="mb-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-[#e6ddd3] bg-white p-5">
@@ -225,6 +271,7 @@ export function MockMemberProfilePage() {
           </nav>
 
           <form className="rounded-2xl border border-[#e6ddd3] bg-white p-5 shadow-sm sm:p-7" onSubmit={saveDraft}>
+            <fieldset className="min-w-0 border-0 p-0" disabled={isLoading || isSaving}>
             <div className="mb-6 border-b border-[#eee6dd] pb-5">
               <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#806844]">Section {sections.findIndex((section) => section.id === activeSection.id) + 1} of {sections.length}</span>
               <h2 className="mt-2 font-serif text-2xl font-semibold">{activeSection.title}</h2>
@@ -253,13 +300,14 @@ export function MockMemberProfilePage() {
             {activeSection.id === 'basic' && <p className="mt-4 rounded-lg bg-[#f9f3e8] p-3 text-xs leading-relaxed text-[#625d5e]">Date of birth is used to confirm the profile subject is at least 18. A real profile must never expose the full birth date publicly.</p>}
             {feedback && <p className="mt-5 rounded-lg border border-[#d7e1d4] bg-[#f4f8f2] p-3 text-sm text-[#45664b]" role="status">{feedback}</p>}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#eee6dd] pt-5">
-              <p className="max-w-xl text-xs leading-relaxed text-[#817b77]">Demo data is saved only in this browser. It does not create a real account, submit for approval, or become public.</p>
+              <p className="max-w-xl text-xs leading-relaxed text-[#817b77]">Demo data is saved to the local database. It does not create a real account, submit for approval, or become public.</p>
               <div className="flex gap-2">
                 <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f] disabled:opacity-40" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[Math.max(0, index - 1)].id); setFeedback(''); }} disabled={activeSection.id === sections[0].id}>Previous</button>
                 {activeSection.id !== 'photos' ? <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f]" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[index + 1].id); setFeedback(''); }}>Next</button> : <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f]" type="button" onClick={() => setPhotoNames([])}>Clear filenames</button>}
-                <button className="rounded-lg bg-[#70283f] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#4d1d30]" type="submit">Save demo draft</button>
+                <button className="rounded-lg bg-[#70283f] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-50" type="submit" disabled={isSaving || isLoading}>{isSaving ? 'Saving…' : 'Save demo draft'}</button>
               </div>
             </div>
+            </fieldset>
           </form>
         </div>
       </main>

@@ -70,6 +70,7 @@ The following is a logical outline. Exact column types, nullability, naming and 
 
 - `profiles` stores the creator, lifecycle status, profile visibility, and the pointer to the currently published revision. New profiles default to `DRAFT` and `PRIVATE` so they cannot become discoverable by default.
 - `profile_revisions` stores a unique revision number per profile, its moderation status, and typed basic/search fields: display name, gender, date of birth, height, marital status, headline/about text, country/state/city, highest qualification, and profession. Draft fields remain nullable; submission validation must enforce required fields.
+- `local_mock_profile_drafts` stores only fictional local preview data in JSONB. It is not related to a user/profile, and its API is disabled outside explicitly enabled local development. Real member profile sections must use typed/reviewed profile schema rather than this mock table.
 - The published-revision foreign key is composite and binds the selected revision to the same profile. Publishing an approved revision and updating the pointer must happen transactionally.
 - `profile_section_visibilities` stores controlled per-section visibility overrides, unique per profile and section. Missing override rows use the approved section defaults in the privacy matrix.
 - Approval timestamps are stored on revision records. A full append-only `approval_history` table and moderation workflow are separate follow-up work; do not treat the current status fields as a replacement for the audit trail.

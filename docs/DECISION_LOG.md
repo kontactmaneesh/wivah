@@ -28,7 +28,8 @@
 ## 2026-12-16 — Local mock member profile preview (APPROVED)
 
 - While real OTP delivery and member authentication are being designed, provide a development-only mock member profile flow using the Rahul Sharma sample.
-- Let the local preview explore the ten documented profile sections and save fictional draft values in browser-local demo storage. Do not send those values to the API or treat them as real member data.
+- Let the local preview explore the ten documented profile sections and save fictional draft values through a loopback-only, development API endpoint to a dedicated local PostgreSQL table. Do not treat those values as real member data.
+- Enable the API endpoint only when `NODE_ENV=development` and `LOCAL_MOCK_MEMBER_ENABLED=true`; also require the configured web origin and a loopback connection.
 - Keep the mock route unavailable in production. It is a UI/product preview, not a substitute login or production persistence mechanism.
 - The Photos section may preview file selection only; actual private upload, processing, moderation, and visibility remain a separate implementation.
 

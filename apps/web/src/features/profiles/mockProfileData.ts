@@ -1,6 +1,5 @@
 export type MockProfileFields = Record<string, string>;
-
-export const MOCK_PROFILE_STORAGE_KEY = 'wivah:local-demo:rahul-profile:v1';
+export const LEGACY_MOCK_PROFILE_STORAGE_KEY = 'wivah:local-demo:rahul-profile:v1';
 
 export const rahulSampleProfile: MockProfileFields = {
   displayName: 'Rahul Sharma',
@@ -58,24 +57,7 @@ export const rahulSampleProfile: MockProfileFields = {
   aboutMe: 'I am thoughtful, family-oriented, and enjoy building a meaningful life through small everyday moments. I value open communication, humour, and mutual respect.',
 };
 
-export function readMockProfile(): MockProfileFields {
-  try {
-    const saved = window.localStorage.getItem(MOCK_PROFILE_STORAGE_KEY);
-    if (!saved) return { ...rahulSampleProfile };
-    const parsed: unknown = JSON.parse(saved);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...rahulSampleProfile };
-    const validFields = Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
-    return { ...rahulSampleProfile, ...validFields };
-  } catch {
-    return { ...rahulSampleProfile };
-  }
-}
-
-export function saveMockProfile(fields: MockProfileFields) {
-  window.localStorage.setItem(MOCK_PROFILE_STORAGE_KEY, JSON.stringify(fields));
-}
-
-export function getMockRequiredCompletion(fields = readMockProfile()) {
+export function getMockRequiredCompletion(fields: MockProfileFields = rahulSampleProfile) {
   const completed = [
     Boolean(fields.displayName?.trim()),
     Boolean(fields.gender && (fields.gender !== 'SELF_DESCRIBED' || fields.genderDescription?.trim())),
@@ -85,4 +67,27 @@ export function getMockRequiredCompletion(fields = readMockProfile()) {
     Boolean(fields.city?.trim()),
   ].filter(Boolean).length;
   return { completed, total: 6, percent: Math.round(completed / 6 * 100) };
+}
+
+export function readLegacyMockProfile(): MockProfileFields | null {
+  try {
+    const stored = window.localStorage.getItem(LEGACY_MOCK_PROFILE_STORAGE_KEY);
+    if (!stored) return null;
+    const parsed: unknown = JSON.parse(stored);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const legacy = parsed as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(rahulSampleProfile)
+      .filter((key) => typeof legacy[key] === 'string')
+      .map((key) => [key, legacy[key] as string]));
+  } catch {
+    return null;
+  }
+}
+
+export function clearLegacyMockProfile() {
+  try {
+    window.localStorage.removeItem(LEGACY_MOCK_PROFILE_STORAGE_KEY);
+  } catch {
+    // Legacy browser storage is optional after the database draft is loaded.
+  }
 }
