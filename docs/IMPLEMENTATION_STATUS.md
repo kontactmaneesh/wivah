@@ -29,7 +29,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Verified the local mock endpoint read an empty state, wrote a fictional Rahul value, read it back with the same value, and removed that one verification row. Prisma validation, client generation, API/web builds, and `git diff --check` passed.
 - Reviewed and exercised the implementation again: all 54 editor field keys are accepted by the API; GET/PUT/read-back succeeded; wrong-origin and unknown-field requests returned 403 and 400; the existing Rahul draft was restored after the write check. Prisma reports all migrations applied, and API/web builds plus `git diff --check` pass. The editor is disabled while its initial database load or save is in progress.
 
-## Implemented locally
+## Completed and pushed — signup profile basics (`5b119a1`)
 
 - Signup now collects profile display name, gender and date of birth. Successful registration saves these fields in a private first revision alongside account and session creation. The dashboard loads the display name from the saved profile. **My Profile** opens the authenticated draft editor. The Rahul preview remains accessible through `/demo/dashboard` and `/demo/profiles`.
 - This work uses the existing email OTP screen and profile tables. The proposed email or mobile with password flow is still pending.
