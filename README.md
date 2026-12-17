@@ -150,6 +150,18 @@ or real credentials.
 
 ## Resend email delivery configuration
 
+**Authentication policy update (2026-12-17):** the approved interim flow is
+email-or-mobile plus password with no OTP; contacts remain unverified. The
+currently pushed signup/login code still uses OTP and has not yet been changed
+to this policy. For the current local OTP screen only, set
+`LOCAL_DEV_OTP_ENABLED=true` with `NODE_ENV=development` and restart the API.
+Request a fresh code after restarting, then enter `000000` when the signup screen
+shows the development code. The API skips email delivery for local fixed-code
+requests and restricts this mode to loopback and the configured web origin.
+Remove the shortcut when the interim password flow replaces this screen.
+Future OTP must support email and mobile/SMS. See `docs/IMPLEMENTATION_STATUS.md`
+and the authentication specifications.
+
 Email sending and webhook handling use server-side Resend configuration in
 `apps/api/.env`:
 

@@ -8,6 +8,7 @@ import {
   EmailDeliveryStatus,
   OtpChallengeStatus,
   OtpPurpose,
+  ProfileGender,
   Prisma,
   SessionStatus,
   UserStatus,
@@ -20,13 +21,22 @@ import {
 import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
+import { parseAndValidateBirthDate } from '../profiles/profile-birth-date';
 import { OtpCryptoService } from './otp-crypto.service';
+import type { VerifyOtpDto } from './otp.dto';
 
 const SEND_WINDOW_MS = 60 * 60_000;
 const SESSION_IDLE_MS = 30 * 60_000;
 const SESSION_ABSOLUTE_MS = 7 * 24 * 60 * 60_000;
 const NEUTRAL_MESSAGE = 'If this email can be used for this action, we will send a verification code.';
 const INVALID_OTP_MESSAGE = 'The code is invalid or expired.';
+const COUNTED_DELIVERY: Prisma.EmailDeliveryWhereInput = {
+  OR: [
+    { attemptCount: { gt: 0 } },
+    { status: EmailDeliveryStatus.QUEUED },
+    { lastErrorCategory: 'local_fixed_code' },
+  ],
+};
 
 interface IssueResult {
   challengeId: string;
@@ -58,11 +68,21 @@ export class AuthService {
   }
 
   async verifyOtp(
-    emailInput: string,
-    purpose: OtpPurpose,
-    code: string,
+    { email: emailInput, purpose, code, signupProfile }: VerifyOtpDto,
     request: { requestIp?: string; userAgent?: string },
   ) {
+    if (signupProfile && purpose !== OtpPurpose.REGISTRATION) {
+      throw new BadRequestException('Profile details are accepted only during registration');
+    }
+    const signupRevision = signupProfile && {
+      revisionNumber: 1,
+      displayName: signupProfile.displayName,
+      gender: signupProfile.gender,
+      genderDescription: signupProfile.gender === ProfileGender.SELF_DESCRIBED
+        ? signupProfile.genderDescription
+        : null,
+      dateOfBirth: parseAndValidateBirthDate(signupProfile.dateOfBirth),
+    };
     const email = normalizeEmail(emailInput);
     const sessionToken = randomBytes(32).toString('base64url');
     const secretHash = createHash('sha256').update(sessionToken).digest('hex');
@@ -162,6 +182,12 @@ export class AuthService {
         return { success: false as const };
       }
 
+      if (signupRevision) {
+        await tx.profile.create({
+          data: { createdByUserId: user.id, revisions: { create: signupRevision } },
+        });
+      }
+
       await tx.otpChallenge.update({
         where: { id: challenge.id },
         data: {
@@ -221,11 +247,7 @@ export class AuthService {
         tx.otpChallenge.findFirst({
           where: {
             email,
-            emailDelivery: { isNot: null },
-            OR: [
-              { emailDelivery: { is: { attemptCount: { gt: 0 } } } },
-              { emailDelivery: { is: { status: EmailDeliveryStatus.QUEUED } } },
-            ],
+            emailDelivery: { is: COUNTED_DELIVERY },
           },
           orderBy: { createdAt: 'desc' },
           select: { createdAt: true, id: true, status: true, expiresAt: true },
@@ -292,7 +314,8 @@ export class AuthService {
     },
   ): Promise<IssueResult> {
     const challengeId = randomUUID();
-    const code = this.otpCrypto.generateCode();
+    const localCode = this.otpCrypto.localCode;
+    const code = localCode ?? this.otpCrypto.generateCode();
     const ttlMs = this.getPositiveInteger('OTP_TTL_SECONDS', 300) * 1_000;
     const expiryMinutes = Math.ceil(ttlMs / 60_000);
     const verifierHash = this.otpCrypto.createVerifier(
@@ -300,7 +323,7 @@ export class AuthService {
       input.purpose,
       code,
     );
-    const outbox = this.outboxCipher.encrypt({
+    const outbox = localCode ? undefined : this.outboxCipher.encrypt({
       to: input.email,
       subject: 'Your Wivah verification code',
       text: `Your Wivah verification code is ${code}. It expires in ${expiryMinutes} minutes. If you did not request this code, you can ignore this email.`,
@@ -327,9 +350,10 @@ export class AuthService {
         id: deliveryId,
         challengeId,
         idempotencyKey: randomUUID(),
-        status: EmailDeliveryStatus.QUEUED,
-        encryptedPayload: new Uint8Array(outbox.ciphertext),
-        payloadKeyVersion: outbox.version,
+        status: outbox ? EmailDeliveryStatus.QUEUED : EmailDeliveryStatus.SUPPRESSED,
+        encryptedPayload: outbox && new Uint8Array(outbox.ciphertext),
+        payloadKeyVersion: outbox?.version,
+        lastErrorCategory: outbox ? undefined : 'local_fixed_code',
       },
     });
 
@@ -365,10 +389,12 @@ export class AuthService {
   ): Promise<IssueResult> {
     const challengeId = randomUUID();
     const deliveryId = randomUUID();
-    const code = this.otpCrypto.generateCode();
+    const localCode = this.otpCrypto.localCode;
+    // Suppressed requests must never create a challenge usable with the fixed code.
+    const code = localCode ? randomUUID() : this.otpCrypto.generateCode();
     const ttlMs = this.getPositiveInteger('OTP_TTL_SECONDS', 300) * 1_000;
     const expiryMinutes = Math.ceil(ttlMs / 60_000);
-    const encryptedPayload = this.outboxCipher.encrypt({
+    const encryptedPayload = localCode ? undefined : this.outboxCipher.encrypt({
       to: input.email,
       subject: 'Your Wivah verification code',
       text: `Your Wivah verification code is ${code}. It expires in ${expiryMinutes} minutes.`,
@@ -391,8 +417,8 @@ export class AuthService {
         challengeId,
         idempotencyKey: randomUUID(),
         status: EmailDeliveryStatus.SUPPRESSED,
-        encryptedPayload: new Uint8Array(encryptedPayload.ciphertext),
-        payloadKeyVersion: encryptedPayload.version,
+        encryptedPayload: encryptedPayload && new Uint8Array(encryptedPayload.ciphertext),
+        payloadKeyVersion: encryptedPayload?.version,
       },
     });
 
@@ -402,7 +428,7 @@ export class AuthService {
   private neutralResponse() {
     return {
       data: { message: NEUTRAL_MESSAGE },
-      meta: {},
+      meta: { localCode: this.otpCrypto.localCode },
     };
   }
 
@@ -437,11 +463,7 @@ async function countDeliveries(
       createdAt: { gte: filter.windowStart },
       ...(filter.email ? { email: filter.email } : {}),
       ...(filter.ip ? { requestIp: filter.ip } : {}),
-      emailDelivery: { isNot: null },
-      OR: [
-        { emailDelivery: { is: { attemptCount: { gt: 0 } } } },
-        { emailDelivery: { is: { status: EmailDeliveryStatus.QUEUED } } },
-      ],
+      emailDelivery: { is: COUNTED_DELIVERY },
     },
   });
 }

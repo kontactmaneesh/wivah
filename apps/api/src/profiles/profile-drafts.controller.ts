@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -19,6 +20,7 @@ export class ProfileDraftsController {
   constructor(private readonly drafts: ProfileDraftsService) {}
 
   @Get('me')
+  @Header('Cache-Control', 'private, no-store')
   listMyProfiles(@Req() request: AuthenticatedRequest) {
     return this.drafts.listForUser(request.authenticatedUserId);
   }

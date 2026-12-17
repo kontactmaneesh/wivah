@@ -5,17 +5,18 @@ import { Link } from 'react-router-dom';
 
 interface DashboardSidebarProps {
   isOpen: boolean;
+  profilePath: string;
   onNavigate: () => void;
   onPreviewAction: PreviewAction;
 }
 
-export function DashboardSidebar({ isOpen, onNavigate, onPreviewAction }: DashboardSidebarProps) {
+export function DashboardSidebar({ isOpen, profilePath, onNavigate, onPreviewAction }: DashboardSidebarProps) {
   return (
     <aside className={`sidebar ${isOpen ? 'sidebar-open' : ''}`} aria-label="Main navigation">
       <nav className="primary-nav">
         {dashboardNavigation.map((item, index) => (
           item.label === 'My Profile' ? (
-            <Link key={item.label} className="nav-link" to="/member/profiles" onClick={onNavigate}>
+            <Link key={item.label} className="nav-link" to={profilePath} onClick={onNavigate}>
               <Icon name={item.icon} size={17} /><span>{item.label}</span>
             </Link>
           ) : (

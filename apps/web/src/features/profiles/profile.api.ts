@@ -11,9 +11,18 @@ export class ProfileApiError extends Error {
 
 let csrfToken: string | null = null;
 
+function loadMyProfiles(signal: AbortSignal) {
+  return profileRequest<{ data: MemberProfileDraft[]; meta: { primaryProfileId?: string | null } }>('/profiles/me', { signal });
+}
+
 export async function getMyProfiles(signal: AbortSignal): Promise<MemberProfileDraft[]> {
-  const result = await profileRequest<{ data: MemberProfileDraft[] }>('/profiles/me', { signal });
+  const result = await loadMyProfiles(signal);
   return result.data;
+}
+
+export async function getPrimaryProfile(signal: AbortSignal): Promise<MemberProfileDraft | null> {
+  const { data, meta } = await loadMyProfiles(signal);
+  return data.find((profile) => profile.id === meta.primaryProfileId) ?? data[0] ?? null;
 }
 
 export async function createProfileDraft(): Promise<MemberProfileDraft> {

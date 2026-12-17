@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
@@ -29,12 +29,23 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Verified the local mock endpoint read an empty state, wrote a fictional Rahul value, read it back with the same value, and removed that one verification row. Prisma validation, client generation, API/web builds, and `git diff --check` passed.
 - Reviewed and exercised the implementation again: all 54 editor field keys are accepted by the API; GET/PUT/read-back succeeded; wrong-origin and unknown-field requests returned 403 and 400; the existing Rahul draft was restored after the write check. Prisma reports all migrations applied, and API/web builds plus `git diff --check` pass. The editor is disabled while its initial database load or save is in progress.
 
+## Implemented locally
+
+- Signup now collects profile display name, gender and date of birth. Successful registration saves these fields in a private first revision alongside account and session creation. The dashboard loads the display name from the saved profile. **My Profile** opens the authenticated draft editor. The Rahul preview remains accessible through `/demo/dashboard` and `/demo/profiles`.
+- This work uses the existing email OTP screen and profile tables. The proposed email or mobile with password flow is still pending.
+- API and web builds passed. A local signup with a fictional account rejected an underage birth date, then created a session and returned the correct private profile to the dashboard API. The temporary records were removed after the check.
+- Verified the signup in local Chrome, including invalid code feedback, dashboard name and initials, refresh persistence, and the header at 390 px. **My Profile** showed the saved fields, and a name edit appeared on the dashboard. Adding a second draft preserved the primary name. Confirmed the guest route cannot open the private draft and the Rahul demo still opens its own editor. Removed the fictional test accounts.
+
 ## Still to verify locally
 
-- Real Resend email delivery and the full OTP journey are deferred until a sender domain and Resend credentials are available. OTP remains required for real-user authentication.
-- Visually review the signup and OTP screens in the browser, including narrow/mobile layouts and loading/error states.
+- The 2026-12-17 interim password registration/login decision is documented but not implemented. The currently pushed signup/login UI and API still use OTP; do not treat the new flow as available until implementation is complete.
+- For the current local OTP screen, enable `LOCAL_DEV_OTP_ENABLED=true` with `NODE_ENV=development`, restart the API, and request a fresh code. OTP routes using the override require loopback plus the configured web origin. The API skips email delivery and tells the Vite development screen to show `000000`. Remove this shortcut when the interim password flow replaces the current screen.
+- Password recovery before OTP support, password policy/hash settings, and allowed features for accounts with unverified contacts remain open and must be decided before enabling real accounts.
+- Future OTP delivery must support email and mobile/SMS. Resend is selected for email; choose an SMS provider and approve India DLT requirements, delivery operations and the future OTP use cases before enabling SMS.
+- The existing OTP delivery flow still needs a verified sender domain and Resend credentials for live email verification.
+- Review the narrow signup form, loading states, and live email delivery once Resend is configured.
 - Visually review guest-search filters in a browser, including loading, empty, error, pagination, and responsive states; the public summary click-through has been reviewed on desktop.
-- Visually review the ten-section local mock profile page, database-backed save/reset, dashboard completion refresh, and narrow layouts. Real member profile editing remains unverified until OTP authentication is configured and exercised.
+- Visually review all ten local mock profile sections, database-backed save/reset, dashboard completion refresh, and narrow layouts.
 
 ## Local-only configuration
 
@@ -46,7 +57,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Ran `npm run db:seed --workspace=@wivah/api`; six fictional public profiles were inserted (three Bride, three Groom).
 - Verified local guest search API responses: Bride and Groom each returned their three expected demo profiles; all six public-summary routes returned matching records; all six AI sample image URLs returned HTTP 200.
 - Verified the local web app returned HTTP 200 and confirmed the card links and `/profiles/:profileId` route use the returned profile IDs.
-- Reviewed both profile click flows in desktop Chrome: landing-page **View Summary** opened the selected API-backed public profile with its privacy notice, and dashboard **View profile** opened the selected sample profile in a centered dialog. The general guest-filter and signup/OTP browser review remains pending.
+- Reviewed both profile click flows in desktop Chrome: landing-page **View Summary** opened the selected API-backed public profile with its privacy notice, and dashboard **View profile** opened the selected sample profile in a centered dialog. The general guest-filter browser review remains pending.
 - Manually checked guest search: Bride search returned three profiles, Groom + Kochi returned one, and Bride + age 24–32 + `engineer` returned one.
 - Manually checked a public-summary response; it returned only the public projection and did not include date of birth.
 - Prisma Studio was started at `http://localhost:5555`; README and DDD now document how to open it and locate the profile tables.
@@ -54,13 +65,16 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 ## Pending product decisions to revisit
 
 - Pending review before broader public launch: guest-search discoverability for public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender.
-- Revisit whether new members should complete profile setup/onboarding after email verification. Current MVP decision is to send them to `/dashboard`; profile setup is deferred.
+- Revisit whether new members should complete profile setup/onboarding after registration. Current destination remains `/dashboard`; profile setup is deferred.
+- Decide interim password recovery, password policy and limitations (if any) for accounts whose email/mobile is unverified.
+- Choose an SMS provider and define the future OTP use cases/channel policy for both email and mobile/SMS.
 
 ## Next steps
 
 1. Review the local Rahul mock profile page in the browser, including database-backed save/reset, progress refresh, and narrow layouts; fix any issues found.
-2. Decide and implement real OTP authentication separately; then extend the authenticated profile API and typed database schema to cover the remaining documented sections.
-3. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
+2. Implement the newly documented interim password registration/login flow: identifier-first signup (email or mobile), unique normalized contacts, password hashing, secure sessions, generic responses, throttling, and a reviewed migration that allows either contact identifier.
+3. After the password flow is reviewed, implement future OTP for email and mobile/SMS; Resend is selected for email, while SMS provider, OTP purposes and delivery operations need decisions first.
+4. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
 
 ## Tracking rule
 

@@ -11,7 +11,27 @@
 - **Pending review before broader public launch:** decide how guest search should include public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender. Under the MVP Bride/Groom-only selector, neither option returns these profiles; direct public profile URLs remain available under the normal privacy rules.
 - Details are maintained in the PRD, architecture, API design and privacy matrix.
 
-## 2026-12-15 — Email OTP signup experience (APPROVED)
+## 2026-12-17 — Interim password registration; OTP parked (APPROVED)
+
+- The first registration step accepts one identifier: email or mobile number. New users continue to account setup with a password; returning users log in with that identifier and password.
+- Do not send or require OTP in the interim registration/login flow. Mark supplied contact identifiers unverified until the future OTP flow verifies ownership.
+- Do not expose a public contact-existence lookup. Use a neutral login prompt and generic duplicate-registration/authentication responses.
+- Do not use unverified email/mobile for password recovery or claim contact ownership. Password recovery before OTP support is available remains an open decision.
+- Preserve a future requirement to support OTP delivery to both email and mobile/SMS. Resend remains selected for email; SMS provider and future OTP use cases remain open.
+- This decision supersedes the earlier OTP-required signup/login behavior for the interim flow. Details: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+## 2026-12-17 — Profile basics during signup (APPROVED)
+
+- Collect profile display name, gender and date of birth on the signup page. Ask for a gender description when self-described is selected. Apply the profile specification's adult eligibility and privacy rules.
+- Create a private profile draft when signup succeeds. Use its display name in the signed-in dashboard header. Keep `/dashboard` as the destination and defer the rest of profile onboarding.
+
+## 2026-12-17 — Fixed OTP for local testing only (APPROVED)
+
+- While the currently implemented OTP screen is still being used locally, allow the fixed test code `000000` only when `NODE_ENV=development` and `LOCAL_DEV_OTP_ENABLED=true`.
+- Restrict OTP request, resend and verify using this override to the configured web origin and loopback connections. Skip email delivery for local requests. Show the hint in Vite development builds when the API reports the override is active.
+- This is a local testing shortcut, not the interim registration policy. Disable/remove it when switching to the no-OTP password flow; production OTP must use generated codes and real delivery.
+
+## 2026-12-15 — Email OTP signup experience (APPROVED; superseded for interim flow on 2026-12-17)
 
 - Signup collects email only; the user enters a six-digit OTP before account activation.
 - After successful registration verification, route to the current member dashboard at `/dashboard`.
@@ -19,9 +39,9 @@
 - Email OTP is the only MVP authentication channel; mobile/SMS remains deferred as recorded in the authentication decisions.
 - Full authentication requirements and policy: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
-## 2026-12-15 — Local dashboard demo access (APPROVED)
+## 2026-12-15 — Local dashboard demo access (APPROVED; unchanged)
 
-- Keep email OTP as the only real-user signup/login flow; do not authenticate users by email address alone.
+- Keep the sample dashboard preview separate from real account registration; it creates no account or session.
 - Provide a labeled local development preview for the sample member dashboard without creating an account or session.
 - Make the demo preview route available only in development builds and redirect from it in production.
 
@@ -55,7 +75,7 @@
 - Still open: source access/licence verification, PIN-code source verification, initial catalogue curation and detailed implementation contracts.
 
 
-## 2026-12-13 — Email-only OTP for MVP (Approved; supersedes prior channel decision)
+## 2026-12-13 — Email-only OTP for MVP (historical; superseded for interim flow on 2026-12-17)
 
 - Resend is selected as the MVP email OTP delivery provider.
 - MVP registration requires email; email OTP verification is required before account activation.

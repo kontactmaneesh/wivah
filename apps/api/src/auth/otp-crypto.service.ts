@@ -7,6 +7,12 @@ import { OtpPurpose } from '@prisma/client';
 export class OtpCryptoService {
   constructor(private readonly config: ConfigService) {}
 
+  get localCode(): string | undefined {
+    const enabled = this.config.get<string>('NODE_ENV') === 'development' &&
+      this.config.get<string>('LOCAL_DEV_OTP_ENABLED') === 'true';
+    return enabled ? '000000' : undefined;
+  }
+
   generateCode(): string {
     return randomInt(0, 1_000_000).toString().padStart(6, '0');
   }
@@ -32,8 +38,9 @@ export class OtpCryptoService {
       throw new ServiceUnavailableException('OTP authentication is not configured');
     }
 
+    const scope = this.localCode ? 'local:' : '';
     return createHmac('sha256', secret)
-      .update(`${challengeId}:${purpose}:${code}`, 'utf8')
+      .update(`${scope}${challengeId}:${purpose}:${code}`, 'utf8')
       .digest();
   }
 }

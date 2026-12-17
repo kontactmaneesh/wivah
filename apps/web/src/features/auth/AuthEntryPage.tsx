@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { authErrorMessage, requestEmailOtp, resendEmailOtp, verifyEmailOtp } from './auth.api';
-import type { OtpPurpose } from './auth.api';
+import { authErrorMessage, requestEmailOtp, verifyEmailOtp } from './auth.api';
+import type { OtpPurpose, SignupProfile } from './auth.api';
+import { SignupProfileFields, type SignupProfileInput } from './SignupProfileFields';
 
 type AuthMode = 'login' | 'register';
 type AuthStep = 'email' | 'code';
@@ -13,7 +14,12 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   const purpose: OtpPurpose = isRegister ? 'REGISTRATION' : 'LOGIN';
   const [step, setStep] = useState<AuthStep>('email');
   const [email, setEmail] = useState('');
+  const [profileInput, setProfileInput] = useState<SignupProfileInput>({
+    displayName: '', gender: '', genderDescription: '', dateOfBirth: '',
+  });
+  const [signupProfile, setSignupProfile] = useState<SignupProfile>();
   const [code, setCode] = useState('');
+  const [localCode, setLocalCode] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [resendSeconds, setResendSeconds] = useState(0);
@@ -30,16 +36,36 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
     event.preventDefault();
     setError('');
     setNotice('');
+
+    let profile: SignupProfile | undefined;
+    if (isRegister) {
+      const { gender, dateOfBirth } = profileInput;
+      const displayName = profileInput.displayName.trim();
+      const genderDescription = profileInput.genderDescription.trim();
+      if (displayName.length < 2) {
+        setError('Enter a display name with at least two characters.');
+        return;
+      }
+      if (!gender || !dateOfBirth || (gender === 'SELF_DESCRIBED' && !genderDescription)) {
+        setError('Complete your profile details before continuing.');
+        return;
+      }
+      profile = { displayName, gender, dateOfBirth, genderDescription: gender === 'SELF_DESCRIBED' ? genderDescription : undefined };
+    }
     setIsSubmitting(true);
 
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      await requestEmailOtp(normalizedEmail, purpose);
+      const issuedLocalCode = await requestEmailOtp(normalizedEmail, purpose);
       setEmail(normalizedEmail);
       setCode('');
+      setLocalCode(issuedLocalCode);
+      setSignupProfile(profile);
       setStep('code');
       setResendSeconds(60);
-      setNotice('If this email can be used for this action, we will send a six-digit verification code. It expires in five minutes.');
+      if (!issuedLocalCode) {
+        setNotice('If this email can be used for this action, we will send a six-digit verification code. It expires in five minutes.');
+      }
     } catch (requestError) {
       setError(authErrorMessage(requestError, 'request'));
     } finally {
@@ -50,7 +76,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   async function handleVerifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!/^\d{6}$/.test(code)) {
-      setError('Enter the six-digit code from the email.');
+      setError('Enter the six-digit verification code.');
       return;
     }
 
@@ -58,7 +84,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
     setNotice('');
     setIsSubmitting(true);
     try {
-      await verifyEmailOtp(email, purpose, code);
+      await verifyEmailOtp(email, purpose, code, signupProfile);
       navigate('/dashboard', { replace: true });
     } catch (verifyError) {
       setError(authErrorMessage(verifyError, 'verify'));
@@ -73,9 +99,12 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
     setNotice('');
     setIsResending(true);
     try {
-      await resendEmailOtp(email, purpose);
+      const issuedLocalCode = await requestEmailOtp(email, purpose, 'resend');
+      setLocalCode(issuedLocalCode);
       setResendSeconds(60);
-      setNotice('If this email can be used for this action, we will send a new verification code.');
+      if (!issuedLocalCode) {
+        setNotice('If this email can be used for this action, we will send a new verification code.');
+      }
     } catch (requestError) {
       setError(authErrorMessage(requestError, 'request'));
     } finally {
@@ -86,6 +115,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   function changeEmail() {
     setStep('email');
     setCode('');
+    setLocalCode(undefined);
     setResendSeconds(0);
     setError('');
     setNotice('');
@@ -101,14 +131,16 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
         <span className="detail-kicker">Member access</span>
         <h1 id="auth-heading">
           {step === 'code'
-            ? 'Check your email'
+            ? localCode ? 'Enter the development code' : 'Check your email'
             : isRegister ? 'Create your Wivah account' : 'Welcome back'}
         </h1>
         <p>
           {step === 'code'
-            ? <>Enter the six-digit code sent to <strong className="auth-email-value">{email}</strong>.</>
+            ? localCode
+              ? <>Use the development code below to continue with <strong className="auth-email-value">{email}</strong>.</>
+              : <>Enter the six-digit code sent to <strong className="auth-email-value">{email}</strong>.</>
             : isRegister
-              ? 'Start with your email. You can add your profile details after you sign in.'
+              ? 'Enter your email and a few basics to start your private profile.'
               : 'Enter your registered email and we will send you a sign-in code.'}
         </p>
 
@@ -129,6 +161,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
               onChange={(event) => setEmail(event.target.value)}
               disabled={isSubmitting}
             />
+            {isRegister && <SignupProfileFields value={profileInput} onChange={setProfileInput} disabled={isSubmitting} />}
             <button className="button button-primary auth-submit" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Sending…' : 'Send verification code'}
             </button>
@@ -151,11 +184,12 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
               onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
               disabled={isSubmitting}
             />
+            {localCode && <p className="auth-feedback auth-notice">Local development code: <strong>{localCode}</strong></p>}
             <button className="button button-primary auth-submit" type="submit" disabled={isSubmitting || code.length !== 6}>
               {isSubmitting ? 'Verifying…' : 'Verify and continue'}
             </button>
             <div className="auth-code-actions">
-              <button className="auth-text-button" type="button" onClick={changeEmail} disabled={isSubmitting}>Change email</button>
+              <button className="auth-text-button" type="button" onClick={changeEmail} disabled={isSubmitting || isResending}>{isRegister ? 'Edit signup details' : 'Change email'}</button>
               <button className="auth-text-button" type="button" onClick={handleResend} disabled={resendSeconds > 0 || isResending || isSubmitting}>
                 {isResending ? 'Sending…' : resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
               </button>

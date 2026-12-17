@@ -3,6 +3,8 @@ import type { PreviewAction } from '../dashboard.types';
 import { Link } from 'react-router-dom';
 
 interface DashboardHeaderProps {
+  displayName?: string;
+  isDemoPreview: boolean;
   query: string;
   onQueryChange: (query: string) => void;
   onMenuToggle: () => void;
@@ -11,7 +13,9 @@ interface DashboardHeaderProps {
   menuOpen: boolean;
 }
 
-export function DashboardHeader({ query, onQueryChange, onMenuToggle, onScrollToNotifications, onPreviewAction, menuOpen }: DashboardHeaderProps) {
+export function DashboardHeader({ displayName, isDemoPreview, query, onQueryChange, onMenuToggle, onScrollToNotifications, onPreviewAction, menuOpen }: DashboardHeaderProps) {
+  const accountName = displayName?.trim() || 'Member';
+  const initials = accountName.split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toUpperCase();
   return (
     <header className="topbar">
       <Link className="brand" to="/" aria-label="Wivah public homepage">
@@ -28,9 +32,9 @@ export function DashboardHeader({ query, onQueryChange, onMenuToggle, onScrollTo
           <Icon name="bell" /><span className="notification-dot" />
         </button>
         <button className="icon-button help-button" type="button" aria-label="Help and support" onClick={() => onPreviewAction('Help and support will be connected in a later step.')}><Icon name="help" /></button>
-        <button className="account-button" type="button" onClick={() => onPreviewAction('Account settings will be connected after authentication is added.')}>
-          <span className="avatar-initials">RS</span>
-          <span className="account-copy"><strong>Rahul Sharma</strong><small>Sample member</small></span>
+        <button className="account-button" type="button" title={accountName} onClick={() => onPreviewAction('Account settings are coming later.')}>
+          <span className="avatar-initials" aria-hidden="true">{initials}</span>
+          <span className="account-copy"><strong>{accountName}</strong><small>{isDemoPreview ? 'Sample member' : 'Member account'}</small></span>
           <span className="account-chevron">⌄</span>
         </button>
         <button className="icon-button mobile-menu-button" type="button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={onMenuToggle}><Icon name={menuOpen ? 'close' : 'menu'} /></button>

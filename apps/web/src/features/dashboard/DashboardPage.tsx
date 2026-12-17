@@ -10,7 +10,7 @@ import { MatchProfileDialog } from './components/MatchProfileDialog';
 import { WelcomeBanner } from './components/WelcomeBanner';
 import { sampleMatches } from './data/mockDashboardData';
 import type { MatchProfile } from './dashboard.types';
-import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
+import { getPrimaryProfile, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
 import { getMockRequiredCompletion, rahulSampleProfile, type MockProfileFields } from '../profiles/mockProfileData';
 import { loadLocalMockProfile } from '../profiles/mockProfile.api';
@@ -40,8 +40,8 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
       return () => controller.abort();
     }
 
-    getMyProfiles(controller.signal)
-      .then((profiles) => setMemberProfile(profiles[0] ?? null))
+    getPrimaryProfile(controller.signal)
+      .then(setMemberProfile)
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof ProfileApiError && error.status === 401) {
@@ -78,13 +78,18 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
       : [...current, profileId]);
   }
 
+  const profilePath = isDemoPreview ? '/demo/profiles' : '/member/profiles';
+  const displayName = isDemoPreview ? mockProfileFields.displayName : memberProfile?.revision?.displayName;
+
   function openProfileManagement() {
-    navigate('/member/profiles');
+    navigate(profilePath);
   }
 
   return (
     <div id="dashboard" className="app-shell min-h-screen bg-canvas text-ink">
       <DashboardHeader
+        displayName={displayName || undefined}
+        isDemoPreview={isDemoPreview}
         query={query}
         onQueryChange={setQuery}
         onMenuToggle={() => setMenuOpen((open) => !open)}
@@ -93,7 +98,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
         menuOpen={menuOpen}
       />
       <div className="app-body">
-        <DashboardSidebar isOpen={menuOpen} onNavigate={() => setMenuOpen(false)} onPreviewAction={showPreviewMessage} />
+        <DashboardSidebar isOpen={menuOpen} profilePath={profilePath} onNavigate={() => setMenuOpen(false)} onPreviewAction={showPreviewMessage} />
         <main className="dashboard-main">
           {isDemoPreview && (
             <aside className="dashboard-demo-banner" role="note">
@@ -103,7 +108,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
           )}
           <div className="dashboard-grid">
             <div className="main-column">
-              <WelcomeBanner />
+              <WelcomeBanner displayName={displayName || undefined} />
               <ProfileCompletionCard
                 onEditProfile={openProfileManagement}
                 completionPercent={isDemoPreview ? getMockRequiredCompletion(mockProfileFields).percent : profileStatusError ? 0 : memberProfile?.completion.percent ?? 0}

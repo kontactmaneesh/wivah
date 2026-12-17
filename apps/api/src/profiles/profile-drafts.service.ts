@@ -2,7 +2,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import {
   MaritalStatus,
@@ -13,6 +12,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { parseAndValidateBirthDate } from './profile-birth-date';
 import { UpdateProfileDraftDto } from './profile-draft.dto';
 
 const draftInclude = {
@@ -32,10 +32,12 @@ export class ProfileDraftsService {
   async listForUser(userId: string) {
     const profiles = await this.prisma.profile.findMany({
       where: { createdByUserId: userId },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: draftInclude,
     });
-    return { data: profiles.map(toDraftResponse), meta: {} };
+    const primaryProfileId = profiles[0]?.id ?? null;
+    profiles.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
+    return { data: profiles.map(toDraftResponse), meta: { primaryProfileId } };
   }
 
   async createForUser(userId: string) {
@@ -136,18 +138,4 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
       requiredFields: completionFields,
     },
   };
-}
-
-function parseAndValidateBirthDate(dateValue: string) {
-  const date = new Date(`${dateValue}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== dateValue) {
-    throw new BadRequestException('Enter a valid date of birth');
-  }
-
-  const today = new Date();
-  const minimumBirthDate = new Date(Date.UTC(today.getUTCFullYear() - 18, today.getUTCMonth(), today.getUTCDate()));
-  if (date > minimumBirthDate) {
-    throw new BadRequestException('Profile subjects must be at least 18 years old');
-  }
-  return date;
 }

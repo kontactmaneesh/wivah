@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MemberProfileDraft, ProfileDraftFields } from './profile.types';
+import { dateEighteenYearsAgo, genderOptions } from './profile-fields';
 
 const blankFields: ProfileDraftFields = {
   displayName: null,
@@ -18,10 +19,6 @@ const blankFields: ProfileDraftFields = {
   profession: null,
 };
 
-const genderOptions = [
-  ['WOMAN', 'Woman'], ['MAN', 'Man'], ['NON_BINARY', 'Non-binary'],
-  ['SELF_DESCRIBED', 'Self-described'], ['PREFER_NOT_TO_SAY', 'Prefer not to say'],
-] as const;
 const maritalOptions = [
   ['NEVER_MARRIED', 'Never married'], ['DIVORCED', 'Divorced'], ['WIDOWED', 'Widowed'],
   ['SEPARATED', 'Separated'], ['OTHER', 'Other'],
@@ -58,12 +55,6 @@ function completionPercent(fields: ProfileDraftFields) {
     Boolean(fields.city?.trim()),
   ].filter(Boolean).length;
   return Math.round(completed / 6 * 100);
-}
-
-function dateEighteenYearsAgo() {
-  const date = new Date();
-  date.setUTCFullYear(date.getUTCFullYear() - 18);
-  return date.toISOString().slice(0, 10);
 }
 
 export function ProfileDraftForm({

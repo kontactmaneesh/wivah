@@ -1,11 +1,12 @@
 import { Icon } from './Icon';
 
-export function WelcomeBanner() {
+export function WelcomeBanner({ displayName }: { displayName?: string }) {
+  const firstName = displayName?.trim().split(/\s+/)[0];
   return (
     <section className="welcome-banner" aria-labelledby="welcome-title">
       <div className="welcome-copy">
         <span className="eyebrow">Your Wivah dashboard</span>
-        <h1 id="welcome-title">Welcome back, Rahul!</h1>
+        <h1 id="welcome-title">{firstName ? `Welcome back, ${firstName}!` : 'Welcome to Wivah!'}</h1>
         <p>Your journey towards a meaningful connection starts here.</p>
         <a className="button button-primary" href="#recommendations">Discover matches <Icon name="arrow" size={16} /></a>
       </div>

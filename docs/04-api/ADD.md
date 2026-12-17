@@ -78,7 +78,7 @@ These endpoints require an active verified session cookie. `GET /auth/csrf` retu
 
 | Method | Path | Behavior |
 |---|---|---|
-| GET | `/api/v1/profiles/me` | List profiles created by the signed-in user with their current draft and required-field completion |
+| GET | `/api/v1/profiles/me` | List profiles created by the signed-in user with their current draft and required-field completion. `meta.primaryProfileId` identifies the earliest profile for the dashboard. |
 | POST | `/api/v1/profiles` | Create a `PRIVATE` profile and its first empty `DRAFT` revision |
 | PATCH | `/api/v1/profiles/:profileId/draft` | Update supported fields on the creator’s draft revision only |
 
@@ -423,29 +423,21 @@ All routes below are relative to `/api/v1`.
 
 | Method | Path |
 |---|---|
+| POST | `/auth/register` |
+| POST | `/auth/login` |
+| POST | `/auth/logout` |
+| POST | `/auth/logout-all` |
 | POST | `/auth/otp/request` |
 | POST | `/auth/otp/verify` |
 | POST | `/auth/otp/resend` |
 
-OTP request and resend accept
-`{ "email": "...", "purpose": "REGISTRATION|LOGIN|RECOVERY" }`.
-Verification accepts
-`{ "email": "...", "purpose": "...", "code": "123456" }`. Request and
-resend return `202` with the same neutral message and no challenge identifier
-regardless of whether the address is eligible. Verification returns a generic
-invalid/expired error or sets an HttpOnly `wivah_session` cookie and returns an
-authenticated success envelope. OTPs expire after five minutes, allow five
-attempts, and are purpose-bound. Sending is limited to one per contact per 60
-seconds and five per contact per rolling hour. OTP request attempts, including
-ineligible requests, are limited to 20 per IP per rolling hour to prevent
-enumeration requests from bypassing the IP throttle.
-Invalid verification
-attempts, unknown addresses and provider failures do not disclose account state.
+The **interim approved flow** starts registration with one identifier (email or mobile). New users continue with account details and a password; returning users log in with the same identifier and password. Register/login set an HttpOnly `wivah_session` cookie after successful password authentication. The exact DTO fields, password policy/hash configuration, mobile normalization, and generic duplicate response must be finalized in OpenAPI before implementation. Do not expose a public contact-existence lookup. Keep a neutral login prompt available throughout signup and avoid responses that confirm whether a contact belongs to an account.
 
-These endpoints establish email verification and a session. Registration-only
-profile details (such as name and profile subject) are collected by the later
-profile/account setup flow; they are not part of the OTP request payload. Email
-is the only OTP channel in MVP; mobile is optional and unverified.
+Email and mobile identifiers are stored as unverified until OTP verification is added. Do not use an unverified contact for password recovery. Password recovery while OTP is parked is still undecided. Passwords must be adaptively hashed, and registration/login attempts must be rate-limited.
+
+The current implementation still uses email OTP while the interim password flow is pending. The signup UI includes `signupProfile` in `POST /api/v1/auth/otp/verify` for `REGISTRATION` with `displayName`, `gender`, `dateOfBirth` (`YYYY-MM-DD`) and `genderDescription` when self-described. It sends those details at verification time, when the API validates them and creates a private draft together with the account and session. The verification API can still accept older registration clients without this object. Login does not accept it.
+
+Future OTP must support both email and mobile/SMS with a channel-aware contract. Resend is selected for email. The SMS provider and OTP use cases are pending. Reconfirm the six-digit code, five-minute expiry, cooldown and rate limits before activation.
 
 ### Provider webhooks
 
@@ -615,14 +607,14 @@ The privacy projection remains independently enforced. API DTO acceptance does n
 
 The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
 
-## Registration and OTP contact rule
+## Historical registration and OTP contact rule — superseded 2026-12-17
 
-MVP registration requests must contain a valid `email`; `mobileNumber` is optional. Send the verification/login OTP to the email address through Resend and verify it before account activation. Authentication is passwordless; no password is required. Mobile is unverified in MVP and must not be accepted as an OTP channel, login identifier or recovery route. SMS/mobile OTP is deferred to Phase 2.
+The former contract required email OTP and prohibited mobile login. The interim contract now accepts either email or mobile plus password, sends no OTP, and leaves contacts unverified. See the interim Authentication section under Endpoint naming baseline. Future OTP delivery must support both email and mobile/SMS; channel-specific DTOs and provider behavior remain to be specified before implementation.
 
 
-## Authentication API decisions — approved 2026-12-12
+## Authentication API decisions — interim password flow (2026-12-17)
 
-Authentication is passwordless email OTP in MVP, delivered through Resend. Registration/login requires email; mobile is optional and unverified. OTP challenge validity is 5 minutes; resend cooldown is 60 seconds; verification attempts are capped at five per challenge. Initial limits are five sends per contact per rolling hour and 20 per IP per rolling hour, plus risk-based throttling. Sessions allow multiple devices, idle-expire after 30 minutes and have a 7-day absolute maximum lifetime. Provide current-session logout and logout-all, plus session listing/revocation. Recovery supports a verified secondary contact or audited admin-assisted recovery. Suggested endpoints and security requirements are in `07-authentication/Authentication_Session_Specification_v1.0.md`; reconcile endpoint names with the OpenAPI contract before implementation.
+Registration and login use an email or normalized mobile identifier plus password; no OTP is sent in the interim. Require adaptive password hashing, generic authentication/duplicate responses, rate limiting, HttpOnly server-side sessions and CSRF protection. Contacts remain unverified and cannot be used for password recovery. Future OTP must support email and mobile/SMS. Resend remains selected for email; SMS provider and OTP use cases remain pending. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ## Approved decision — Admin role model (2026-12-12)
@@ -693,12 +685,11 @@ Implementation notes: the exact mathematical curve within each category, the fre
 This document is updated to include the approved Recommendation Behaviour v1.0 rules. See `../09-discovery/Recommendation_Behaviour_Specification_v1.0.md` for the authoritative operational specification.
 
 
-## Approved API decision — email-only OTP delivery (2026-12-13)
+## API decision history — email-only OTP (2026-12-13; superseded for interim flow on 2026-12-17)
 
-- OTP request DTOs require email for MVP; mobile number is optional profile/contact data only.
-- OTP request/verify/resend endpoints operate on email channel only in MVP.
-- Do not expose an SMS channel selector or mobile OTP endpoint in MVP.
+- The historical email-only OTP contract is superseded for the interim signup/login flow by identifier-plus-password authentication.
+- The future OTP requirement now includes both email and mobile/SMS; do not enable mobile delivery until an SMS provider and India DLT requirements are approved.
 - Delivery status and provider message identifiers are internal; public API responses must not expose provider secrets or unnecessary provider internals.
 - Resend webhook endpoint must verify the provider signature, deduplicate event IDs, tolerate out-of-order events and update internal delivery state.
 - Delivery failures must not activate accounts. Return a neutral retryable response without disclosing provider internals; apply existing OTP cooldown and rate limits.
-- Keep a provider adapter boundary for Phase 2 SMS, but do not expose or enable SMS until separately approved.
+- Keep an adapter per delivery channel so provider-specific work does not own OTP generation or validation.

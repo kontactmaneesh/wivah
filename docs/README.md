@@ -58,12 +58,12 @@ These documents are working drafts reconstructed from project decisions in the c
 
 ## Authentication decision recorded
 
-Registration and login use email OTP only through Resend. Email verification is required; mobile is optional and unverified in MVP. SMS/mobile OTP is deferred to Phase 2. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+The current interim decision is email-or-mobile plus password for registration/login, with no OTP. Contacts remain unverified and cannot be used for recovery. The future OTP requirement covers both email and mobile/SMS. Resend is selected for email; SMS provider and OTP use cases remain open. See `07-authentication/Authentication_Decisions_v1.0.md` and `Authentication_Session_Specification_v1.0.md`.
 
 
 ## Authentication baseline — 12 December 2026
 
-Passwordless OTP login is approved. MVP registration/login requires verified email and uses Resend; mobile is optional and unverified. SMS/mobile OTP is deferred to Phase 2. OTP validity is 5 minutes; resend cooldown 60 seconds; maximum five attempts per challenge; initial send limits five per contact/hour and 20 per IP/hour plus risk controls. Multiple concurrent devices are allowed. Sessions idle-expire after 30 minutes and have a 7-day absolute lifetime. Current-device and all-device logout are supported. Recovery uses a verified secondary contact or audited admin-assisted recovery. See `07-authentication/`.
+Historical 2026-12-12 baseline: passwordless OTP login. Superseded for the interim flow on 2026-12-17 by email-or-mobile plus password, with contacts left unverified. Future OTP must support both email and SMS/mobile; its use cases and SMS provider remain undecided. Session targets remain multiple concurrent devices, 30-minute idle expiry and a 7-day absolute lifetime. Current-device/all-device logout remains required. Interim password recovery is not yet decided. See `07-authentication/`.
 
 Keep this README and all affected core documents updated whenever a project decision is approved. Proposed defaults must remain labelled as proposals until user approval.
 
@@ -119,11 +119,15 @@ See `09-discovery/Discovery_and_Matching_Decisions_v1.0.md` (document version 1.
 This package records the approved India-only reference-data direction. It does not close the separate open workstreams for SMS delivery, retention/deletion, operations or MVP contact exchange. Photo operations are specified in the v2.4 release.
 
 
-## Documentation package v2.3 — email-only OTP MVP (2026-12-13)
+## Documentation package v2.3 — email-only OTP MVP (2026-12-13; historical)
 
-This release supersedes the earlier either-email-or-mobile authentication channel decision for MVP. Resend is selected for email OTP. Mobile is optional and unverified; SMS delivery/mobile OTP are deferred to Phase 2. The delivery lifecycle, outbox, webhook, retry and failure requirements are documented in `07-authentication/Authentication_Session_Specification_v1.0.md`.
+This release recorded the previous email-only OTP policy. It was superseded for the interim registration/login flow on 2026-12-17. Resend remains selected for future email OTP delivery; future SMS/mobile OTP is also required, with provider and operations still open.
 
-The following workstreams remain open: SMS provider selection/compliance for Phase 2; data retention/deletion; backup/restore and incident operations; MVP contact exchange.
+Other open workstreams include SMS provider selection/compliance for the future OTP milestone; data retention/deletion; backup/restore and incident operations; MVP contact exchange.
+
+## Documentation package v2.5 — interim password auth and future dual-channel OTP (2026-12-17)
+
+The interim registration/login flow accepts email or mobile plus password, sends no OTP, and keeps contacts unverified. Use generic responses and do not expose contact existence. Future OTP delivery must support email and mobile/SMS; Resend remains selected for email and the SMS provider/use cases remain open. This decision is documented but not implemented in code yet; see `IMPLEMENTATION_STATUS.md` and the authentication specifications.
 
 
 ## Documentation package v2.4 — MVP photo operations (2026-12-13)

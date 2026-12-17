@@ -41,6 +41,8 @@ A user may have access to more than one profile. A profile may have multiple aut
 - `SUSPENDED`
 - `DELETED`
 
+For the interim password flow, a successful password registration sets the account to `ACTIVE`; contact verification is stored separately and remains unverified. `PENDING_VERIFICATION` is not a synonym for an unverified email/mobile. Revisit account status transitions when future OTP purposes are approved.
+
 ### Profile statuses
 
 - `DRAFT`
@@ -78,10 +80,10 @@ Access statuses:
 
 ### 5.1 Registration and sign-in
 
-1. User registers using the supported identity details.
-2. The platform verifies the user's contact/identity as configured.
-3. The user becomes active after required verification.
-4. The user signs in using secure session-based authentication.
+1. User starts registration with one identifier: email address or mobile number.
+2. New users continue to account setup and choose a password; returning users can go to login.
+3. For the interim no-OTP flow, password registration activates the account and starts a secure server-side session. The supplied contact remains unverified.
+4. User signs in with the same identifier and password. Contact verification by OTP is parked for a later milestone.
 
 ### 5.2 Create and submit a profile
 
@@ -250,7 +252,7 @@ Included:
 
 ## 11. Acceptance criteria
 
-- Unverified or suspended users cannot perform protected actions.
+- Accounts in `PENDING_VERIFICATION` or `SUSPENDED` cannot perform protected actions. An active account with an unverified email/mobile may sign in with its password, but the unverified contact cannot be used for recovery or represented as verified.
 - A profile cannot appear in discovery before approval and publication.
 - Editing a published profile does not overwrite the currently published revision.
 - Approval changes the published revision atomically.
@@ -323,14 +325,9 @@ The exact field-level response DTOs must enforce these rules. Hiding a field in 
 
 ## C. Registration and verification
 
-The initial registration flow collects:
-- Full name.
-- Email address or mobile number (at least one).
-- Password.
-- User type: Bride, Groom or Parent/Guardian.
-- Email OTP verification through Resend; mobile OTP is deferred to Phase 2.
+The interim no-OTP flow starts by collecting exactly one identifier: email address or mobile number. If registration can proceed, the next account-setup step collects full name, password and user type (Bride, Groom or Parent/Guardian). The account may be used after password registration, but the supplied identifier remains unverified. Do not use an unverified identifier for password recovery or represent it as proof of contact ownership. Offer a neutral login prompt; do not expose a public contact-existence lookup. Password recovery before OTP support is available remains an open decision.
 
-An account becomes active only after the required verification succeeds. Government identity-document verification is not part of the initial MVP; it may be considered separately after privacy and operational review.
+OTP is parked for the current registration/login flow. A later milestone must support OTP delivery to both email and mobile/SMS for contact verification and other approved uses. Resend remains the selected email provider; an SMS provider and the specific OTP use cases are not yet decided. Government identity-document verification is not part of the initial MVP; it may be considered separately after privacy and operational review.
 
 ## D. Guardian workflow
 
@@ -462,14 +459,14 @@ The submission-required profile fields remain `displayName`, `gender`, `dateOfBi
 
 The MVP privacy policy is approved and maintained in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
 
-## Authentication decision — contact verification
+## Authentication decision — interim no-OTP registration (2026-12-17)
 
-Registration accepts **either an email address or a mobile number**. The user is not required to provide both. Wivah sends the OTP to the contact method supplied, and that contact method must be verified before the account becomes active. The user may add and verify the other contact method later.
+The first registration step accepts either an email address or a mobile number, followed by password account setup for new users. Existing users sign in with their identifier and password. No OTP is sent or required during this interim flow. Contacts are marked unverified; unverified contacts cannot be used for password recovery or treated as proof of contact ownership. Do not expose contact existence; use a neutral prompt to log in. This supersedes the earlier OTP-required activation rule for the interim flow.
 
 
-## Authentication and session decisions — approved 2026-12-12
+## Historical authentication and session decision — superseded 2026-12-17
 
-Wivah MVP uses passwordless email OTP login through Resend. A verified email is required; mobile is optional and unverified. SMS/mobile OTP is deferred to Phase 2. OTP validity is 5 minutes, with a 60-second resend cooldown and five verification attempts per challenge. Initial send limits are five per contact per rolling hour and 20 per IP per rolling hour, with additional risk-based throttling. Sessions allow multiple devices, have a 30-minute idle timeout and a 7-day absolute maximum lifetime. Users can log out the current device or all devices. Recovery is available through a verified secondary contact or an audited admin-assisted process. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+The previously approved passwordless email OTP policy and email-only channel no longer describe the interim flow. Use email-or-mobile plus password for interim registration/login; retain OTP as a future requirement for both email and mobile. Apply the current session and security requirements in `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ## Approved decision — Admin role model (2026-12-12)
@@ -548,9 +545,9 @@ Wivah MVP is India-only. International location catalogues and GeoNames integrat
 Religion, community, education and profession catalogues are Wivah-managed and admin-maintained. Mother-tongue/language starts from Census of India reference material and is not restricted to the 22 Scheduled Languages. Users can choose `Other` and request missing values; unreviewed free text is not a canonical searchable/matchable value. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md` for ownership, import, lifecycle and verification requirements.
 
 
-## Approved decision — email-only OTP for MVP (2026-12-13)
+## Future OTP requirement (2026-12-17)
 
-MVP registration requires an email address and verifies it using a six-digit OTP delivered through Resend. Authentication remains passwordless. Mobile number is optional and unverified in MVP; it is not used for login, recovery or verified contact exchange. SMS delivery and mobile OTP verification are deferred to Phase 2. The earlier either-email-or-mobile registration decision is superseded for MVP. See `../07-authentication/Authentication_Session_Specification_v1.0.md` for provider configuration, delivery states, retries, webhook handling and failure behaviour.
+After the interim password flow, Wivah must provide OTP delivery to email and mobile/SMS. Resend is selected for email; the SMS provider, OTP use cases, channel choice/fallback rules and delivery operations remain pending. Do not enable mobile OTP until the provider and India DLT requirements are approved. See `../07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ### Photo operations (MVP)
