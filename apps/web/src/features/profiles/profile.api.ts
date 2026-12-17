@@ -1,4 +1,5 @@
 import type { MemberProfileDraft, ProfileDraftFields } from './profile.types';
+import { AuthApiError, getCsrfToken } from '../auth/auth.api';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
 
@@ -9,20 +10,16 @@ export class ProfileApiError extends Error {
   }
 }
 
-let csrfToken: string | null = null;
-
-function loadMyProfiles(signal: AbortSignal) {
-  return profileRequest<{ data: MemberProfileDraft[]; meta: { primaryProfileId?: string | null } }>('/profiles/me', { signal });
+export function getMyProfiles(signal: AbortSignal) {
+  return profileRequest<{ data: MemberProfileDraft[]; meta: { primaryProfileId?: string | null; passwordPilot?: boolean } }>('/profiles/me', { signal });
 }
 
-export async function getMyProfiles(signal: AbortSignal): Promise<MemberProfileDraft[]> {
-  const result = await loadMyProfiles(signal);
-  return result.data;
-}
-
-export async function getPrimaryProfile(signal: AbortSignal): Promise<MemberProfileDraft | null> {
-  const { data, meta } = await loadMyProfiles(signal);
-  return data.find((profile) => profile.id === meta.primaryProfileId) ?? data[0] ?? null;
+export async function getPrimaryProfile(signal: AbortSignal) {
+  const { data, meta } = await getMyProfiles(signal);
+  return {
+    profile: data.find((profile) => profile.id === meta.primaryProfileId) ?? data[0] ?? null,
+    passwordPilot: meta.passwordPilot === true,
+  };
 }
 
 export async function createProfileDraft(): Promise<MemberProfileDraft> {
@@ -46,8 +43,7 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
     const headers = new Headers(init.headers);
     headers.set('Accept', 'application/json');
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      csrfToken ??= await loadCsrfToken();
-      headers.set('X-CSRF-Token', csrfToken);
+      headers.set('X-CSRF-Token', await getCsrfToken());
     }
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
@@ -56,13 +52,13 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
       headers,
     });
   } catch (error) {
-    if (error instanceof ProfileApiError) throw error;
+    if (error instanceof AuthApiError && error.status === 401) throw new ProfileApiError(401, 'Sign in to manage your profile.');
     throw new ProfileApiError(0, 'The profile service could not be reached. Check that the API is running.');
   }
 
   if (!response.ok) {
     let message = response.status === 401
-      ? 'Sign in with a verified email to manage a profile.'
+      ? 'Sign in to manage your profile.'
       : 'We could not save your profile. Please try again.';
     try {
       const payload = await response.json() as { message?: string | string[] };
@@ -74,14 +70,4 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
   }
 
   return response.json() as Promise<T>;
-}
-
-async function loadCsrfToken() {
-  const response = await fetch(`${API_BASE_URL}/auth/csrf`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new ProfileApiError(response.status, 'Could not prepare a secure profile request. Please sign in again.');
-  const result = await response.json() as { data: { csrfToken: string } };
-  return result.data.csrfToken;
 }

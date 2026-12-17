@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+import { AuthEntryPage } from './AuthEntryPage';
+import { PasswordAuthPage } from './PasswordAuthPage';
+import { getPasswordPilotPolicy, type PasswordPilotPolicy } from './auth.api';
+
+type Mode = 'register' | 'login';
+
+export function MemberAccessPage({ mode }: { mode: Mode }) {
+  return import.meta.env.DEV ? <LocalMemberAccess mode={mode} /> : <AuthEntryPage mode={mode} />;
+}
+
+function LocalMemberAccess({ mode }: { mode: Mode }) {
+  const [state, setState] = useState<'loading' | 'otp' | 'error' | PasswordPilotPolicy>('loading');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getPasswordPilotPolicy(controller.signal)
+      .then((policy) => { if (!controller.signal.aborted) setState(policy ?? 'otp'); })
+      .catch(() => { if (!controller.signal.aborted) setState('error'); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (typeof state === 'object') return <PasswordAuthPage mode={mode} policy={state} />;
+  if (state === 'otp') return <AuthEntryPage mode={mode} />;
+  return (
+    <main className="public-message-page">
+      <section className="public-message-card">
+        <h1>Member access</h1>
+        {state === 'loading' ? <p role="status">Loading sign-in options…</p> : (
+          <>
+            <p role="alert">Could not connect to Wivah. Check that the API is running.</p>
+            <button className="button button-outline" type="button" onClick={() => { setState('loading'); setAttempt((current) => current + 1); }}>Try again</button>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}

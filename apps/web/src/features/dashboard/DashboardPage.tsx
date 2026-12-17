@@ -14,6 +14,7 @@ import { getPrimaryProfile, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
 import { getMockRequiredCompletion, rahulSampleProfile, type MockProfileFields } from '../profiles/mockProfileData';
 import { loadLocalMockProfile } from '../profiles/mockProfile.api';
+import { AuthApiError, signOut } from '../auth/auth.api';
 
 export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
   const navigate = useNavigate();
@@ -23,6 +24,8 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<MatchProfile | null>(null);
   const [memberProfile, setMemberProfile] = useState<MemberProfileDraft | null>(null);
+  const [passwordPilot, setPasswordPilot] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [mockProfileFields, setMockProfileFields] = useState<MockProfileFields>(rahulSampleProfile);
   const [profileLoading, setProfileLoading] = useState(!isDemoPreview);
   const [profileStatusError, setProfileStatusError] = useState(false);
@@ -41,7 +44,11 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
     }
 
     getPrimaryProfile(controller.signal)
-      .then(setMemberProfile)
+      .then(({ profile, passwordPilot }) => {
+        if (controller.signal.aborted) return;
+        setMemberProfile(profile);
+        setPasswordPilot(passwordPilot);
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof ProfileApiError && error.status === 401) {
@@ -85,11 +92,35 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
     navigate(profilePath);
   }
 
+  async function handleSignOut(allDevices: boolean) {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut(allDevices);
+      navigate('/login', { replace: true });
+    } catch (error) {
+      if (error instanceof AuthApiError && error.status === 401) navigate('/login', { replace: true });
+      else showPreviewMessage('Could not sign out. Please try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  if (!isDemoPreview && profileLoading) {
+    return <main className="public-message-page"><p role="status">Loading your dashboard…</p></main>;
+  }
+  if (!isDemoPreview && profileStatusError) {
+    return <main className="public-message-page"><p role="alert">Could not load your dashboard. Refresh to try again.</p></main>;
+  }
+
   return (
     <div id="dashboard" className="app-shell min-h-screen bg-canvas text-ink">
       <DashboardHeader
         displayName={displayName || undefined}
         isDemoPreview={isDemoPreview}
+        passwordPilot={passwordPilot}
+        onSignOut={isDemoPreview ? undefined : handleSignOut}
+        signingOut={signingOut}
         query={query}
         onQueryChange={setQuery}
         onMenuToggle={() => setMenuOpen((open) => !open)}
@@ -98,7 +129,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
         menuOpen={menuOpen}
       />
       <div className="app-body">
-        <DashboardSidebar isOpen={menuOpen} profilePath={profilePath} onNavigate={() => setMenuOpen(false)} onPreviewAction={showPreviewMessage} />
+        <DashboardSidebar isOpen={menuOpen} profilePath={profilePath} passwordPilot={passwordPilot} onNavigate={() => setMenuOpen(false)} onPreviewAction={showPreviewMessage} />
         <main className="dashboard-main">
           {isDemoPreview && (
             <aside className="dashboard-demo-banner" role="note">
@@ -106,26 +137,27 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
               <span>This sample dashboard is for development only. No email was verified and no account is signed in.</span>
             </aside>
           )}
-          <div className="dashboard-grid">
+          {passwordPilot && <aside className="dashboard-demo-banner" role="note"><strong>Local test account</strong><span>You can edit your private draft from My Profile.</span></aside>}
+          <div className={passwordPilot ? 'dashboard-grid dashboard-grid-pilot' : 'dashboard-grid'}>
             <div className="main-column">
-              <WelcomeBanner displayName={displayName || undefined} />
+              <WelcomeBanner displayName={displayName || undefined} passwordPilot={passwordPilot} />
               <ProfileCompletionCard
                 onEditProfile={openProfileManagement}
-                completionPercent={isDemoPreview ? getMockRequiredCompletion(mockProfileFields).percent : profileStatusError ? 0 : memberProfile?.completion.percent ?? 0}
-                profileStatus={isDemoPreview ? 'DRAFT' : profileStatusError ? 'UNAVAILABLE' : memberProfile?.status ?? 'NOT_STARTED'}
+                completionPercent={isDemoPreview ? getMockRequiredCompletion(mockProfileFields).percent : memberProfile?.completion.percent ?? 0}
+                profileStatus={isDemoPreview ? 'DRAFT' : memberProfile?.status ?? 'NOT_STARTED'}
                 description={isDemoPreview
                   ? 'Local Rahul sample draft. Edit your sample profile to try the documented sections.'
-                  : profileStatusError
-                    ? 'We could not load profile status. Open your profile page to try again.'
-                    : memberProfile
-                      ? 'Your draft is private while you complete it.'
-                      : 'Create your private profile draft to get started.'}
+                  : memberProfile
+                    ? 'Your draft is private while you complete it.'
+                    : 'Create your private profile draft to get started.'}
                 isLoading={profileLoading}
               />
-              <ActivitySummary savedCount={8 + savedProfileIds.length} />
-              <RecommendedMatches profiles={visibleProfiles} savedProfileIds={savedProfileIds} onToggleSaved={toggleSavedProfile} onViewProfile={setSelectedProfile} />
+              {!passwordPilot && <>
+                <ActivitySummary savedCount={8 + savedProfileIds.length} />
+                <RecommendedMatches profiles={visibleProfiles} savedProfileIds={savedProfileIds} onToggleSaved={toggleSavedProfile} onViewProfile={setSelectedProfile} />
+              </>}
             </div>
-            <DashboardAside onPreviewAction={showPreviewMessage} onEditProfile={openProfileManagement} />
+            {!passwordPilot && <DashboardAside onPreviewAction={showPreviewMessage} onEditProfile={openProfileManagement} />}
           </div>
           <footer className="dashboard-footer">A thoughtful start to meaningful connections.</footer>
         </main>

@@ -7,6 +7,7 @@ import type { MemberProfileDraft } from './profile.types';
 
 export function ProfileManagementPage() {
   const [profiles, setProfiles] = useState<MemberProfileDraft[]>([]);
+  const [passwordPilot, setPasswordPilot] = useState(false);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -16,9 +17,10 @@ export function ProfileManagementPage() {
   useEffect(() => {
     const controller = new AbortController();
     getMyProfiles(controller.signal)
-      .then((items) => {
-        setProfiles(items);
-        setSelectedProfileId(items[0]?.id ?? null);
+      .then(({ data, meta }) => {
+        setPasswordPilot(meta.passwordPilot === true);
+        setProfiles(data);
+        setSelectedProfileId(meta.primaryProfileId ?? data[0]?.id ?? null);
       })
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return;
@@ -68,14 +70,14 @@ export function ProfileManagementPage() {
         <div className="mb-7">
           <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#806844]">Member profile</span>
           <h1 className="mt-2 font-serif text-3xl font-semibold text-[#332f30] sm:text-4xl">Your profiles</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625d5e]">Create a private profile draft and save your progress. A saved draft is visible only to you.</p>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625d5e]">Edit your private profile draft and save your progress. A saved draft is visible only to you.</p>
         </div>
 
         {authRequired ? (
           <section className="max-w-xl rounded-2xl border border-[#e6ddd3] bg-white p-6 shadow-sm" aria-labelledby="profile-sign-in-title">
             <span className="grid size-11 place-items-center rounded-full bg-[#f9f3e8] text-[#70283f]"><Icon name="user" /></span>
             <h2 id="profile-sign-in-title" className="mt-4 font-serif text-2xl font-semibold">Sign in to manage profiles</h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#625d5e]">Profile drafts are tied to your verified member account. Sign in with email OTP to create or edit one.</p>
+            <p className="mt-2 text-sm leading-relaxed text-[#625d5e]">Sign in to access the private drafts saved to your account.</p>
             <Link className="mt-5 inline-flex rounded-lg bg-[#70283f] px-5 py-3 text-sm font-medium text-white hover:bg-[#4d1d30]" to="/login">Go to login</Link>
           </section>
         ) : isLoading ? (
@@ -85,7 +87,7 @@ export function ProfileManagementPage() {
             {error && <p className="mb-5 rounded-lg border border-[#e8c7c4] bg-[#fff6f4] p-3 text-sm text-[#8d332c]" role="alert">{error}</p>}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-[#817b77]">{profiles.length === 0 ? 'No profiles yet' : `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`}</p>
-              {profiles.length > 0 && <button className="inline-flex items-center gap-2 rounded-lg bg-[#70283f] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>
+              {!passwordPilot && profiles.length > 0 && <button className="inline-flex items-center gap-2 rounded-lg bg-[#70283f] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>
                 <Icon name="user" size={16} />{isCreating ? 'Creating…' : 'Create profile draft'}
               </button>}
             </div>
@@ -93,9 +95,11 @@ export function ProfileManagementPage() {
             {profiles.length === 0 ? (
               <section className="grid min-h-64 justify-items-center content-center rounded-2xl border border-dashed border-[#d9cbbb] bg-[#fffdfa] p-8 text-center">
                 <span className="grid size-12 place-items-center rounded-full bg-[#f9f3e8] text-[#70283f]"><Icon name="user" /></span>
-                <h2 className="mt-4 font-serif text-xl font-semibold">Start your profile</h2>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-[#817b77]">Add the required basics first. You can save an incomplete draft and return to it later.</p>
-                <button className="mt-5 rounded-lg bg-[#70283f] px-5 py-3 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>{isCreating ? 'Creating…' : 'Create your first draft'}</button>
+                <h2 className="mt-4 font-serif text-xl font-semibold">{passwordPilot ? 'No private draft available' : 'Start your profile'}</h2>
+                {!passwordPilot && <>
+                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[#817b77]">Add the required basics first. You can save an incomplete draft and return to it later.</p>
+                  <button className="mt-5 rounded-lg bg-[#70283f] px-5 py-3 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>{isCreating ? 'Creating…' : 'Create your first draft'}</button>
+                </>}
               </section>
             ) : (
               <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">

@@ -29,15 +29,18 @@ const completionFields = 6;
 export class ProfileDraftsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listForUser(userId: string) {
+  async listForUser(userId: string, passwordPilot = false) {
     const profiles = await this.prisma.profile.findMany({
-      where: { createdByUserId: userId },
+      where: {
+        createdByUserId: userId,
+        ...(passwordPilot ? { status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE } : {}),
+      },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: draftInclude,
     });
     const primaryProfileId = profiles[0]?.id ?? null;
     profiles.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
-    return { data: profiles.map(toDraftResponse), meta: { primaryProfileId } };
+    return { data: profiles.map(toDraftResponse), meta: { primaryProfileId, passwordPilot } };
   }
 
   async createForUser(userId: string) {
@@ -53,9 +56,13 @@ export class ProfileDraftsService {
     return { data: toDraftResponse(profile), meta: {} };
   }
 
-  async updateDraft(userId: string, profileId: string, dto: UpdateProfileDraftDto) {
+  async updateDraft(userId: string, profileId: string, dto: UpdateProfileDraftDto, passwordPilot = false) {
     const profile = await this.prisma.profile.findFirst({
-      where: { id: profileId, createdByUserId: userId },
+      where: {
+        id: profileId,
+        createdByUserId: userId,
+        ...(passwordPilot ? { status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE } : {}),
+      },
       include: draftInclude,
     });
     if (!profile) throw new NotFoundException('Profile not found');

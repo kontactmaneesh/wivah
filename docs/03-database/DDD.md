@@ -79,6 +79,14 @@ These models are defined in `apps/api/prisma/schema.prisma` and introduced by mi
 
 The first member draft API uses `profiles.created_by_user_id` to authorize the account that created a private draft. `profile_access` grants for guardians/editors and owner-transfer workflows are not yet represented in the Prisma schema; add them before implementing shared profile management.
 
+### Local password signup migration
+
+Migration `20261217160000_local_password_auth` permits a user to have an email or a mobile number, adds a password hash and mobile verification timestamp, and tags sessions by authentication method. Existing sessions default to `EMAIL_OTP`, and password sessions use `PASSWORD_PILOT`. A server-side password signup saves the user, member role, private profile revision, and session in one transaction.
+
+The migration preserves existing identifiers and verification dates. Before applying, check for existing emails that share a `lower(btrim(email))` value. If any do, stop the migration and reconcile account ownership before retrying. A unique index reserves the normalized email across existing and newly created users. Mobile numbers are stored in E.164 and are unique when present. The database requires at least one contact identifier.
+
+`password_auth_attempts` stores keyed digests of the submitted identifier and client IP, with the operation and attempt time. Expired rows are removed as new attempts are recorded. To roll the pilot back locally, disable `LOCAL_PASSWORD_AUTH_ENABLED` and keep the schema and account data. Re-enable it to use the stored password accounts again.
+
 ### Inspecting local database records
 
 For local development, use Prisma Studio rather than the Docker Desktop Images
@@ -91,8 +99,7 @@ npm run db:studio --workspace=@wivah/api -- --port 5555 --browser none
 Open <http://localhost:5555>. The Studio model names map to the PostgreSQL
 tables as follows: `Profile` → `profiles`, `ProfileRevision` →
 `profile_revisions`, and `ProfileSectionVisibility` →
-`profile_section_visibilities`. Setup, migration, seed, and shutdown commands
-are in the local database section of [`README.md`](../../README.md).
+`profile_section_visibilities`. See the README for [finding an account and its profiles in Studio](../../README.md#find-an-account-and-its-profiles) or [checking an account with psql](../../README.md#check-a-local-account-from-the-postgresql-terminal).
 
 ### `users`
 

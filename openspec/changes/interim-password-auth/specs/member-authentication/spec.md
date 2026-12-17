@@ -61,7 +61,27 @@ The system SHALL verify the password for the supplied normalized identifier on t
 
 #### Scenario: Attempt limit is reached
 - **WHEN** signup or login exceeds its approved server-side attempt limit
-- **THEN** further attempts are restricted according to the approved policy
+- **THEN** the system returns a generic `429` and `Retry-After` when either the identifier or IP window is full
+
+#### Scenario: Attempt window clears
+- **WHEN** sufficient attempts expire from the rolling window
+- **THEN** an eligible request can proceed again
+
+### Requirement: Signup checks password strength
+
+The local pilot SHALL accept passwords of 5–128 Unicode code points after NFC normalization. It SHALL allow spaces and password manager paste, reject common or compromised passwords using a local blocklist, and store a salted Argon2id hash.
+
+#### Scenario: Valid passphrase
+- **WHEN** the member supplies an acceptable passphrase including spaces
+- **THEN** registration accepts it and sign-in verifies the full password
+
+#### Scenario: Invalid or blocked password
+- **WHEN** the chosen password is outside the allowed length or matches the blocklist
+- **THEN** signup asks for a different password without creating an account
+
+#### Scenario: Password at the local minimum
+- **WHEN** a pilot member registers with an acceptable five-character password
+- **THEN** signup succeeds and the same password works for later sign-in
 
 ### Requirement: Sessions protect member access
 
@@ -87,14 +107,30 @@ The system SHALL track contact verification independently from account access. I
 - **WHEN** a recovery attempt relies on an unverified email or mobile number
 - **THEN** the system does not send a recovery link or verification code to that contact or grant account access through it
 
-### Requirement: Existing accounts retain ownership during transition
+### Requirement: Pilot access is limited to the dashboard and own private draft
 
-The transition SHALL preserve existing account IDs, role and status controls, profile ownership, and recorded verification. Enrollment of a first password for an existing account SHALL require the approved proof of account ownership.
+The local pilot SHALL give a signed-in test member access to the dashboard and their own private draft. The pilot SHALL exclude profile publishing, member interactions, and password recovery.
+
+#### Scenario: Upcoming features appear in the pilot sidebar
+- **WHEN** a signed-in pilot member opens the dashboard
+- **THEN** Dashboard and My Profile remain active, while unavailable menu items appear as non-interactive entries labeled Coming soon
+
+#### Scenario: An unverified pilot member edits their own draft
+- **WHEN** a pilot member with an unverified contact signs in and saves changes to their private draft
+- **THEN** the system saves the changes and loads the member's saved display name on the dashboard
+
+#### Scenario: A pilot member attempts an action outside the allowed scope
+- **WHEN** a pilot member tries to access another member's private draft, publish their profile, use member interactions, or recover their password
+- **THEN** the system does not grant access, change public or interaction state, or start recovery
+
+### Requirement: Existing OTP test accounts remain intact
+
+The local pilot SHALL preserve existing OTP test account IDs, roles, status, profile ownership, and recorded verification. Password signup in the pilot SHALL use fresh identifiers and create separate local test accounts.
 
 #### Scenario: Someone tries to re-register an existing OTP account
-- **WHEN** a caller submits an existing OTP member's identifier through regular password signup without approved ownership proof
+- **WHEN** a caller submits an existing OTP test account's identifier through password signup
 - **THEN** the system does not set a password, create another account for that identifier, or grant access to that member's session or profile
 
-#### Scenario: Existing member completes the approved transition
-- **WHEN** an eligible OTP member completes the approved proof and password enrollment
-- **THEN** the same account can use password login with its existing profile and verification state intact
+#### Scenario: Local migration preserves test records
+- **WHEN** the pilot schema is applied to a local database that already has OTP test accounts and drafts
+- **THEN** the accounts and their drafts retain the same owners, IDs, and verification state

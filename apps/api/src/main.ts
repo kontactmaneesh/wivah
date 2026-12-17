@@ -15,6 +15,7 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:5173',
     credentials: true,
+    exposedHeaders: ['Retry-After'],
   });
   app.useGlobalPipes(
     new ValidationPipe({

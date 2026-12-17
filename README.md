@@ -129,6 +129,13 @@ Then open <http://localhost:5555> in a web browser. Docker Desktop's **Images**
 or **Containers** screens show the PostgreSQL service/container, not its table
 rows. Prisma Studio is the browser view for the database records.
 
+#### Find an account and its profiles
+
+1. Open the `User` model and filter `email` by the address you used at signup. For mobile signup, filter `mobileNumber` by its full stored value, including `+91`.
+2. Check `status`, `emailVerifiedAt`, and whether `passwordHash` is `null`. A populated `emailVerifiedAt` and a `null` `passwordHash` mean the account has a verified email and no password set. Check only whether the hash is present.
+3. Copy the user's `id`. Open `Profile` and filter `createdByUserId` by that ID to see its profiles.
+4. To inspect saved fields, copy the profile's `id`, open `ProfileRevision`, and filter `profileId` by that ID.
+
 In Prisma Studio, open `Profile` for profile approval/publication state,
 `ProfileRevision` for the profile fields and current revision content,
 `ProfileSectionVisibility` for section privacy overrides, and
@@ -139,6 +146,27 @@ records use the `example.test` email domain in `User`. Press **Control+C** in
 the terminal running Prisma Studio to stop the viewer; this does not stop
 PostgreSQL or delete the records.
 
+### Check a local account from the PostgreSQL terminal
+
+```sh
+docker exec -it wivah-postgres psql -U postgres -d wivah_dev
+```
+
+At the `wivah_dev=#` prompt, run this read-only query. Replace the example
+address with the email you want to check:
+
+```sql
+SELECT id,
+       email,
+       status,
+       "emailVerifiedAt" IS NOT NULL AS email_verified,
+       "passwordHash" IS NOT NULL AS has_password
+FROM users
+WHERE lower(email) = 'test-member@example.test';
+```
+
+PostgreSQL shows `t` for true and `f` for false. Type `\q` to exit.
+
 To stop PostgreSQL while keeping its data volume:
 
 ```sh
@@ -148,12 +176,44 @@ docker compose -f infrastructure/local/docker-compose.yml stop
 Start it again later with the `up -d` command above. Do not commit `.env` files
 or real credentials.
 
+## Local password signup pilot
+
+Sign up and sign in with one email address or India mobile number and a password.
+Use fictional contacts and a password of 5–128 characters. Your private draft is saved in local PostgreSQL, and the
+dashboard shows your display name. The account menu supports signing out on this
+device or on all devices.
+
+Apply the migration before enabling the pilot:
+
+```sh
+npm install
+npm run db:generate --workspace=@wivah/api
+npm exec --workspace=@wivah/api -- prisma migrate deploy
+```
+
+In `apps/api/.env`, set `NODE_ENV=development`, `LOCAL_PASSWORD_AUTH_ENABLED=true`,
+and `PASSWORD_PILOT_RATE_LIMIT_SECRET` to a new random secret of at least 32 bytes.
+Keep `DATABASE_URL` and `WEB_ORIGIN` on loopback. Run `npm run dev` and open
+<http://127.0.0.1:5173/register>. The API applies the configurable limits listed
+in `apps/api/.env.example`. Password signup sends no email or SMS.
+
+Run `npm run test:password-pilot --workspace=@wivah/api` to verify the API against
+a temporary database on the local PostgreSQL server. The suite removes that
+database afterward.
+
+To switch back to email OTP locally, set `LOCAL_PASSWORD_AUTH_ENABLED=false` and
+restart the API. Keep the additive migration and stored records. Password pilot
+accounts can sign in again after the pilot is re-enabled on the same database.
+
+The 5-character minimum applies only to the local pilot. For production, the
+recommendation is 15 when a password is the sole factor, or at least 8 when
+sign-in also requires an independent second factor. [NIST password guidance](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#passwords)
+
 ## Resend email delivery configuration
 
 **Authentication policy update (2026-12-17):** the approved interim flow is
 email-or-mobile plus password with no OTP; contacts remain unverified. The
-currently pushed signup/login code still uses OTP and has not yet been changed
-to this policy. For the current local OTP screen only, set
+local password pilot can be enabled as described above. For the local OTP screen, set
 `LOCAL_DEV_OTP_ENABLED=true` with `NODE_ENV=development` and restart the API.
 Request a fresh code after restarting, then enter `000000` when the signup screen
 shows the development code. The API skips email delivery for local fixed-code

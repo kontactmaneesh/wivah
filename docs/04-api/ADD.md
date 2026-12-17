@@ -435,7 +435,9 @@ The **interim approved flow** starts registration with one identifier (email or 
 
 Email and mobile identifiers are stored as unverified until OTP verification is added. Do not use an unverified contact for password recovery. Password recovery while OTP is parked is still undecided. Passwords must be adaptively hashed, and registration/login attempts must be rate-limited.
 
-The current implementation still uses email OTP while the interim password flow is pending. The signup UI includes `signupProfile` in `POST /api/v1/auth/otp/verify` for `REGISTRATION` with `displayName`, `gender`, `dateOfBirth` (`YYYY-MM-DD`) and `genderDescription` when self-described. It sends those details at verification time, when the API validates them and creates a private draft together with the account and session. The verification API can still accept older registration clients without this object. Login does not accept it.
+The local password pilot has a separate [OpenAPI contract](openapi/password-pilot.yaml) for capability detection, password registration and login, session inspection, CSRF, and logout. The password pilot is enabled through local development configuration. Successful signup stores an unverified email or mobile, a salted Argon2id password hash, a private first draft, and a server-side session. It performs no email or SMS delivery. The pilot session is restricted to reading and editing its own private draft, dashboard data, and session lifecycle operations.
+
+The existing email OTP verification route can still accept `signupProfile` during registration. It creates a private draft with the account when those fields are supplied. Access to legacy OTP test accounts remains separate from password signup.
 
 Future OTP must support both email and mobile/SMS with a channel-aware contract. Resend is selected for email. The SMS provider and OTP use cases are pending. Reconfirm the six-digit code, five-minute expiry, cooldown and rate limits before activation.
 

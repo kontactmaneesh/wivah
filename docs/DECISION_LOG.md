@@ -20,6 +20,15 @@
 - Preserve a future requirement to support OTP delivery to both email and mobile/SMS. Resend remains selected for email; SMS provider and future OTP use cases remain open.
 - This decision supersedes the earlier OTP-required signup/login behavior for the interim flow. Details: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
+## 2026-12-17 — Local test accounts for the password signup pilot (APPROVED)
+
+- Run the pilot using fictitious accounts in the local `wivah_dev` PostgreSQL database. Save successful test signups and private profile drafts there, and use fresh identifiers for password signup.
+- Treat existing OTP accounts as local test data. Preserve them and their drafts. Review recovery and any transition for real OTP accounts before a public rollout.
+- Allow local pilot accounts to sign in, see their saved display name on the dashboard, and read or edit their own private profile draft. Profile publishing, member interactions, and password recovery are deferred from the pilot.
+- Approved local password rules: 5–128 Unicode code points, NFC normalization, spaces and paste allowed, no required character classes, and a local common-password blocklist. Store salted Argon2id hashes with initial settings of 19 MiB, 2 iterations, and parallelism 1.
+- For production, recommend 15 characters for password-only sign-in or at least 8 when sign-in requires an independent second factor. Confirm the policy before rollout. [NIST password guidance](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#passwords)
+- Approved pilot limits per rolling 15 minutes: registration 5 per identifier and 20 per IP; login 10 per identifier and 50 per IP. Throttled requests return a generic `429` and `Retry-After`.
+
 ## 2026-12-17 — Profile basics during signup (APPROVED)
 
 - Collect profile display name, gender and date of birth on the signup page. Ask for a gender description when self-described is selected. Apply the profile specification's adult eligibility and privacy rules.

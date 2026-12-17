@@ -13,6 +13,7 @@ import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { OtpCryptoService } from './otp-crypto.service';
 import { EmailOtpDto, VerifyOtpDto } from './otp.dto';
+import { setSessionCookie } from './session-data';
 
 @Controller('auth/otp')
 export class AuthController {
@@ -56,15 +57,7 @@ export class AuthController {
       requestIp: request.ip ?? request.socket.remoteAddress,
       userAgent: request.get('user-agent'),
     });
-    const production = process.env.NODE_ENV === 'production';
-
-    response.cookie('wivah_session', result.sessionToken, {
-      httpOnly: true,
-      secure: production,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    setSessionCookie(response, result.sessionToken);
 
     return { data: { authenticated: true }, meta: {} };
   }

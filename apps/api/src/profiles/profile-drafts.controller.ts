@@ -10,7 +10,9 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { SessionMethod } from '@prisma/client';
 import { AuthenticatedRequest, SessionAuthGuard } from '../auth/session-auth.guard';
+import { AllowPasswordPilot } from '../auth/password-pilot.guard';
 import { ProfileDraftsService } from './profile-drafts.service';
 import { UpdateProfileDraftDto } from './profile-draft.dto';
 
@@ -21,8 +23,9 @@ export class ProfileDraftsController {
 
   @Get('me')
   @Header('Cache-Control', 'private, no-store')
+  @AllowPasswordPilot()
   listMyProfiles(@Req() request: AuthenticatedRequest) {
-    return this.drafts.listForUser(request.authenticatedUserId);
+    return this.drafts.listForUser(request.authenticatedUserId, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
   }
 
   @Post()
@@ -31,11 +34,12 @@ export class ProfileDraftsController {
   }
 
   @Patch(':profileId/draft')
+  @AllowPasswordPilot()
   updateDraft(
     @Req() request: AuthenticatedRequest,
     @Param('profileId', new ParseUUIDPipe()) profileId: string,
     @Body() body: UpdateProfileDraftDto,
   ) {
-    return this.drafts.updateDraft(request.authenticatedUserId, profileId, body);
+    return this.drafts.updateDraft(request.authenticatedUserId, profileId, body, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
   }
 }

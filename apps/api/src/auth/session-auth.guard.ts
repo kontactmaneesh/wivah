@@ -6,20 +6,27 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SessionStatus, UserStatus } from '@prisma/client';
+import { Reflector } from '@nestjs/core';
+import { SessionMethod, SessionStatus, UserRoleName, UserStatus } from '@prisma/client';
 import type { Request } from 'express';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
+import { ALLOW_PASSWORD_PILOT, PasswordPilotGuard } from './password-pilot.guard';
+import { SESSION_IDLE_MS } from './session-data';
 
-export type AuthenticatedRequest = Request & { authenticatedUserId: string };
-
-const SESSION_IDLE_MS = 30 * 60_000;
+export type AuthenticatedRequest = Request & {
+  authenticatedUserId: string;
+  authenticatedSessionId: string;
+  sessionMethod: SessionMethod;
+};
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly reflector: Reflector,
+    private readonly passwordPilot: PasswordPilotGuard,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -42,10 +49,11 @@ export class SessionAuthGuard implements CanActivate {
       where: { secretHash },
       select: {
         id: true,
+        method: true,
         status: true,
         idleExpiresAt: true,
         absoluteExpiresAt: true,
-        user: { select: { id: true, status: true, emailVerifiedAt: true } },
+        user: { select: { id: true, status: true, emailVerifiedAt: true, roles: { select: { role: true } } } },
       },
     });
 
@@ -55,7 +63,7 @@ export class SessionAuthGuard implements CanActivate {
       session.idleExpiresAt <= now ||
       session.absoluteExpiresAt <= now ||
       session.user.status !== UserStatus.ACTIVE ||
-      session.user.emailVerifiedAt === null
+      (session.method === SessionMethod.EMAIL_OTP && session.user.emailVerifiedAt === null)
     ) {
       if (session?.status === SessionStatus.ACTIVE) {
         await this.prisma.session.updateMany({
@@ -64,6 +72,15 @@ export class SessionAuthGuard implements CanActivate {
         });
       }
       throw new UnauthorizedException('Authentication required');
+    }
+
+    if (session.method === SessionMethod.PASSWORD_PILOT) {
+      if (!this.passwordPilot.allows(request)) throw new UnauthorizedException('Authentication required');
+      const allowed = this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_PILOT, [context.getHandler(), context.getClass()]);
+      const roles = session.user.roles.map(({ role }) => role);
+      if (!allowed || !roles.includes(UserRoleName.MEMBER) || roles.includes(UserRoleName.ADMIN)) {
+        throw new ForbiddenException('This action is unavailable in the local pilot');
+      }
     }
 
     const idleExpiresAt = new Date(Math.min(
@@ -82,6 +99,8 @@ export class SessionAuthGuard implements CanActivate {
     if (updated.count !== 1) throw new UnauthorizedException('Authentication required');
 
     request.authenticatedUserId = session.user.id;
+    request.authenticatedSessionId = session.id;
+    request.sessionMethod = session.method;
     return true;
   }
 

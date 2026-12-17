@@ -10,24 +10,19 @@ import {
   OtpPurpose,
   ProfileGender,
   Prisma,
-  SessionStatus,
+  SessionMethod,
   UserStatus,
 } from '@prisma/client';
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-} from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
 import { parseAndValidateBirthDate } from '../profiles/profile-birth-date';
 import { OtpCryptoService } from './otp-crypto.service';
 import type { VerifyOtpDto } from './otp.dto';
+import { createSession, normalizeIp } from './session-data';
 
 const SEND_WINDOW_MS = 60 * 60_000;
-const SESSION_IDLE_MS = 30 * 60_000;
-const SESSION_ABSOLUTE_MS = 7 * 24 * 60 * 60_000;
 const NEUTRAL_MESSAGE = 'If this email can be used for this action, we will send a verification code.';
 const INVALID_OTP_MESSAGE = 'The code is invalid or expired.';
 const COUNTED_DELIVERY: Prisma.EmailDeliveryWhereInput = {
@@ -84,8 +79,6 @@ export class AuthService {
       dateOfBirth: parseAndValidateBirthDate(signupProfile.dateOfBirth),
     };
     const email = normalizeEmail(emailInput);
-    const sessionToken = randomBytes(32).toString('base64url');
-    const secretHash = createHash('sha256').update(sessionToken).digest('hex');
     const now = new Date();
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -197,19 +190,7 @@ export class AuthService {
         },
       });
 
-      await tx.session.create({
-        data: {
-          userId: user.id,
-          secretHash,
-          status: SessionStatus.ACTIVE,
-          userAgent: request.userAgent?.slice(0, 512),
-          ipAddress: normalizeIp(request.requestIp),
-          lastSeenAt: now,
-          idleExpiresAt: new Date(now.getTime() + SESSION_IDLE_MS),
-          absoluteExpiresAt: new Date(now.getTime() + SESSION_ABSOLUTE_MS),
-        },
-      });
-
+      const sessionToken = await createSession(tx, user.id, SessionMethod.EMAIL_OTP, request);
       return { success: true as const, sessionToken };
     });
 
@@ -446,12 +427,6 @@ export class AuthService {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
-}
-
-function normalizeIp(ip?: string): string | undefined {
-  if (!ip) return undefined;
-  const normalized = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
-  return normalized.slice(0, 45);
 }
 
 async function countDeliveries(

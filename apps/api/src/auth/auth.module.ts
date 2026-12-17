@@ -5,11 +5,15 @@ import { SessionController } from './session.controller';
 import { AuthService } from './auth.service';
 import { OtpCryptoService } from './otp-crypto.service';
 import { SessionAuthGuard } from './session-auth.guard';
+import { PasswordAuthController } from './password-auth.controller';
+import { PasswordAuthService } from './password-auth.service';
+import { PasswordPilotGuard } from './password-pilot.guard';
+import { PasswordRateLimitService } from './password-rate-limit.service';
 
 @Module({
   imports: [EmailModule],
-  controllers: [AuthController, SessionController],
-  providers: [AuthService, OtpCryptoService, SessionAuthGuard],
-  exports: [SessionAuthGuard],
+  controllers: [AuthController, SessionController, PasswordAuthController],
+  providers: [AuthService, OtpCryptoService, SessionAuthGuard, PasswordAuthService, PasswordPilotGuard, PasswordRateLimitService],
+  exports: [SessionAuthGuard, PasswordPilotGuard],
 })
 export class AuthModule {}

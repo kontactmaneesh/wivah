@@ -76,6 +76,16 @@ enum SessionStatus {
   REVOKED
 }
 
+enum SessionMethod {
+  EMAIL_OTP
+  PASSWORD_PILOT
+}
+
+enum PasswordAuthOperation {
+  REGISTER
+  LOGIN
+}
+
 enum OtpPurpose {
   REGISTRATION
   LOGIN
@@ -106,8 +116,11 @@ enum EmailDeliveryStatus {
 
 model User {
   id              String         @id @default(uuid()) @db.Uuid
-  email           String         @unique @db.VarChar(320)
+  email           String?        @unique @db.VarChar(320)
   emailVerifiedAt DateTime?
+  mobileNumber    String?        @unique @db.VarChar(16)
+  mobileVerifiedAt DateTime?
+  passwordHash    String?        @db.VarChar(255)
   status          UserStatus     @default(PENDING_VERIFICATION)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
@@ -215,6 +228,7 @@ model Session {
   userId            String        @db.Uuid
   secretHash        String        @unique @db.VarChar(128)
   status            SessionStatus @default(ACTIVE)
+  method            SessionMethod @default(EMAIL_OTP)
   userAgent         String?       @db.VarChar(512)
   ipAddress         String?       @db.VarChar(64)
   lastSeenAt        DateTime      @default(now())
@@ -228,6 +242,19 @@ model Session {
   @@index([idleExpiresAt])
   @@index([absoluteExpiresAt])
   @@map("sessions")
+}
+
+model PasswordAuthAttempt {
+  id            BigInt                @id @default(autoincrement())
+  operation     PasswordAuthOperation
+  identifierKey String                @db.Char(64)
+  ipKey         String                @db.Char(64)
+  createdAt     DateTime              @default(now())
+
+  @@index([operation, identifierKey, createdAt])
+  @@index([operation, ipKey, createdAt])
+  @@index([createdAt])
+  @@map("password_auth_attempts")
 }
 
 model OtpChallenge {

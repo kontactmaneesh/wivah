@@ -18,6 +18,73 @@ export class AuthApiError extends Error {
   }
 }
 
+export interface PasswordPilotPolicy {
+  minPasswordLength: number;
+  maxPasswordLength: number;
+}
+
+export async function getPasswordPilotPolicy(signal: AbortSignal): Promise<PasswordPilotPolicy | null> {
+  const response = await fetch(`${API_BASE_URL}/auth/password-pilot`, { signal, credentials: 'include' });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new AuthApiError(response.status);
+  const result = await response.json() as { data?: Partial<PasswordPilotPolicy> & { enabled?: boolean } };
+  const { enabled, minPasswordLength, maxPasswordLength } = result.data ?? {};
+  if (
+    enabled !== true || typeof minPasswordLength !== 'number' || typeof maxPasswordLength !== 'number' ||
+    !Number.isInteger(minPasswordLength) || !Number.isInteger(maxPasswordLength) ||
+    minPasswordLength < 1 || maxPasswordLength < minPasswordLength
+  ) throw new AuthApiError();
+  return { minPasswordLength, maxPasswordLength };
+}
+
+type PasswordCredentials = ({ email: string } | { mobileNumber: string }) & {
+  password: string;
+  signupProfile?: SignupProfile;
+};
+
+export async function submitPasswordCredentials(mode: 'register' | 'login', credentials: PasswordCredentials) {
+  const response = await fetch(`${API_BASE_URL}/auth/${mode}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(credentials),
+  }).catch(() => { throw new Error('Could not reach Wivah. Check that the API is running.'); });
+
+  if (response.ok) return;
+  if (response.status === 429) {
+    const retryAfter = Number(response.headers.get('Retry-After'));
+    const minutes = Math.max(1, Math.ceil(retryAfter / 60));
+    throw new Error(retryAfter > 0
+      ? `Too many attempts. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`
+      : 'Too many attempts. Please try again later.');
+  }
+  if (response.status === 400 && mode === 'register') {
+    const error = await response.json().catch(() => null) as { message?: string } | null;
+    if (typeof error?.message === 'string') throw new Error(error.message);
+  }
+  if (response.status === 400 || response.status === 401) {
+    throw new Error(mode === 'login' ? 'Could not sign in with those details.' : 'Check your signup details and try again.');
+  }
+  throw new Error('Password access is unavailable right now. Please try again later.');
+}
+
+export async function getCsrfToken(): Promise<string> {
+  const response = await fetch(`${API_BASE_URL}/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) throw new AuthApiError(response.status);
+  const result = await response.json() as { data: { csrfToken: string } };
+  return result.data.csrfToken;
+}
+
+export async function signOut(allDevices: boolean) {
+  const csrfToken = await getCsrfToken();
+  const response = await fetch(`${API_BASE_URL}/auth/${allDevices ? 'logout-all' : 'logout'}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-CSRF-Token': csrfToken },
+  });
+  if (!response.ok) throw new AuthApiError(response.status);
+}
+
 export async function requestEmailOtp(
   email: string,
   purpose: OtpPurpose,

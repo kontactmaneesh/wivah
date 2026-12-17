@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthEntryPage } from './features/auth/AuthEntryPage';
+import { MemberAccessPage } from './features/auth/MemberAccessPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { PublicProfilePage } from './features/landing/PublicProfilePage';
@@ -19,8 +19,8 @@ export default function App() {
           path="/demo/dashboard"
           element={import.meta.env.DEV ? <DashboardPage isDemoPreview /> : <Navigate to="/" replace />}
         />
-        <Route path="/login" element={<AuthEntryPage key="login" mode="login" />} />
-        <Route path="/register" element={<AuthEntryPage key="register" mode="register" />} />
+        <Route path="/login" element={<MemberAccessPage key="login" mode="login" />} />
+        <Route path="/register" element={<MemberAccessPage key="register" mode="register" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
