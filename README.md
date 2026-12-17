@@ -198,3 +198,18 @@ and out of the web app environment.
 
 For the current implementation progress and next steps, see
 [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+
+## Plan changes with OpenSpec
+
+OpenSpec is set up for Codex in `.agents/skills/`. From the repository root, use
+the pinned CLI with Node.js 22.20.0 or later:
+
+```sh
+npx --yes --package=@fission-ai/openspec@2.4.1 openspec list
+npx --yes --package=@fission-ai/openspec@2.4.1 openspec validate interim-password-auth --strict
+```
+
+The first pilot is the [interim password signup proposal](openspec/changes/interim-password-auth/proposal.md).
+Review the proposal, design, and acceptance scenarios, then resolve the open
+decisions before implementation. [Wivah's documentation](docs/README.md) remains
+the reference for approved project policy and implementation status.

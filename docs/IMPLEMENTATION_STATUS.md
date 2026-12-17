@@ -36,6 +36,11 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - API and web builds passed. A local signup with a fictional account rejected an underage birth date, then created a session and returned the correct private profile to the dashboard API. The temporary records were removed after the check.
 - Verified the signup in local Chrome, including invalid code feedback, dashboard name and initials, refresh persistence, and the header at 390 px. **My Profile** showed the saved fields, and a name edit appeared on the dashboard. Adding a second draft preserved the primary name. Confirmed the guest route cannot open the private draft and the Rahul demo still opens its own editor. Removed the fictional test accounts.
 
+## OpenSpec pilot
+
+- Set up OpenSpec 2.4.1 and repository-scoped Codex skills on `chore/openspec-pilot`. The first [proposal](../openspec/changes/interim-password-auth/proposal.md) drafts the email or mobile password signup plan, acceptance scenarios, transition design, and implementation checklist.
+- The proposal is ready for review. Existing OTP account enrollment, rules for unverified contacts and recovery, and password and throttling settings remain open. Implementation is pending those decisions.
+
 ## Still to verify locally
 
 - The 2026-12-17 interim password registration/login decision is documented but not implemented. The currently pushed signup/login UI and API still use OTP; do not treat the new flow as available until implementation is complete.

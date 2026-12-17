@@ -1,0 +1,23 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Follow AGENTS.md for repository conventions and MVP boundaries.
+  Use docs/DECISION_LOG.md for approved decisions, docs/README.md to find the
+  relevant product and architecture documents, and docs/IMPLEMENTATION_STATUS.md
+  to distinguish shipped, local and planned work.
+  Keep the React and Vite web app, NestJS modular monolith and PostgreSQL with
+  Prisma. Use the /api/v1 REST API and keep its OpenAPI contract current.
+  Apply the profile and privacy specifications to any member data change.
+  Use OpenSpec for the behavior introduced or changed by a feature. Reference
+  the existing docs for established policy and record material open decisions.
+
+rules:
+  proposal:
+    - Link the relevant approved decisions and identify decisions still open.
+  specs:
+    - Include observable acceptance scenarios for success, failure and privacy where relevant.
+  design:
+    - Describe migration, compatibility and rollback when a change affects persisted data.
+  tasks:
+    - Keep the approval and implementation steps distinct and include verification work.

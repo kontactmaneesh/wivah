@@ -1,6 +1,6 @@
 # Wivah Documentation
 
-This folder contains the product and engineering documentation for Wivah. Keep all project documentation under this directory.
+This folder contains the product and engineering documentation for Wivah. OpenSpec proposals and acceptance scenarios live in [`openspec/`](../openspec), with links back to the approved decisions in this folder.
 
 ## Document structure
 
