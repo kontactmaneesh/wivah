@@ -36,10 +36,10 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - API and web builds passed. A local signup with a fictional account rejected an underage birth date, then created a session and returned the correct private profile to the dashboard API. The temporary records were removed after the check.
 - Verified the signup in local Chrome, including invalid code feedback, dashboard name and initials, refresh persistence, and the header at 390 px. **My Profile** showed the saved fields, and a name edit appeared on the dashboard. Adding a second draft preserved the primary name. Confirmed the guest route cannot open the private draft and the Rahul demo still opens its own editor. Removed the fictional test accounts.
 
-## OpenSpec pilot — pushed for branch review
+## OpenSpec pilot — merged into `dev`
 
 - Set up OpenSpec 2.4.1 and repository-scoped Codex skills on `chore/openspec-pilot`. The first [proposal](../openspec/changes/interim-password-auth/proposal.md) drafts the email or mobile password signup plan, acceptance scenarios, transition design, and implementation checklist.
-- Pushed the pilot implementation in `3d804b1` to `chore/openspec-pilot`. All nine items in the [OpenSpec checklist](../openspec/changes/interim-password-auth/tasks.md) are complete. Review and merge into `dev` are pending.
+- Merged the pilot implementation (`3d804b1`) into `dev` from `chore/openspec-pilot`. All nine items in the [OpenSpec checklist](../openspec/changes/interim-password-auth/tasks.md) are complete.
 - Implemented local email or mobile password signup and login on `chore/openspec-pilot` and applied migration `20261217160000_local_password_auth` to `wivah_dev`. Pilot members can see their dashboard name, edit their private draft, and sign out here or on all devices. Existing OTP test accounts remain intact.
 - Verified both channels in local Chrome, including sign-out, login, refresh persistence, private draft edits, and the 390 px dashboard header. The temporary PostgreSQL integration suite also passed migration preservation, blocked/invalid passwords, duplicate concurrency, transaction rollback, rate limits, CSRF, session expiry, and logout. Fictional browser records and the temporary test database were removed.
 - Reduced the local pilot password minimum to five characters. The signup form reads the limits from the API. Regression checks confirmed that a five-character password can register and sign in, while four-character and blocklisted passwords are rejected.
@@ -47,7 +47,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Still to verify locally
 
-- Review the pushed password pilot before merging. Recovery and any transition for real OTP accounts remain future release decisions.
+- Recovery and any transition for real OTP accounts remain future release decisions.
 - For the current local OTP screen, enable `LOCAL_DEV_OTP_ENABLED=true` with `NODE_ENV=development`, restart the API, and request a fresh code. OTP routes using the override require loopback plus the configured web origin. The API skips email delivery and tells the Vite development screen to show `000000`. Remove this shortcut when the interim password flow replaces the current screen.
 - Review recovery, password and throttle settings, and allowed features for accounts with unverified contacts before enabling real accounts.
 - Future OTP delivery must support email and mobile/SMS. Resend is selected for email; choose an SMS provider and approve India DLT requirements, delivery operations and the future OTP use cases before enabling SMS.
@@ -81,7 +81,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 ## Next steps
 
 1. Review the local Rahul mock profile page in the browser, including database-backed save/reset, progress refresh, and narrow layouts; fix any issues found.
-2. Review the local password pilot and its OpenSpec acceptance scenarios before merging the branch.
+2. Archive the completed password pilot in OpenSpec when ready to close the change.
 3. After the password flow is reviewed, implement future OTP for email and mobile/SMS; Resend is selected for email, while SMS provider, OTP purposes and delivery operations need decisions first.
 4. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
 
