@@ -1,10 +1,10 @@
 # Interim password signup and login
 
-**Status:** Implemented and verified locally. Ready for branch review.
+**Status:** Implemented, verified locally, and pushed to `chore/openspec-pilot` for branch review.
 
 ## Why
 
-Wivah has approved an interim signup and login flow that uses an email address or mobile number and a password. The shipped app still uses email OTP. This pilot defines the change and its acceptance scenarios before implementation.
+Wivah has approved an interim signup and login flow that uses an email address or mobile number and a password. The `dev` branch still uses email OTP. This pilot defines and verifies the password flow before merging it into `dev`.
 
 ## What Changes
 

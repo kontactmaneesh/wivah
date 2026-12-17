@@ -26,4 +26,5 @@
 
 ## Workflow follow-up
 
+- Implementation commit `3d804b1` is on `chore/openspec-pilot`. Review the change before merging it into `dev`.
 - Archive the change after implementation and review. Validate the resulting capability spec.
