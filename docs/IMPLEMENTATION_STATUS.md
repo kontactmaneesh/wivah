@@ -1,9 +1,20 @@
 # Implementation Status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
+
+## Local implementation in progress — shared UI typography and accessibility
+
+- The scope and proposed type scale, route/state matrix, and accessibility scenarios in [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md) were approved on 2026-12-19. The approved decision is recorded in `DECISION_LOG.md`.
+- Implementation is in progress on `dev`. This is local work and has not been reviewed, committed, or pushed. Track task-level progress in the OpenSpec [task checklist](../openspec/changes/unify-ui-typography-accessibility/tasks.md).
+- OTP remains parked; this presentation change preserves existing account and privacy behavior.
+- Applied the shared type/color/control/focus tokens and reusable action, field, and feedback components across public, auth, dashboard, and profile pages. Added the UI design-system guide and links from the architecture docs and `AGENTS.md`.
+- Reflowed the demo profile section navigation, footer controls, landing hero, trust badges, recommendation reasons, and profile form for narrow and enlarged-text layouts. Browser checks now pass at 1280/390/320 CSS px and with text-spacing overrides; the demo profile dialog passed focus, Escape, backdrop, and restoration checks. Details and limitations are in the OpenSpec [verification record](../openspec/changes/unify-ui-typography-accessibility/verification.md).
+- Completed all 15 OpenSpec tasks locally. Live Chrome checks passed for fictional-account registration, signed-in dashboard, private profile save/read-back, save-error announcement, noneditable and empty profile states, sign-out, and signed-out profile access. The ten-section demo editor passed a database-backed save/reload/reset check; its original sample record was restored. A six-route accessibility-tree and keyboard spot check passed with blocked web fonts and reduced motion. The full build, six password-pilot API checks, and `git diff --check` passed. Manual VoiceOver and native browser zoom remain separate prelaunch QA; no full accessibility conformance is claimed.
+- Added the missing OpenSpec Verify workflow to `.agents/skills/` using the pinned 2.4.1 CLI. Strict artifact validation passed. The [formal verification review](../openspec/changes/unify-ui-typography-accessibility/verification.md#openspec-verify-review-2026-12-19) records the remaining manual accessibility/contrast evidence and a shared-token cleanup suggestion; 15/15 checked tasks alone are not a full accessibility sign-off.
+- Web production build and `git diff --check` pass. The API is currently running on port 3000; a host-side request to `/api/v1/health` returned HTTP 200. The earlier restricted browser-audit environment could not reach host localhost, so live account/database journey checks still need a browser run against the app on port 5173. This work is local and uncommitted.
 
 ## Completed and pushed
 
@@ -54,7 +65,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - The existing OTP delivery flow still needs a verified sender domain and Resend credentials for live email verification.
 - Review the narrow signup form, loading states, and live email delivery once Resend is configured.
 - Visually review guest-search filters in a browser, including loading, empty, error, pagination, and responsive states; the public summary click-through has been reviewed on desktop.
-- Visually review all ten local mock profile sections, database-backed save/reset, dashboard completion refresh, and narrow layouts.
+- Perform a manual VoiceOver/screen-reader pass and a real 200% browser zoom check after the accessibility typography changes. Automated root text enlargement and text-spacing checks passed at 320 px, but do not replace these manual checks.
 
 ## Local-only configuration
 

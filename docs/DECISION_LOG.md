@@ -41,6 +41,15 @@
 - Restrict OTP request, resend and verify using this override to the configured web origin and loopback connections. Skip email delivery for local requests. Show the hint in Vite development builds when the API reports the override is active.
 - This is a local testing shortcut, not the interim registration policy. Disable/remove it when switching to the no-OTP password flow; production OTP must use generated codes and real delivery.
 
+## 2026-12-19 — Shared UI typography and accessibility baseline (APPROVED)
+
+- Preserve the Wivah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
+- Adopt the `unify-ui-typography-accessibility` OpenSpec proposal's shared type scale and semantic design tokens across all existing public, account, member, and preview pages.
+- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivah design standards, not claims about WCAG minimum font sizes.
+- Use WCAG 2.2 AA relevant checks for text and non-text contrast, keyboard interaction, focus, labels/feedback, text resize/spacing, and reflow. Do not present this scoped verification as full-site certification.
+- Keep existing routes, authentication, privacy projections, demo labels, and deferred features unchanged. OTP remains parked.
+- Full implementation scope and acceptance scenarios: [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md).
+
 ## 2026-12-15 — Email OTP signup experience (APPROVED; superseded for interim flow on 2026-12-17)
 
 - Signup collects email only; the user enters a six-digit OTP before account activation.

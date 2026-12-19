@@ -4,6 +4,8 @@ import { Icon } from '../dashboard/components/Icon';
 import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft } from './profile.api';
 import { ProfileDraftForm } from './ProfileDraftForm';
 import type { MemberProfileDraft } from './profile.types';
+import { ActionButton } from '../../components/ui/ActionButton';
+import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 
 export function ProfileManagementPage() {
   const [profiles, setProfiles] = useState<MemberProfileDraft[]>([]);
@@ -58,12 +60,12 @@ export function ProfileManagementPage() {
 
   return (
     <div className="min-h-screen bg-[#faf7f2] text-[#332f30]">
-      <header className="flex min-h-16 items-center justify-between border-b border-[#e6ddd3] bg-[#fffdfa] px-4 sm:px-8">
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-[#e6ddd3] bg-[#fffdfa] px-4 sm:px-8">
         <Link className="flex items-center gap-3" to="/" aria-label="Wivah home">
           <span className="grid size-10 place-items-center rounded-full border border-[#eadcc8] bg-[#f9f3e8] text-[#70283f]"><Icon name="heart" size={18} /></span>
-          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivah</strong><small className="text-xs text-[#817b77]">Curated Matrimony</small></span>
+          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivah</strong><small className="text-xs text-[#625d5e]">Curated Matrimony</small></span>
         </Link>
-        <Link className="text-sm font-medium text-[#70283f] hover:underline" to="/dashboard">Back to dashboard</Link>
+        <Link className="inline-flex min-h-11 items-center text-sm font-medium text-[#70283f] hover:underline" to="/dashboard">Back to dashboard</Link>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
@@ -81,15 +83,15 @@ export function ProfileManagementPage() {
             <Link className="mt-5 inline-flex rounded-lg bg-[#70283f] px-5 py-3 text-sm font-medium text-white hover:bg-[#4d1d30]" to="/login">Go to login</Link>
           </section>
         ) : isLoading ? (
-          <div className="rounded-xl border border-[#e6ddd3] bg-white p-6 text-sm text-[#817b77]" role="status">Loading your profiles…</div>
+          <div className="rounded-xl border border-[#e6ddd3] bg-white p-6 text-sm text-[#625d5e]" role="status">Loading your profiles…</div>
         ) : (
           <>
-            {error && <p className="mb-5 rounded-lg border border-[#e8c7c4] bg-[#fff6f4] p-3 text-sm text-[#8d332c]" role="alert">{error}</p>}
+            {error && <div className="mb-5"><FeedbackMessage tone="error">{error}</FeedbackMessage></div>}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-[#817b77]">{profiles.length === 0 ? 'No profiles yet' : `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`}</p>
-              {!passwordPilot && profiles.length > 0 && <button className="inline-flex items-center gap-2 rounded-lg bg-[#70283f] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>
+              <p className="text-sm text-[#625d5e]">{profiles.length === 0 ? 'No profiles yet' : `${profiles.length} ${profiles.length === 1 ? 'profile' : 'profiles'}`}</p>
+              {!passwordPilot && profiles.length > 0 && <ActionButton className="gap-2 px-4 disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating} busy={isCreating}>
                 <Icon name="user" size={16} />{isCreating ? 'Creating…' : 'Create profile draft'}
-              </button>}
+              </ActionButton>}
             </div>
 
             {profiles.length === 0 ? (
@@ -97,8 +99,8 @@ export function ProfileManagementPage() {
                 <span className="grid size-12 place-items-center rounded-full bg-[#f9f3e8] text-[#70283f]"><Icon name="user" /></span>
                 <h2 className="mt-4 font-serif text-xl font-semibold">{passwordPilot ? 'No private draft available' : 'Start your profile'}</h2>
                 {!passwordPilot && <>
-                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[#817b77]">Add the required basics first. You can save an incomplete draft and return to it later.</p>
-                  <button className="mt-5 rounded-lg bg-[#70283f] px-5 py-3 text-sm font-medium text-white hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating}>{isCreating ? 'Creating…' : 'Create your first draft'}</button>
+                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[#625d5e]">Add the required basics first. You can save an incomplete draft and return to it later.</p>
+                  <ActionButton className="mt-5 px-5 disabled:cursor-wait disabled:opacity-60" type="button" onClick={createDraft} disabled={isCreating} busy={isCreating}>{isCreating ? 'Creating…' : 'Create your first draft'}</ActionButton>
                 </>}
               </section>
             ) : (
@@ -113,10 +115,10 @@ export function ProfileManagementPage() {
                       onClick={() => setSelectedProfileId(profile.id)}
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <strong className="truncate text-sm">{profile.revision?.displayName || `Profile ${index + 1}`}</strong>
-                        <span className="rounded-full bg-[#f9f3e8] px-2 py-1 text-[10px] text-[#806844]">{profile.completion.percent}%</span>
+                        <strong className="min-w-0 break-words text-base">{profile.revision?.displayName || `Profile ${index + 1}`}</strong>
+                        <span className="rounded-full bg-[#f9f3e8] px-2 py-1 text-xs text-[#625d5e]">{profile.completion.percent}%</span>
                       </span>
-                      <span className="mt-2 block text-xs text-[#817b77]">{profile.status === 'DRAFT' ? 'Private draft' : profile.status.replaceAll('_', ' ').toLowerCase()}</span>
+                      <span className="mt-2 block text-xs text-[#625d5e]">{profile.status === 'DRAFT' ? 'Private draft' : profile.status.replaceAll('_', ' ').toLowerCase()}</span>
                     </button>
                   ))}
                 </nav>

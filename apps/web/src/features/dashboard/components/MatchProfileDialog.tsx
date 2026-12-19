@@ -19,6 +19,21 @@ export function MatchProfileDialog({ profile, onClose }: { profile: MatchProfile
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
       }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Tab') return;
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (first === last || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }}
     >
       <article className="match-profile-dialog-content">
         <img className="match-profile-dialog-photo" src={profile.image} alt={`Sample profile portrait for ${profile.name}`} />

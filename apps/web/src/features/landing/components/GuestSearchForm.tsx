@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Icon } from '../../dashboard/components/Icon';
+import { ActionButton } from '../../../components/ui/ActionButton';
 import { AGE_RANGE_OPTIONS, INITIAL_GUEST_FILTERS, PROFILE_CATEGORY_OPTIONS } from '../landing.constants';
 import type { GuestSearchFilters } from '../landing.types';
 
@@ -43,9 +44,9 @@ export function GuestSearchForm({ onSearch, isSearching }: GuestSearchFormProps)
           <span>Profession or Education</span>
           <input value={filters.keyword} onChange={(event) => updateFilter('keyword', event.target.value)} maxLength={100} placeholder="e.g. Engineer, MBA, Designer…" />
         </label>
-        <button className="button button-primary guest-search-button" type="submit" disabled={isSearching}>
+        <ActionButton className="guest-search-button" type="submit" busy={isSearching}>
           <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}
-        </button>
+        </ActionButton>
       </form>
       <p className="guest-search-note">Guest results show public profile summaries only. Sign in to express interest or shortlist someone.</p>
     </section>

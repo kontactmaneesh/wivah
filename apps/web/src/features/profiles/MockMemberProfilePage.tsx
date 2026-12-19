@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
 import { clearLegacyMockProfile, getMockRequiredCompletion, rahulSampleProfile, readLegacyMockProfile, type MockProfileFields } from './mockProfileData';
 import { loadLocalMockProfile, MockProfileApiError, saveLocalMockProfile } from './mockProfile.api';
+import { FormField, type FormControlA11yProps } from '../../components/ui/FormField';
+import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
+import { ActionButton } from '../../components/ui/ActionButton';
 
 type Field = {
   key: string;
@@ -125,22 +128,22 @@ function prettify(value: string) {
 }
 
 function SectionField({ field, value, onChange }: { field: Field; value: string; onChange: (value: string) => void }) {
-  const baseClass = 'mt-1 w-full rounded-lg border border-[#e6ddd3] bg-white px-3 py-2.5 text-sm text-[#332f30] outline-none transition focus:border-[#70283f] focus:ring-2 focus:ring-[#70283f]/10';
-  const common = { className: baseClass, id: field.key, maxLength: field.maxLength };
+  const baseClass = 'ui-field-control focus-visible:outline-3 focus-visible:outline-[#70283f] focus-visible:outline-offset-2';
+  const common = (a11y: FormControlA11yProps) => ({ ...a11y, className: baseClass, maxLength: field.maxLength });
+  const help = field.key === 'dateOfBirth' ? 'Your full birth date stays private.' : undefined;
   return (
-    <label className={`block text-sm font-medium text-[#625d5e] ${field.type === 'textarea' ? 'sm:col-span-2' : ''}`} htmlFor={field.key}>
-      {field.label}{field.required && <span className="ml-1 text-[#70283f]">*</span>}
-      {field.type === 'select' ? (
-        <select {...common} value={value} onChange={(event) => onChange(event.target.value)}>
+    <div className={field.type === 'textarea' ? 'sm:col-span-2' : undefined}>
+      <FormField id={field.key} label={field.label} required={field.required} help={help}>{(a11y) => field.type === 'select' ? (
+        <select {...common(a11y)} value={value} onChange={(event) => onChange(event.target.value)}>
           <option value="">Choose an option</option>
           {field.options?.map((option) => <option key={option} value={option}>{prettify(option)}</option>)}
         </select>
       ) : field.type === 'textarea' ? (
-        <textarea {...common} className={`${baseClass} min-h-28 resize-y`} value={value} placeholder={field.placeholder} onChange={(event) => onChange(event.target.value)} />
+        <textarea {...common(a11y)} className={`${baseClass} min-h-28 resize-y`} value={value} placeholder={field.placeholder} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <input {...common} type={field.type ?? 'text'} value={value} placeholder={field.placeholder} onChange={(event) => onChange(event.target.value)} />
-      )}
-    </label>
+        <input {...common(a11y)} type={field.type ?? 'text'} value={value} placeholder={field.placeholder} onChange={(event) => onChange(event.target.value)} />
+      )}</FormField>
+    </div>
   );
 }
 
@@ -227,9 +230,9 @@ export function MockMemberProfilePage() {
       <header className="flex min-h-16 items-center justify-between border-b border-[#e6ddd3] bg-[#fffdfa] px-4 sm:px-8">
         <Link className="flex items-center gap-3" to="/" aria-label="Wivah home">
           <span className="grid size-10 place-items-center rounded-full border border-[#eadcc8] bg-[#f9f3e8] text-[#70283f]"><Icon name="heart" size={18} /></span>
-          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivah</strong><small className="text-xs text-[#817b77]">Curated Matrimony</small></span>
+          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivah</strong><small className="text-xs text-[#625d5e]">Curated Matrimony</small></span>
         </Link>
-        <Link className="text-sm font-medium text-[#70283f] hover:underline" to="/demo/dashboard">Back to dashboard</Link>
+        <Link className="min-w-0 max-w-full break-words text-sm font-medium text-[#70283f] hover:underline" to="/demo/dashboard">Back to dashboard</Link>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-10">
@@ -239,43 +242,43 @@ export function MockMemberProfilePage() {
             <h1 className="mt-3 font-serif text-3xl font-semibold sm:text-4xl">My Profile</h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#625d5e]">Explore the profile form using fictional sample details. This local demo uses a development-only API and does not sign in or publish a profile.</p>
           </div>
-          <button className="rounded-lg border border-[#d9cbbb] bg-[#fffdfa] px-4 py-2.5 text-sm font-medium text-[#70283f] hover:bg-[#f9f3e8] disabled:opacity-50" type="button" onClick={resetSample} disabled={isSaving || isLoading}>Reset Rahul’s sample</button>
+          <ActionButton variant="outline" className="px-4 disabled:opacity-50" type="button" onClick={resetSample} disabled={isSaving || isLoading}>Reset Rahul’s sample</ActionButton>
         </div>
 
-        {isLoading && <p className="mb-5 rounded-lg border border-[#e6ddd3] bg-white p-4 text-sm text-[#817b77]" role="status">Loading Rahul’s profile from the local database…</p>}
-        {error && <div className="mb-5 rounded-lg border border-[#e8c7c4] bg-[#fff6f4] p-4 text-sm text-[#8d332c]" role="alert"><p>{error}</p><button className="mt-3 font-semibold underline" type="button" onClick={() => window.location.reload()}>Retry</button></div>}
+        {isLoading && <p className="mb-5 rounded-lg border border-[#e6ddd3] bg-white p-4 text-sm text-[#625d5e]" role="status">Loading Rahul’s profile from the local database…</p>}
+        {error && <div className="mb-5"><FeedbackMessage tone="error">{error}<button className="ml-2 font-semibold underline" type="button" onClick={() => window.location.reload()}>Retry</button></FeedbackMessage></div>}
 
         <div className="mb-6 grid gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-[#e6ddd3] bg-white p-5">
-            <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#817b77]">Required information</p><p className="mt-1 text-sm text-[#625d5e]">Needed before a real profile can be submitted</p></div><strong className="font-serif text-3xl text-[#70283f]">{requiredCompletion.percent}%</strong></div>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#eee8e1]"><div className="h-full rounded-full bg-[#70283f] transition-all" style={{ width: `${requiredCompletion.percent}%` }} /></div>
-            <p className="mt-2 text-xs text-[#817b77]">{requiredCompletion.completed} of {requiredCompletion.total} required fields complete</p>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#625d5e]">Required information</p><p className="mt-1 text-sm text-[#625d5e]">Needed before a real profile can be submitted</p></div><strong className="font-serif text-3xl text-[#70283f]">{requiredCompletion.percent}%</strong></div>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#eee8e1]" role="progressbar" aria-label="Required information completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={requiredCompletion.percent}><div className="h-full rounded-full bg-[#70283f] transition-all" style={{ width: `${requiredCompletion.percent}%` }} /></div>
+            <p className="mt-2 text-xs text-[#625d5e]">{requiredCompletion.completed} of {requiredCompletion.total} required fields complete</p>
           </div>
           <div className="rounded-2xl border border-[#e6ddd3] bg-white p-5">
-            <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-[#817b77]">Profile sections</p><p className="mt-1 text-sm text-[#625d5e]">Sections with sample content</p></div><strong className="font-serif text-3xl text-[#70283f]">{completedSections}/9</strong></div>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#eee8e1]"><div className="h-full rounded-full bg-[#c5a46d] transition-all" style={{ width: `${Math.round(completedSections / 9 * 100)}%` }} /></div>
-            <p className="mt-2 text-xs text-[#817b77]">Photos are preview-only in this mock</p>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-[#625d5e]">Profile sections</p><p className="mt-1 text-sm text-[#625d5e]">Sections with sample content</p></div><strong className="font-serif text-3xl text-[#70283f]">{completedSections}/9</strong></div>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#eee8e1]" role="progressbar" aria-label="Profile section completion" aria-valuemin={0} aria-valuemax={9} aria-valuenow={completedSections}><div className="h-full rounded-full bg-[#c5a46d] transition-all" style={{ width: `${Math.round(completedSections / 9 * 100)}%` }} /></div>
+            <p className="mt-2 text-xs text-[#625d5e]">Photos are preview-only in this mock</p>
           </div>
         </div>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[270px_minmax(0,1fr)]">
-          <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1" aria-label="Profile sections">
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[270px_minmax(0,1fr)]">
+          <nav className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-1" aria-label="Profile sections">
             {sections.map((section, index) => {
               const isActive = section.id === activeSectionId;
               const filled = section.fields.length > 0 && section.fields.some((field) => fields[field.key]?.trim());
               return <button key={section.id} type="button" onClick={() => { setActiveSectionId(section.id); setFeedback(''); }} aria-current={isActive ? 'step' : undefined} className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition ${isActive ? 'border-[#70283f] bg-[#70283f] text-white shadow-sm' : 'border-[#e6ddd3] bg-[#fffdfa] text-[#625d5e] hover:border-[#c5a46d]'}`}>
                 <span className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${isActive ? 'bg-white/15 text-white' : 'bg-[#f4eee6] text-[#806844]'}`}>{filled ? <Icon name="check" size={14} /> : index + 1}</span>
-                <span className="min-w-0"><span className="block truncate font-medium">{section.title}</span><span className={`block text-[10px] ${isActive ? 'text-white/75' : 'text-[#948b84]'}`}>{filled ? 'Started' : section.id === 'photos' ? 'Preview only' : 'Optional draft section'}</span></span>
+                <span className="min-w-0"><span className="block whitespace-normal break-words font-medium">{section.title}</span><span className={`block text-xs ${isActive ? 'text-white' : 'text-[#625d5e]'}`}>{filled ? 'Started' : section.id === 'photos' ? 'Preview only' : 'Optional draft section'}</span></span>
               </button>;
             })}
           </nav>
 
-          <form className="rounded-2xl border border-[#e6ddd3] bg-white p-5 shadow-sm sm:p-7" onSubmit={saveDraft}>
+          <form className="min-w-0 rounded-2xl border border-[#e6ddd3] bg-white p-5 shadow-sm sm:p-7" onSubmit={saveDraft}>
             <fieldset className="min-w-0 border-0 p-0" disabled={isLoading || isSaving}>
             <div className="mb-6 border-b border-[#eee6dd] pb-5">
               <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#806844]">Section {sections.findIndex((section) => section.id === activeSection.id) + 1} of {sections.length}</span>
-              <h2 className="mt-2 font-serif text-2xl font-semibold">{activeSection.title}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-[#817b77]">{activeSection.description}</p>
+              <h2 className="profile-section-title mt-2 font-serif text-2xl font-semibold">{activeSection.title}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-[#625d5e]">{activeSection.description}</p>
             </div>
 
             {activeSection.id === 'photos' ? (
@@ -283,8 +286,8 @@ export function MockMemberProfilePage() {
                 <div className="mx-auto grid max-w-lg justify-items-center text-center">
                   <span className="grid size-12 place-items-center rounded-full bg-white text-[#70283f]"><Icon name="heart" /></span>
                   <h3 className="mt-4 font-semibold">Photo upload preview</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#817b77]">The real photo flow will use private storage, processing, moderation, and owner visibility controls. This mock only reads filenames in this browser and does not upload or retain image files.</p>
-                  <label className="mt-5 cursor-pointer rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f] hover:bg-[#f9f3e8]">Choose files for local preview<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setPhotoNames(Array.from(event.target.files ?? []).map((file) => file.name))} /></label>
+                  <p className="mt-2 text-sm leading-relaxed text-[#625d5e]">The real photo flow will use private storage, processing, moderation, and owner visibility controls. This mock only reads filenames in this browser and does not upload or retain image files.</p>
+                  <label className="mt-5 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-[#817b77] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f] hover:bg-[#f9f3e8] focus-within:outline-3 focus-within:outline-[#70283f] focus-within:outline-offset-2">Choose files for local preview<input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => setPhotoNames(Array.from(event.target.files ?? []).map((file) => file.name))} /></label>
                   {photoNames.length > 0 && <ul className="mt-4 w-full text-left text-xs text-[#625d5e]">{photoNames.slice(0, 10).map((name) => <li className="truncate border-t border-[#eee6dd] py-2" key={name}>{name}</li>)}</ul>}
                 </div>
               </div>
@@ -298,13 +301,13 @@ export function MockMemberProfilePage() {
             )}
 
             {activeSection.id === 'basic' && <p className="mt-4 rounded-lg bg-[#f9f3e8] p-3 text-xs leading-relaxed text-[#625d5e]">Date of birth is used to confirm the profile subject is at least 18. A real profile must never expose the full birth date publicly.</p>}
-            {feedback && <p className="mt-5 rounded-lg border border-[#d7e1d4] bg-[#f4f8f2] p-3 text-sm text-[#45664b]" role="status">{feedback}</p>}
+            {feedback && <div className="mt-5"><FeedbackMessage tone="success">{feedback}</FeedbackMessage></div>}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#eee6dd] pt-5">
-              <p className="max-w-xl text-xs leading-relaxed text-[#817b77]">Demo data is saved to the local database. It does not create a real account, submit for approval, or become public.</p>
-              <div className="flex gap-2">
-                <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f] disabled:opacity-40" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[Math.max(0, index - 1)].id); setFeedback(''); }} disabled={activeSection.id === sections[0].id}>Previous</button>
-                {activeSection.id !== 'photos' ? <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f]" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[index + 1].id); setFeedback(''); }}>Next</button> : <button className="rounded-lg border border-[#d9cbbb] bg-white px-4 py-2.5 text-sm font-medium text-[#70283f]" type="button" onClick={() => setPhotoNames([])}>Clear filenames</button>}
-                <button className="rounded-lg bg-[#70283f] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#4d1d30] disabled:cursor-wait disabled:opacity-50" type="submit" disabled={isSaving || isLoading}>{isSaving ? 'Saving…' : 'Save demo draft'}</button>
+              <p className="max-w-xl text-xs leading-relaxed text-[#625d5e]">Demo data is saved to the local database. It does not create a real account, submit for approval, or become public.</p>
+              <div className="flex flex-wrap gap-2">
+                <ActionButton variant="outline" className="px-4 disabled:opacity-40" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[Math.max(0, index - 1)].id); setFeedback(''); }} disabled={activeSection.id === sections[0].id}>Previous</ActionButton>
+                {activeSection.id !== 'photos' ? <ActionButton variant="outline" className="px-4" type="button" onClick={() => { const index = sections.findIndex((section) => section.id === activeSection.id); setActiveSectionId(sections[index + 1].id); setFeedback(''); }}>Next</ActionButton> : <ActionButton variant="outline" className="px-4" type="button" onClick={() => setPhotoNames([])}>Clear filenames</ActionButton>}
+                <ActionButton className="px-5 disabled:cursor-wait disabled:opacity-50" type="submit" disabled={isSaving || isLoading} busy={isSaving}>{isSaving ? 'Saving…' : 'Save demo draft'}</ActionButton>
               </div>
             </div>
             </fieldset>

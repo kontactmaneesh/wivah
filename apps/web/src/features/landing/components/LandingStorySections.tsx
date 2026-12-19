@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ActionButton } from '../../../components/ui/ActionButton';
 import { scrollToPageSection } from '../landing.utils';
 
 function FeatureIcon({ children }: { children: string }) {
@@ -34,9 +35,9 @@ export function LandingFooter() {
       <div className="page-width public-footer-inner">
         <Link to="/" className="footer-brand">Wivah <small>· Curated Indian Matrimony</small></Link>
         <nav aria-label="Footer navigation">
-          <button type="button" onClick={() => scrollToPageSection('browse')}>Browse Profiles</button>
-          <button type="button" onClick={() => scrollToPageSection('trust')}>Privacy &amp; Safety</button>
-          <button type="button" onClick={() => scrollToPageSection('how-it-works')}>How It Works</button>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('browse')}>Browse Profiles</ActionButton>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('trust')}>Privacy &amp; Safety</ActionButton>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('how-it-works')}>How It Works</ActionButton>
           <Link to="/dashboard">Dashboard preview</Link>
         </nav>
       </div>

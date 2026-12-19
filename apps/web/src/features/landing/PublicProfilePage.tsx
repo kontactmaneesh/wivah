@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
+import { ActionButton } from '../../components/ui/ActionButton';
 import { PublicHeader } from './components/PublicHeader';
 import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
 import type { PublicProfileSummary } from './landing.types';
@@ -33,17 +34,17 @@ function maritalStatusLabel(status: NonNullable<PublicProfileSummary['maritalSta
   return labels[status];
 }
 
-function PublicProfileMessage({ title, message, action }: { title: string; message: string; action: ReactNode }) {
+function PublicProfileMessage({ title, message, action, role }: { title: string; message: string; action: ReactNode; role?: 'status' | 'alert' }) {
   return (
     <div className="public-site">
       <PublicHeader />
       <main className="public-message-page">
-        <div className="public-message-card">
-          <span className="brand-mark"><Icon name="heart" size={17} /></span>
-          <h1>{title}</h1>
+        <section className="public-message-card" aria-labelledby="profile-message-title" {...(role ? { role, 'aria-live': role === 'status' ? 'polite' : 'assertive' } : {})}>
+          <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
+          <h1 id="profile-message-title">{title}</h1>
           <p>{message}</p>
           {action}
-        </div>
+        </section>
       </main>
     </div>
   );
@@ -82,11 +83,11 @@ export function PublicProfilePage() {
   }, [profileId, retryCount]);
 
   if (isLoading) {
-    return <PublicProfileMessage title="Loading profile summary" message="Fetching the public details for this profile." action={<span className="loading-indicator" aria-label="Loading" />} />;
+    return <PublicProfileMessage title="Loading profile summary" message="Fetching the public details for this profile." role="status" action={<span className="loading-indicator" aria-hidden="true" />} />;
   }
 
   if (error === 'not-found') {
-    return <PublicProfileMessage title="Profile not found" message="This public profile is unavailable or may have been removed." action={<Link className="button button-primary" to="/#browse">Back to public profiles</Link>} />;
+    return <PublicProfileMessage title="Profile not found" message="This public profile is unavailable or may have been removed." role="status" action={<Link className="button button-primary" to="/#browse">Back to public profiles</Link>} />;
   }
 
   if (error || !profile) {
@@ -94,7 +95,8 @@ export function PublicProfilePage() {
       <PublicProfileMessage
         title="Profile summary unavailable"
         message="We could not load this public profile. Check that the API is running, then try again."
-        action={<button className="button button-outline" type="button" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>}
+        role="alert"
+        action={<ActionButton variant="outline" type="button" busy={isLoading} onClick={() => setRetryCount((count) => count + 1)}>Try again</ActionButton>}
       />
     );
   }

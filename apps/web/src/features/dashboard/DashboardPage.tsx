@@ -15,6 +15,8 @@ import type { MemberProfileDraft } from '../profiles/profile.types';
 import { getMockRequiredCompletion, rahulSampleProfile, type MockProfileFields } from '../profiles/mockProfileData';
 import { loadLocalMockProfile } from '../profiles/mockProfile.api';
 import { AuthApiError, signOut } from '../auth/auth.api';
+import { ActionButton } from '../../components/ui/ActionButton';
+import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 
 export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boolean }) {
   const navigate = useNavigate();
@@ -29,6 +31,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
   const [mockProfileFields, setMockProfileFields] = useState<MockProfileFields>(rahulSampleProfile);
   const [profileLoading, setProfileLoading] = useState(!isDemoPreview);
   const [profileStatusError, setProfileStatusError] = useState(false);
+  const [profileLoadAttempt, setProfileLoadAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +64,7 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
         if (!controller.signal.aborted) setProfileLoading(false);
       });
     return () => controller.abort();
-  }, [isDemoPreview, navigate]);
+  }, [isDemoPreview, navigate, profileLoadAttempt]);
 
   const visibleProfiles = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -110,7 +113,15 @@ export function DashboardPage({ isDemoPreview = false }: { isDemoPreview?: boole
     return <main className="public-message-page"><p role="status">Loading your dashboard…</p></main>;
   }
   if (!isDemoPreview && profileStatusError) {
-    return <main className="public-message-page"><p role="alert">Could not load your dashboard. Refresh to try again.</p></main>;
+    return <main className="public-message-page" aria-labelledby="dashboard-load-error-title">
+      <h1 id="dashboard-load-error-title">Dashboard unavailable</h1>
+      <FeedbackMessage tone="error">Could not load your dashboard. Try again.</FeedbackMessage>
+      <ActionButton className="mt-4" type="button" onClick={() => {
+        setProfileStatusError(false);
+        setProfileLoading(true);
+        setProfileLoadAttempt((attempt) => attempt + 1);
+      }}>Try again</ActionButton>
+    </main>;
   }
 
   return (

@@ -4,7 +4,7 @@ import { AuthApiError, getCsrfToken } from '../auth/auth.api';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
 
 export class ProfileApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly fieldErrors: Partial<Record<keyof ProfileDraftFields, string>> = {}) {
     super(message);
     this.name = 'ProfileApiError';
   }
@@ -60,13 +60,26 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
     let message = response.status === 401
       ? 'Sign in to manage your profile.'
       : 'We could not save your profile. Please try again.';
+    const fieldErrors: Partial<Record<keyof ProfileDraftFields, string>> = {};
     try {
       const payload = await response.json() as { message?: string | string[] };
       if (response.status !== 401 && typeof payload.message === 'string') message = payload.message;
+      if (Array.isArray(payload.message)) {
+        message = payload.message.join(' ');
+        const fields: (keyof ProfileDraftFields)[] = [
+          'displayName', 'gender', 'genderDescription', 'dateOfBirth', 'heightCm', 'maritalStatus',
+          'maritalStatusDetails', 'headline', 'aboutMe', 'countryCode', 'state', 'city',
+          'highestQualification', 'profession',
+        ];
+        for (const field of fields) {
+          const fieldMessage = payload.message.find((entry) => entry.startsWith(`${field} `));
+          if (fieldMessage) fieldErrors[field] = fieldMessage.slice(field.length).trim();
+        }
+      }
     } catch {
       // Keep the safe fallback when the server response is not JSON.
     }
-    throw new ProfileApiError(response.status, message);
+    throw new ProfileApiError(response.status, message, fieldErrors);
   }
 
   return response.json() as Promise<T>;

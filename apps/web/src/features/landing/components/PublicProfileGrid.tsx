@@ -1,4 +1,5 @@
 import { Icon } from '../../dashboard/components/Icon';
+import { ActionButton } from '../../../components/ui/ActionButton';
 import type { PublicProfileSearchMeta, PublicProfileSummary } from '../landing.types';
 import { PublicProfileCard } from './PublicProfileCard';
 
@@ -35,18 +36,18 @@ export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, o
           <Icon name="help" size={22} />
           <strong>Profiles are temporarily unavailable</strong>
           <span>{error}</span>
-          <button className="button button-outline" type="button" onClick={onRetry}>Try again</button>
+          <ActionButton variant="outline" type="button" onClick={onRetry}>Try again</ActionButton>
         </div>
       ) : profiles.length > 0 ? (
         <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} />)}</div>
       ) : (
-        <div className="public-empty-state"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
+        <div className="public-empty-state" role="status"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
       )}
       {!isLoading && !error && meta.totalPages > 1 && (
         <nav className="public-pagination" aria-label="Public profile results pages">
-          <button className="button button-outline" type="button" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)}>Previous</button>
+          <ActionButton variant="outline" type="button" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)}>Previous</ActionButton>
           <span>Page {meta.page} of {meta.totalPages}</span>
-          <button className="button button-outline" type="button" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)}>Next</button>
+          <ActionButton variant="outline" type="button" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)}>Next</ActionButton>
         </nav>
       )}
     </section>

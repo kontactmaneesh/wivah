@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
+import { ActionButton } from '../../components/ui/ActionButton';
+import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
+import { FormField } from '../../components/ui/FormField';
 import { SignupProfileFields, type SignupProfileInput } from './SignupProfileFields';
 import { submitPasswordCredentials, type PasswordPilotPolicy } from './auth.api';
 
@@ -71,21 +74,21 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
               </label>
             ))}
           </fieldset>
-          <label className="auth-field" htmlFor="password-identifier">{channel === 'email' ? 'Email address' : 'India mobile number'}</label>
-          <input id="password-identifier" className="auth-input" type={channel === 'email' ? 'email' : 'tel'}
-            autoComplete="username" maxLength={channel === 'email' ? 320 : 40} required disabled={submitting}
-            value={identifier} onChange={(event) => setIdentifier(event.target.value)} />
-          <label className="auth-field" htmlFor="member-password">Password</label>
-          <input id="member-password" className="auth-input" type="password" required maxLength={512}
-            autoComplete={isRegister ? 'new-password' : 'current-password'} disabled={submitting}
-            aria-describedby={isRegister ? 'password-length-help' : undefined}
-            value={password} onChange={(event) => setPassword(event.target.value)} />
-          {isRegister && <small className="auth-field" id="password-length-help">{lengthMessage} A passphrase is welcome.</small>}
+          <FormField id="password-identifier" label={channel === 'email' ? 'Email address' : 'India mobile number'} required>
+            {(fieldProps) => <input {...fieldProps} className="auth-input" type={channel === 'email' ? 'email' : 'tel'}
+              autoComplete="username" maxLength={channel === 'email' ? 320 : 40} required disabled={submitting}
+              value={identifier} onChange={(event) => setIdentifier(event.target.value)} />}
+          </FormField>
+          <FormField id="member-password" label="Password" required help={isRegister ? `${lengthMessage} A passphrase is welcome.` : undefined}>
+            {(fieldProps) => <input {...fieldProps} className="auth-input" type="password" required maxLength={512}
+              autoComplete={isRegister ? 'new-password' : 'current-password'} disabled={submitting}
+              value={password} onChange={(event) => setPassword(event.target.value)} />}
+          </FormField>
           {isRegister && <SignupProfileFields value={profile} onChange={setProfile} disabled={submitting} />}
-          {error && <p className="auth-feedback auth-error" role="alert">{error}</p>}
-          <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
+          {error && <FeedbackMessage tone="error" className="auth-feedback auth-error">{error}</FeedbackMessage>}
+          <ActionButton className="auth-submit" type="submit" busy={submitting}>
             {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
-          </button>
+          </ActionButton>
         </form>
         <div className="auth-switch">
           {isRegister ? 'If you already have an account, ' : 'New to Wivah? '}

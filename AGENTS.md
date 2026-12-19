@@ -48,6 +48,7 @@ For changes planned with OpenSpec, reference the relevant approved docs from `op
 - Keep backend business logic in domain modules/services; controllers should handle HTTP concerns and delegate to services.
 - PostgreSQL is the system of record and Prisma is the ORM. Keep schema and migrations in the API application; never import Prisma models into frontend code or `packages/shared`.
 - Use OpenAPI as the API contract and generate frontend API types/client definitions from it where practical.
+- Follow [`docs/02-architecture/UI_Design_System.md`](docs/02-architecture/UI_Design_System.md) for shared typography, color, control, focus, responsive and accessibility rules when changing frontend UI.
 - Keep modules cohesive by domain. Do not split modules into deployable services for the MVP.
 
 ## Security and privacy

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../../dashboard/components/Icon';
+import { ActionButton } from '../../../components/ui/ActionButton';
 import { scrollToPageSection } from '../landing.utils';
 
 export function PublicHeader({ showSectionNavigation = false }: { showSectionNavigation?: boolean }) {
@@ -11,9 +12,9 @@ export function PublicHeader({ showSectionNavigation = false }: { showSectionNav
       </Link>
       {showSectionNavigation && (
         <nav className="public-nav" aria-label="Main navigation">
-          <button type="button" onClick={() => scrollToPageSection('browse')}>Browse Profiles</button>
-          <button type="button" onClick={() => scrollToPageSection('how-it-works')}>How It Works</button>
-          <button type="button" onClick={() => scrollToPageSection('trust')}>Trust &amp; Safety</button>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('browse')}>Browse Profiles</ActionButton>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('how-it-works')}>How It Works</ActionButton>
+          <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('trust')}>Trust &amp; Safety</ActionButton>
         </nav>
       )}
       <div className="public-header-actions">

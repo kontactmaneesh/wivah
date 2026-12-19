@@ -15,8 +15,8 @@ export function ProfileCompletionCard({
   const statusLabel = profileStatus.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   return (
-    <section id="profile-completion" className="completion-card panel" aria-labelledby="completion-title">
-      <div className="completion-ring" style={{ background: `conic-gradient(#70283f 0deg ${percent * 3.6}deg, #eadcc8 ${percent * 3.6}deg 360deg)` }} aria-label={`Profile ${percent} percent complete`}><span>{percent}%</span></div>
+    <section id="profile-completion" className="completion-card panel" aria-labelledby="completion-title" aria-busy={isLoading}>
+      <div className="completion-ring" role="img" aria-label={`Profile ${percent} percent complete`} style={{ background: `conic-gradient(#70283f 0deg ${percent * 3.6}deg, #eadcc8 ${percent * 3.6}deg 360deg)` }}><span aria-hidden="true">{percent}%</span></div>
       <div className="completion-copy">
         <div className="completion-heading-row">
           <h2 id="completion-title">Profile completion</h2>
@@ -24,7 +24,7 @@ export function ProfileCompletionCard({
         </div>
         <p>{isLoading ? 'Loading your profile status…' : description}</p>
       </div>
-      <button className="button button-outline completion-action" type="button" onClick={onEditProfile}>{profileStatus === 'NOT_STARTED' ? 'Create profile' : 'Complete profile'}</button>
+      <button className="button button-outline completion-action" type="button" onClick={onEditProfile} disabled={isLoading}>{profileStatus === 'NOT_STARTED' ? 'Create profile' : 'Complete profile'}</button>
     </section>
   );
 }

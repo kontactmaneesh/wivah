@@ -14,7 +14,8 @@ docs/
 ├── 01-product/
 │   └── PRD.md
 ├── 02-architecture/
-│   └── SDAD.md
+│   ├── SDAD.md
+│   └── UI_Design_System.md
 ├── 03-database/
 │   └── DDD.md
 ├── 04-api/
@@ -37,6 +38,7 @@ docs/
 |---|---|---|
 | `01-product` | `PRD.md` | Product requirements and scope |
 | `02-architecture` | `SDAD.md` | System design and architecture |
+| `02-architecture` | `UI_Design_System.md` | Shared typography, color, controls and accessibility guidance |
 | `03-database` | `DDD.md` | Database design and data model |
 | `04-api` | `ADD.md` | API design and contracts |
 

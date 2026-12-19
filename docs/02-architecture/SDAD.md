@@ -202,6 +202,8 @@ wivah/
 
 The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. Guest profile reads use the API's public projection. Frontend route guards are for navigation only; the API enforces access and privacy. The landing page follows the supplied design reference, with primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration in the separate authentication experience; OTP is parked for the current flow and reserved for a future email/mobile verification milestone.
 
+Shared typography, semantic color and control tokens, focus, reflow, and accessibility rules are maintained in [`UI_Design_System.md`](UI_Design_System.md). Frontend changes must follow that guide; its current all-route migration and verification status is tracked in `docs/IMPLEMENTATION_STATUS.md`.
+
 ## 16. Frontend performance
 
 - Route-level lazy loading and code splitting.
