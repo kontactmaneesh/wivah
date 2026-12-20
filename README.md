@@ -109,12 +109,14 @@ npm run db:seed --workspace=@wivah/api
 ```
 
 The seed command only accepts a local database host and refuses to run when
-`NODE_ENV=production`. It creates three Bride and three Groom profiles using
-`example.test` addresses; it does not send email or add photos to profile data.
-The web app maps those six fixed demo profile IDs to fictional, AI-generated
-illustrative portraits in `apps/web/public/images/demo-profiles/`. The cards and
-summary page label them as AI sample images; they are not member photos. Any
-other profile continues to use initials.
+`NODE_ENV=production`. It upserts 18 fictional Bride and Groom profiles (nine
+per category) using `example.test` addresses; it does not send email or add
+photos to profile data. The web app maps the original six fixed demo profile
+IDs and the twelve added fixture IDs to fictional, AI-generated illustrative
+portraits in `apps/web/public/images/demo-profiles/`. The cards and summary
+page label them as AI sample images; they are not member photos. The twelve
+additional fixture profiles each have their own local portrait asset. The
+eight-result page size leaves one profile on page two for each category.
 
 ### View local database tables in Prisma Studio
 
@@ -268,6 +270,21 @@ the pinned CLI with Node.js 22.20.0 or later:
 npx --yes --package=@fission-ai/openspec@2.4.1 openspec list
 npx --yes --package=@fission-ai/openspec@2.4.1 openspec validate interim-password-auth --strict
 ```
+
+Check a change's tracked tasks and validate its OpenSpec artifacts before
+archiving it (set `change_name` to the active change you are working on):
+
+```sh
+change_name="your-change-name"
+npx --yes --package=@fission-ai/openspec@2.4.1 openspec status --change "$change_name" --json
+npx --yes --package=@fission-ai/openspec@2.4.1 openspec instructions apply --change "$change_name" --json
+npx --yes --package=@fission-ai/openspec@2.4.1 openspec validate "$change_name" --strict
+```
+
+`status` and `instructions apply` report artifact and task progress; strict
+validation checks the OpenSpec artifacts. Review implementation evidence and
+runtime behavior separately before archiving. The pinned `npx` invocation
+works without a global OpenSpec installation.
 
 The first pilot is the [interim password signup proposal](openspec/changes/interim-password-auth/proposal.md).
 Review the proposal, design, and acceptance scenarios, then resolve the open
