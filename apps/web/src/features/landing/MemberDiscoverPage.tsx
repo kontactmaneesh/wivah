@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthApiError, checkMemberSession } from '../auth/auth.api';
 import { GuestSearchForm } from './components/GuestSearchForm';
@@ -6,6 +6,7 @@ import { PublicProfileGrid } from './components/PublicProfileGrid';
 import { usePublicProfileSearch } from './hooks/usePublicProfileSearch';
 import { INITIAL_GUEST_FILTERS } from './landing.constants';
 import type { GuestSearchFilters } from './landing.types';
+import { useShortlist } from '../shortlists/ShortlistContext';
 
 const allowedAgeRanges = new Set(['', '18-23', '24-32', '33-40', '41+']);
 
@@ -34,6 +35,9 @@ export function MemberDiscoverPage() {
     }
   }, [navigate]);
   const result = usePublicProfileSearch(filters, page, checkSession);
+  const shortlist = useShortlist();
+  const profileIds = useMemo(() => result.profiles.map((profile) => profile.id).join(','), [result.profiles]);
+  useEffect(() => { const controller = new AbortController(); void shortlist.load(profileIds ? profileIds.split(',') : [], controller.signal); return () => controller.abort(); }, [profileIds, shortlist.load]);
 
   function buildSearch(nextFilters: GuestSearchFilters, nextPage = 1) {
     const params = new URLSearchParams({ category: nextFilters.category });
@@ -51,8 +55,9 @@ export function MemberDiscoverPage() {
 
   return <div className="member-discover-content">
     <div className="member-page-heading"><span className="eyebrow">Public profile search</span><h1>Discover Matches</h1><p>Search approved public summaries. Private profile details and contact information stay private.</p></div>
-    <GuestSearchForm key={location.search} initialFilters={filters} isSearching={result.isLoading} note="These results use public profile summaries. Profile interactions and contact exchange are not available in this pilot." onSearch={(next) => buildSearch(next)} onReset={() => buildSearch(INITIAL_GUEST_FILTERS)} />
-    <PublicProfileGrid profiles={result.profiles} meta={result.meta} isLoading={result.isLoading} error={result.error} onRetry={result.retry} onPageChange={(nextPage) => buildSearch(filters, nextPage)} summaryPath={summaryPath} memberMode />
+    <GuestSearchForm key={location.search} initialFilters={filters} isSearching={result.isLoading} note="These results use public profile summaries. Saving is private; contact exchange is unavailable in this pilot." onSearch={(next) => buildSearch(next)} onReset={() => buildSearch(INITIAL_GUEST_FILTERS)} />
+    {shortlist.error && <div className="shortlist-feedback" role="alert">{shortlist.error}<button type="button" onClick={() => void shortlist.load(profileIds.split(','))}>Try again</button></div>}
+    <PublicProfileGrid profiles={result.profiles} meta={result.meta} isLoading={result.isLoading} error={result.error} onRetry={result.retry} onPageChange={(nextPage) => buildSearch(filters, nextPage)} summaryPath={summaryPath} memberMode shortlist={(profile) => ({ saved: shortlist.savedIds.has(profile.id), disabled: !shortlist.loadedIds.has(profile.id) || shortlist.busyIds.has(profile.id), onToggle: () => void shortlist.toggle(profile.id) })} />
     <Link className="member-back-dashboard" to="/dashboard">Back to dashboard</Link>
   </div>;
 }

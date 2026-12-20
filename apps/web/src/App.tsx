@@ -9,6 +9,7 @@ import { MemberLayout } from './features/dashboard/MemberLayout';
 import { MemberDashboardPage } from './features/dashboard/MemberDashboardPage';
 import { MemberDiscoverPage } from './features/landing/MemberDiscoverPage';
 import { MemberPublicProfilePage } from './features/landing/MemberPublicProfilePage';
+import { ShortlistedPage } from './features/shortlists/ShortlistedPage';
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/dashboard" element={<MemberDashboardPage />} />
           <Route path="/member/discover" element={<MemberDiscoverPage />} />
           <Route path="/member/discover/:profileId" element={<MemberPublicProfilePage />} />
+          <Route path="/member/shortlisted" element={<ShortlistedPage />} />
           <Route path="/member/profiles" element={<ProfileManagementPage />} />
         </Route>
         <Route

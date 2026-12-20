@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useMemberContext } from './MemberLayout';
 import { profileCompletion, requiredProfileFields } from '../profiles/profile-completion';
 import type { ProfileDraftFields } from '../profiles/profile.types';
@@ -8,6 +8,7 @@ import { INITIAL_GUEST_FILTERS } from '../landing/landing.constants';
 import { PublicProfileCard } from '../landing/components/PublicProfileCard';
 import { AuthApiError, checkMemberSession } from '../auth/auth.api';
 import { ActionButton } from '../../components/ui/ActionButton';
+import { useShortlist } from '../shortlists/ShortlistContext';
 
 const emptyFields: ProfileDraftFields = { displayName: null, gender: null, genderDescription: null, dateOfBirth: null, heightCm: null, maritalStatus: null, maritalStatusDetails: null, headline: null, aboutMe: null, countryCode: null, state: null, city: null, highestQualification: null, profession: null };
 
@@ -27,6 +28,9 @@ export function MemberDashboardPage() {
     }
   }, [navigate]);
   const { profiles, meta, isLoading, error, retry } = usePublicProfileSearch(INITIAL_GUEST_FILTERS, 1, checkSession);
+  const shortlist = useShortlist();
+  const previewIds = useMemo(() => profiles.slice(0, 3).map((candidate) => candidate.id).join(','), [profiles]);
+  useEffect(() => { const controller = new AbortController(); void shortlist.load(previewIds ? previewIds.split(',') : [], controller.signal); return () => controller.abort(); }, [previewIds, shortlist.load]);
 
   const nonEditable = Boolean(profile && (profile.status !== 'DRAFT' || !revision || revision.status !== 'DRAFT'));
   const action = !profile ? { label: 'My Profile', to: '/member/profiles' }
@@ -54,7 +58,7 @@ export function MemberDashboardPage() {
       <div className="public-section-heading"><div><h2 id="member-preview-title">Explore approved profiles</h2><p>Public Bride summaries to help you begin. Private details stay private.</p></div><Link className="text-link" to="/member/discover?category=BRIDE">View all profiles <span aria-hidden="true">→</span></Link></div>
       {isLoading ? <div className="public-empty-state" role="status"><span className="loading-indicator" aria-hidden="true"/><strong>Loading public profiles…</strong></div>
         : error ? <div className="public-empty-state public-error-state" role="alert"><strong>Profiles are temporarily unavailable</strong><span>{error}</span><ActionButton variant="outline" type="button" onClick={retry}>Try again</ActionButton></div>
-          : profiles.length ? <><p className="member-result-count">Showing {Math.min(3, meta.totalItems)} of {meta.totalItems} public Bride profiles</p><div className="public-profile-grid">{profiles.slice(0, 3).map((candidate) => <PublicProfileCard key={candidate.id} profile={candidate} to={`/member/discover/${candidate.id}?returnTo=${encodeURIComponent(returnTo)}`} actionLabel="View summary" />)}</div></>
+          : profiles.length ? <>{shortlist.error && <div className="shortlist-feedback" role="alert">{shortlist.error}<button type="button" onClick={() => void shortlist.load(previewIds.split(','))}>Try again</button></div>}<p className="member-result-count">Showing {Math.min(3, meta.totalItems)} of {meta.totalItems} public Bride profiles</p><div className="public-profile-grid">{profiles.slice(0, 3).map((candidate) => <PublicProfileCard key={candidate.id} profile={candidate} to={`/member/discover/${candidate.id}?returnTo=${encodeURIComponent(returnTo)}`} actionLabel="View summary" shortlist={{ saved: shortlist.savedIds.has(candidate.id), disabled: !shortlist.loadedIds.has(candidate.id) || shortlist.busyIds.has(candidate.id), onToggle: () => void shortlist.toggle(candidate.id) }} />)}</div></>
             : <div className="public-empty-state" role="status"><strong>No approved public Bride profiles are available yet</strong><span>Discover Matches remains available while you work on your own profile.</span><Link className="button button-outline" to="/member/discover?category=BRIDE">Open Discover Matches</Link></div>}
     </section>
   </div>;

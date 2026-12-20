@@ -100,8 +100,8 @@ export class PublicProfilesService {
     };
   }
 
-  async getPublicSummary(profileId: string): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
-    const profile = await this.prisma.profile.findFirst({
+  async getPublicSummary(profileId: string, client: Prisma.TransactionClient = this.prisma): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
+    const profile = await client.profile.findFirst({
       where: {
         id: profileId,
         createdBy: { is: { status: UserStatus.ACTIVE } },

@@ -9,5 +9,6 @@ import { PublicProfilesService } from './public-profiles.service';
   imports: [AuthModule],
   controllers: [PublicProfilesController, ProfileDraftsController],
   providers: [PublicProfilesService, ProfileDraftsService],
+  exports: [PublicProfilesService],
 })
 export class ProfilesModule {}

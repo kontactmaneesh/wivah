@@ -39,6 +39,7 @@ Define the logical data model, relationships, lifecycle states, constraints and 
 | `approval_history` | Admin moderation decisions |
 | `consent_records` | Consent and revocation records |
 | `interests` | Interest exchange between profiles |
+| `shortlists` | Private member-to-public-profile saves; one row per account and target |
 | `notifications` | User notification records |
 | `audit_logs` | Sensitive and administrative activity |
 
@@ -99,7 +100,7 @@ npm run db:studio --workspace=@wivah/api -- --port 5555 --browser none
 Open <http://localhost:5555>. The Studio model names map to the PostgreSQL
 tables as follows: `Profile` → `profiles`, `ProfileRevision` →
 `profile_revisions`, and `ProfileSectionVisibility` →
-`profile_section_visibilities`. See the README for [finding an account and its profiles in Studio](../../README.md#find-an-account-and-its-profiles) or [checking an account with psql](../../README.md#check-a-local-account-from-the-postgresql-terminal).
+`profile_section_visibilities`, and `Shortlist` → `shortlists`. See the README for [finding an account and its profiles in Studio](../../README.md#find-an-account-and-its-profiles) or [checking an account with psql](../../README.md#check-a-local-account-from-the-postgresql-terminal).
 
 ### `users`
 

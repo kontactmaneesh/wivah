@@ -180,6 +180,10 @@ Illustrative endpoint group:
 | POST | `/shortlists` | Add a profile to shortlist |
 | DELETE | `/shortlists/:profileId` | Remove a profile from shortlist |
 
+The implemented `member-shortlists` pilot adds `GET /shortlists` and `GET /shortlists/status?profileIds=<comma-separated UUIDs>` alongside POST and DELETE. All four operations require an authenticated member session. Writes require the existing origin and CSRF checks. A local fictional password-pilot account may use these operations while its own draft is incomplete; this exception remains loopback-only. Real-user eligibility for unverified contacts remains open. The [versioned pilot OpenAPI contract](openapi/password-pilot.yaml) defines request and response fields.
+
+`GET /shortlists?page=1&pageSize=12` returns `data` entries with `profileId`, `createdAt`, `available`, and `summary`. The summary is the current permitted public projection; when the target loses public eligibility, `available` is `false` and `summary` is `null`, without name, photo, or reason. `meta` includes page, pageSize, totalItems, and totalPages. `GET /shortlists/status` accepts 1–20 UUIDs and returns only the caller's saved IDs. `POST /shortlists` accepts `{ "profileId": "<uuid>" }` and returns `{ "data": { "profileId": "<uuid>", "saved": true }, "meta": {} }`; DELETE has the same envelope with `saved: false`. Duplicate POST and repeated DELETE are idempotent. Saving an own, missing, or ineligible target fails without exposing restricted profile data.
+
 Prevent duplicate active interests for the same profile pair, including reverse-direction duplicates.
 
 ## 10. Admin moderation endpoints
@@ -507,6 +511,8 @@ Admin photo review endpoints require the `ADMIN` role, record the decision and r
 | POST | `/interests/:interestId/withdraw` |
 | POST | `/shortlists` |
 | DELETE | `/shortlists/:profileId` |
+| GET | `/shortlists` |
+| GET | `/shortlists/status` |
 
 ### Admin moderation
 

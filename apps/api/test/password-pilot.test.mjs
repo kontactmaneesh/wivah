@@ -36,9 +36,9 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const migrations = new URL('../prisma/migrations/', import.meta.url);
     const folders = (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory());
     const files = folders.map(({ name: folder }) => folder).sort().map((folder) => new URL(`${folder}/migration.sql`, migrations));
-    const pilotMigration = files.pop();
+    const pilotMigration = files.find((file) => /local_password_auth/.test(file.pathname));
     assert.match(pilotMigration.pathname, /local_password_auth/);
-    for (const file of files) await db.query(await readFile(file, 'utf8'));
+    for (const file of files.filter((entry) => entry !== pilotMigration)) await db.query(await readFile(file, 'utf8'));
 
     const legacyId = randomUUID();
     const legacyEmail = email();

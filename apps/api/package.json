@@ -6,6 +6,7 @@
     "build": "nest build",
     "pretest:password-pilot": "npm run db:generate && npm run build",
     "test:password-pilot": "node --env-file=.env --test test/password-pilot.test.mjs",
+    "test:shortlists": "npm run build && node --env-file=.env --test test/shortlists.test.mjs",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",

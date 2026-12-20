@@ -5,6 +5,7 @@ import { AuthApiError, checkMemberSession, signOut } from '../auth/auth.api';
 import { Icon } from './components/Icon';
 import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
+import { ShortlistProvider } from '../shortlists/ShortlistContext';
 
 type MemberContextValue = { profile: MemberProfileDraft | null; refreshProfile: () => void; updateProfile: (profile: MemberProfileDraft) => void; passwordPilot: boolean };
 const MemberContext = createContext<MemberContextValue | null>(null);
@@ -72,7 +73,7 @@ export function MemberLayout() {
   const name = profile?.revision?.displayName?.trim() || 'Member';
   const initials = name.split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase();
 
-  return <MemberContext.Provider value={value}>
+  return <MemberContext.Provider value={value}><ShortlistProvider>
     <div className="app-shell min-h-screen bg-canvas text-ink">
       <header className="topbar topbar-pilot member-topbar">
         <Link className="brand" to="/" aria-label="Wivah public homepage"><span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span><span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span></Link>
@@ -86,6 +87,7 @@ export function MemberLayout() {
           <nav className="primary-nav">
             <NavLink to="/dashboard" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="grid" size={19} /><span>Dashboard</span></NavLink>
             <NavLink to="/member/discover" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="search" size={19} /><span>Discover Matches</span></NavLink>
+            <NavLink to="/member/shortlisted" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Shortlisted</span></NavLink>
             <NavLink to="/member/profiles" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>My Profile</span></NavLink>
           </nav>
         </aside>
@@ -96,5 +98,5 @@ export function MemberLayout() {
         </main>
       </div>
     </div>
-  </MemberContext.Provider>;
+  </ShortlistProvider></MemberContext.Provider>;
 }

@@ -533,6 +533,19 @@
 .public-profile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .public-profile-card { min-width: 0; overflow: hidden; border: 1px solid var(--color-outline); border-radius: 14px; background: var(--color-surface); box-shadow: 0 4px 12px rgba(71, 49, 38, 0.04); }
 .public-profile-photo-wrap { position: relative; display: grid; height: 210px; overflow: hidden; place-items: center; background: radial-gradient(circle at 70% 30%, rgba(255, 253, 250, 0.9), transparent 42%), linear-gradient(145deg, #f4e8d5, #e6d8c7); }
+.shortlist-card-control { position: absolute; top: 10px; right: 10px; z-index: 2; min-height: 44px; padding: 7px 12px; border: 1px solid var(--color-outline); border-radius: 999px; color: var(--color-primary); background: var(--color-surface); font-size: var(--text-label); font-weight: 600; cursor: pointer; }
+.shortlist-card-control[aria-pressed="true"] { background: var(--color-primary); color: white; }
+.shortlist-card-control:disabled { opacity: .65; cursor: wait; }
+.shortlist-card-control:focus-visible, .shortlist-feedback button:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: var(--focus-ring-offset); }
+.shortlist-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; padding: 12px; border: 1px solid var(--color-outline); border-radius: 12px; color: var(--color-primary); background: var(--color-surface); font-size: var(--text-body); }
+.shortlist-feedback button { min-height: 44px; padding: 0 12px; border: 1px solid currentColor; border-radius: 8px; color: inherit; background: transparent; cursor: pointer; }
+.member-summary-shortlist { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 16px; }
+.member-shortlisted-content .member-page-heading { margin-bottom: 24px; }
+.member-shortlisted-content .public-profile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shortlist-unavailable { display: flex; min-height: 260px; flex-direction: column; justify-content: center; gap: 14px; padding: 20px; }
+.shortlist-unavailable h2 { margin: 0; font-family: var(--font-serif); font-size: var(--text-section-title); }
+.shortlist-unavailable p { margin: 0; color: var(--color-muted); font-size: var(--text-body); }
+.shortlist-unavailable .button { align-self: flex-start; }
 .public-profile-photo { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
 .public-profile-initials { display: grid; width: 112px; height: 112px; place-items: center; border: 1px solid rgba(112, 40, 63, 0.18); border-radius: 50%; color: var(--color-primary); background: rgba(255, 253, 250, 0.78); font-family: var(--font-serif); font-size: 35px; box-shadow: 0 8px 28px rgba(71, 49, 38, 0.08); }
 .approved-label { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid #d7e1d4; border-radius: 999px; color: #45664b; background: rgba(255, 253, 250, 0.95); font-size: var(--text-secondary); font-weight: 500; }
@@ -751,6 +764,9 @@
 .member-summary-content .detail-card { width: 100%; min-width: 0; }
 .member-summary-content .detail-actions, .member-summary-content .detail-login-link { display: none; }
 .member-summary-content .member-summary-search-link { display: inline-flex; min-height: 44px; align-items: center; margin-top: 15px; color: var(--color-primary); font-size: var(--text-label); }
+.member-summary-shortlist .member-summary-search-link { margin-top: 0; }
+@media (max-width: 980px) { .member-shortlisted-content .public-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .member-shortlisted-content .public-profile-grid { grid-template-columns: minmax(0, 1fr); } .shortlist-card-control { top: 48px; max-width: 42%; } }
 .member-profile-content { width: 100%; max-width: 1280px; margin: 0 auto; }
 .member-profile-content .text-sm { font-size: var(--text-body); }
 .member-profile-content .text-xs { font-size: var(--text-caption); }

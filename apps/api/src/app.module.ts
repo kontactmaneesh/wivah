@@ -6,6 +6,7 @@ import { EmailModule } from './email/email.module';
 import { HealthModule } from './health/health.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { LocalMockProfileModule } from './local-mock-profile/local-mock-profile.module';
+import { ShortlistsModule } from './shortlists/shortlists.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { LocalMockProfileModule } from './local-mock-profile/local-mock-profile.
     AuthModule,
     ProfilesModule,
     LocalMockProfileModule,
+    ShortlistsModule,
     HealthModule,
   ],
 })

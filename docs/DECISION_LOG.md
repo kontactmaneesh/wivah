@@ -54,7 +54,7 @@
 
 - Replace the pilot sidebar placeholders with exactly three working destinations: Dashboard, Discover Matches, and My Profile. Use the approved `member-dashboard-discovery` mockup and shared member layout.
 - The dashboard shows saved primary-profile progress and up to three eligible public Bride summaries. Discover Matches supports Bride/Groom, age, city, profession/education, and paging. Both flows use the existing public projection and remain read-only.
-- Keep the local password pilot restrictions. OTP, profile publishing, recommendations/ranking, interests, shortlists, contact exchange, and other member interactions remain deferred.
+- Keep the local password pilot restrictions. OTP, profile publishing, recommendations/ranking, interests, shortlists, contact exchange, and other member interactions remain deferred at this baseline.
 - Keep `/demo/dashboard` and `/demo/profiles` separate from signed-in account data. Production public discoverability still requires the approved-photo eligibility work from the photo operations milestone.
 - OpenSpec plan and acceptance cases: [`member-dashboard-discovery`](../openspec/changes/member-dashboard-discovery/proposal.md).
 
@@ -126,3 +126,10 @@
 - Public photo preview requires both approval and per-photo owner opt-in. At least one approved photo is required before public discovery, but public-preview opt-in is not required for that eligibility check.
 - Incomplete uploads expire after 24 hours; a daily idempotent job removes their R2 objects and updates records. This does not approve a general retention/deletion schedule, which remains deferred.
 - Full specification: `11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`.
+
+## 2026-12-20 — Private member shortlists in the local pilot (APPROVED)
+
+- Add Shortlisted as the fourth signed-in member destination. A member may save or remove an eligible public profile from the dashboard preview, Discover Matches, or the member summary, then revisit it in Shortlisted.
+- Allow signed-in fictional local password-pilot accounts to save while their own private profile draft is incomplete. Preserve the existing loopback and session restrictions; do not enable this exception for a broader rollout.
+- A save is private to the account. It does not notify or contact the candidate, express interest, publish a profile, or reveal contact information. Show only the current permitted public summary; if it becomes ineligible, show a generic removable unavailable entry.
+- Real-user shortlist eligibility when contact details are unverified remains open before production rollout. See [`member-shortlists`](../openspec/changes/member-shortlists/proposal.md).
