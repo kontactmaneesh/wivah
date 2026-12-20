@@ -7,10 +7,13 @@ import type { GuestSearchFilters } from '../landing.types';
 interface GuestSearchFormProps {
   onSearch: (filters: GuestSearchFilters) => void;
   isSearching: boolean;
+  initialFilters?: GuestSearchFilters;
+  note?: string;
+  onReset?: () => void;
 }
 
-export function GuestSearchForm({ onSearch, isSearching }: GuestSearchFormProps) {
-  const [filters, setFilters] = useState(INITIAL_GUEST_FILTERS);
+export function GuestSearchForm({ onSearch, isSearching, initialFilters = INITIAL_GUEST_FILTERS, note, onReset }: GuestSearchFormProps) {
+  const [filters, setFilters] = useState(initialFilters);
 
   function updateFilter<Key extends keyof GuestSearchFilters>(key: Key, value: GuestSearchFilters[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -44,11 +47,14 @@ export function GuestSearchForm({ onSearch, isSearching }: GuestSearchFormProps)
           <span>Profession or Education</span>
           <input value={filters.keyword} onChange={(event) => updateFilter('keyword', event.target.value)} maxLength={100} placeholder="e.g. Engineer, MBA, Designer…" />
         </label>
-        <ActionButton className="guest-search-button" type="submit" busy={isSearching}>
-          <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}
-        </ActionButton>
+        <div className="guest-search-actions">
+          <ActionButton className="guest-search-button" type="submit" busy={isSearching}>
+            <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}
+          </ActionButton>
+          {onReset && <ActionButton type="button" variant="outline" onClick={onReset} disabled={isSearching}>Clear filters</ActionButton>}
+        </div>
       </form>
-      <p className="guest-search-note">Guest results show public profile summaries only. Sign in to express interest or shortlist someone.</p>
+      <p className="guest-search-note">{note ?? 'Guest results show public profile summaries only. Sign in to express interest or shortlist someone.'}</p>
     </section>
   );
 }

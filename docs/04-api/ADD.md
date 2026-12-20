@@ -137,7 +137,7 @@ Search must return only approved, published profiles that satisfy profile status
 
 ### Public guest access — approved 15 December 2026
 
-`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests. For an anonymous caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection.
+`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
 
 Implemented guest-search query parameters are:
 
@@ -161,7 +161,7 @@ Public summary returns the same safe field projection without pagination. It ret
 
 Apply a filter only against a corresponding field that is visible in the public projection; filtering must not disclose hidden values through result inclusion, counts, or error differences. Use pagination and the normal validation/error envelope.
 
-Current implementation note (15 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints are anonymous read-only routes and do not expose creator/account data, workflow state, revision internals, DOB, or photos.
+Current implementation note (19 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints do not expose creator/account data, workflow state, revision internals, DOB, or photos. They are read-only for both guest and pilot-member discovery.
 
 Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
 

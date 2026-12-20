@@ -23,6 +23,19 @@ export interface PasswordPilotPolicy {
   maxPasswordLength: number;
 }
 
+export async function checkMemberSession(signal?: AbortSignal): Promise<{ passwordPilot: boolean }> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/session`, { credentials: 'include', cache: 'no-store', signal });
+  } catch {
+    throw new AuthApiError();
+  }
+  if (!response.ok) throw new AuthApiError(response.status);
+  const result = await response.json() as { data?: { authenticated?: boolean; passwordPilot?: boolean } };
+  if (result.data?.authenticated !== true) throw new AuthApiError(401);
+  return { passwordPilot: result.data.passwordPilot === true };
+}
+
 export async function getPasswordPilotPolicy(signal: AbortSignal): Promise<PasswordPilotPolicy | null> {
   const response = await fetch(`${API_BASE_URL}/auth/password-pilot`, { signal, credentials: 'include' });
   if (response.status === 404) return null;

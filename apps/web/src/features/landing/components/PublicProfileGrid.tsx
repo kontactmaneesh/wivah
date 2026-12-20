@@ -10,21 +10,23 @@ interface PublicProfileGridProps {
   error: string | null;
   onRetry: () => void;
   onPageChange: (page: number) => void;
+  summaryPath?: (profileId: string) => string;
+  memberMode?: boolean;
 }
 
-export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, onPageChange }: PublicProfileGridProps) {
+export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, onPageChange, summaryPath, memberMode = false }: PublicProfileGridProps) {
   const firstResult = meta.totalItems === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
   const lastResult = firstResult === 0 ? 0 : firstResult + profiles.length - 1;
 
   return (
     <section id="profile-results" className="page-width public-profiles-section" aria-labelledby="profiles-heading">
-      <div className="public-section-heading">
+      {!memberMode && <div className="public-section-heading">
         <div>
           <h2 id="profiles-heading">Explore Approved Profiles</h2>
           <p>Browse public profile summaries. Private details stay private.</p>
         </div>
         {!isLoading && !error && <span className="results-count">{meta.totalItems === 0 ? 'No profiles found' : `Showing ${firstResult}–${lastResult} of ${meta.totalItems}`}</span>}
-      </div>
+      </div>}
       {isLoading ? (
         <div className="public-empty-state" role="status" aria-live="polite">
           <span className="loading-indicator" aria-hidden="true" />
@@ -39,7 +41,7 @@ export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, o
           <ActionButton variant="outline" type="button" onClick={onRetry}>Try again</ActionButton>
         </div>
       ) : profiles.length > 0 ? (
-        <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} />)}</div>
+        <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} to={summaryPath?.(profile.id)} actionLabel={memberMode ? 'View summary' : undefined} />)}</div>
       ) : (
         <div className="public-empty-state" role="status"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
       )}

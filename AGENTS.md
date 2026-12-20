@@ -81,9 +81,9 @@ For changes planned with OpenSpec, reference the relevant approved docs from `op
 
 ## Current scaffold state
 
-- The frontend currently renders a placeholder screen; product routes, feature behavior, and an API client have not been implemented.
-- The API currently exposes only `GET /api/v1/health`; domain folders are placeholders.
-- Prisma, database schema/migrations, and PostgreSQL integration are not set up yet. Add these before implementing persistent authentication or profiles.
+- The React/Vite frontend includes the public landing/guest discovery, password pilot authentication, signed-in dashboard/profile draft, development-only profile preview, and OpenSpec-managed member discovery work. See `docs/IMPLEMENTATION_STATUS.md` for local versus pushed work.
+- The NestJS modular monolith exposes the `/api/v1` health, auth, profile draft, and public profile search/summary routes. Keep OpenAPI and API documentation aligned when contracts change.
+- Prisma schema, migrations, and local PostgreSQL setup are in place. Apply future schema changes through reviewed migrations.
 - The shared package currently exposes source TypeScript directly and has no build pipeline. Decide package exports/build behavior before making either app depend on it at runtime.
 - The dev frontend binds to `127.0.0.1:5173`; keep API CORS configuration aligned with that exact origin.
 

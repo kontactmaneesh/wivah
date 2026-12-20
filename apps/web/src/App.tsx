@@ -5,6 +5,10 @@ import { LandingPage } from './features/landing/LandingPage';
 import { PublicProfilePage } from './features/landing/PublicProfilePage';
 import { ProfileManagementPage } from './features/profiles/ProfileManagementPage';
 import { MockMemberProfilePage } from './features/profiles/MockMemberProfilePage';
+import { MemberLayout } from './features/dashboard/MemberLayout';
+import { MemberDashboardPage } from './features/dashboard/MemberDashboardPage';
+import { MemberDiscoverPage } from './features/landing/MemberDiscoverPage';
+import { MemberPublicProfilePage } from './features/landing/MemberPublicProfilePage';
 
 export default function App() {
   return (
@@ -12,9 +16,13 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/profiles/:profileId" element={<PublicProfilePage />} />
-        <Route path="/member/profiles" element={<ProfileManagementPage />} />
         <Route path="/demo/profiles" element={import.meta.env.DEV ? <MockMemberProfilePage /> : <Navigate to="/" replace />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route element={<MemberLayout />}>
+          <Route path="/dashboard" element={<MemberDashboardPage />} />
+          <Route path="/member/discover" element={<MemberDiscoverPage />} />
+          <Route path="/member/discover/:profileId" element={<MemberPublicProfilePage />} />
+          <Route path="/member/profiles" element={<ProfileManagementPage />} />
+        </Route>
         <Route
           path="/demo/dashboard"
           element={import.meta.env.DEV ? <DashboardPage isDemoPreview /> : <Navigate to="/" replace />}

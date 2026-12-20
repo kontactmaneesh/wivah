@@ -5,6 +5,7 @@ import { ActionButton } from '../../components/ui/ActionButton';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 import { FormField, type FormControlA11yProps } from '../../components/ui/FormField';
 import { ProfileApiError } from './profile.api';
+import { profileCompletion } from './profile-completion';
 
 function ProfileField({
   id,
@@ -69,18 +70,6 @@ function fieldsFromProfile(profile: MemberProfileDraft): ProfileDraftFields {
   };
 }
 
-function completionPercent(fields: ProfileDraftFields) {
-  const completed = [
-    Boolean(fields.displayName?.trim()),
-    Boolean(fields.gender && (fields.gender !== 'SELF_DESCRIBED' || fields.genderDescription?.trim())),
-    Boolean(fields.dateOfBirth),
-    Boolean(fields.maritalStatus && (fields.maritalStatus !== 'OTHER' || fields.maritalStatusDetails?.trim())),
-    Boolean(fields.countryCode),
-    Boolean(fields.city?.trim()),
-  ].filter(Boolean).length;
-  return Math.round(completed / 6 * 100);
-}
-
 export function ProfileDraftForm({
   profile,
   onSave,
@@ -129,24 +118,25 @@ export function ProfileDraftForm({
     }
   }
 
-  const inputClass = 'ui-field-control focus-visible:outline-3 focus-visible:outline-[#70283f] focus-visible:outline-offset-2 disabled:bg-[#f6f2ed]';
+  const inputClass = 'ui-field-control focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-[var(--color-surface-soft)]';
+  const completion = profileCompletion(fields);
   const fieldId = (field: string) => `profile-${profile.id}-${field}`;
 
   return (
-    <form className="rounded-2xl border border-[#e6ddd3] bg-white p-5 shadow-sm sm:p-7" onSubmit={submit}>
+    <form className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-7" onSubmit={submit}>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#806844]">Private draft · Revision {profile.revision?.revisionNumber ?? 1}</span>
-          <h2 className="mt-2 font-serif text-2xl font-semibold text-[#332f30]">Profile details</h2>
-          <p className="mt-1 text-sm text-[#625d5e]">Save what you know now. You can complete the optional details later.</p>
+          <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary">Private draft · Revision {profile.revision?.revisionNumber ?? 1}</span>
+          <h2 className="mt-2 font-serif text-section-title font-semibold text-ink">Profile details</h2>
+          <p className="mt-1 text-body text-muted">Save what you know now. You can complete the optional details later.</p>
         </div>
-        <div className="min-w-28 rounded-xl bg-[#f9f3e8] px-4 py-3 text-center">
-          <strong className="block text-2xl text-[#70283f]">{completionPercent(fields)}%</strong>
-          <span className="text-xs text-[#625d5e]">required fields</span>
+        <div className="min-w-28 rounded-xl bg-surface-soft px-4 py-3 text-center">
+          <strong className="block text-2xl text-primary">{completion.percent}%</strong>
+          <span className="text-caption text-muted">required fields</span>
         </div>
       </div>
 
-      {!isEditable && <p className="mb-4 rounded-lg border border-[#eadcc8] bg-[#f9f3e8] p-3 text-sm text-[#625d5e]">This profile does not have an editable draft. Editing an approved profile requires a new revision.</p>}
+      {!isEditable && <p className="mb-4 rounded-lg border border-outline bg-surface-soft p-3 text-body text-muted">This profile does not have an editable draft. Editing an approved profile requires a new revision.</p>}
 
       <fieldset disabled={!isEditable || isSaving} className="grid gap-4 sm:grid-cols-2">
         <ProfileField id={fieldId('display-name')} label="Display name" required error={fieldErrors.displayName}>{(a11y) => <input {...a11y} className={inputClass} autoComplete="name" maxLength={80} minLength={2} value={fields.displayName ?? ''} onChange={(event) => setField('displayName', event.target.value || null)} placeholder="Name shown on your profile" />}</ProfileField>
@@ -173,8 +163,8 @@ export function ProfileDraftForm({
 
       {error && <FeedbackMessage tone="error" className="mt-4">{error}</FeedbackMessage>}
       {feedback && <FeedbackMessage tone="success" className="mt-4">{feedback}</FeedbackMessage>}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#eee6dd] pt-5">
-        <p className="max-w-xl text-xs leading-relaxed text-[#625d5e]">Your draft is private. Saving it does not submit it for approval or make it visible to other members.</p>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
+        <p className="max-w-xl text-secondary leading-relaxed text-muted">Your draft is private. Saving it does not submit it for approval or make it visible to other members.</p>
         <ActionButton className="px-5 py-3 disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!isEditable} busy={isSaving}>
           {isSaving ? 'Saving…' : 'Save draft'}
         </ActionButton>

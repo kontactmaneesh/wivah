@@ -167,6 +167,15 @@ Administrators must be able to:
 - Guests must sign in before shortlisting or expressing interest. Messaging and contact exchange are not available in the MVP; profile visibility does not disclose contact information.
 - Use an **Approved** label for moderation approval. Do not label profiles **Verified** in a way that implies identity-document verification, which is outside the MVP.
 
+### Signed-in member dashboard and public discovery — approved 19 December 2026
+
+- The member area has three working destinations: Dashboard, Discover Matches, and My Profile. Use one shared account header and responsive navigation; omit destinations that are not implemented.
+- Dashboard progress comes from the saved primary draft and the six required profile fields. Keep completion private and show optional profile suggestions separately. Provide one next action based on the saved profile status.
+- Show up to three eligible public Bride summaries on the dashboard. Discover Matches supports Bride/Groom, age, city, broad profession/education, and pagination. Member summary links return to the dashboard or prior search as appropriate.
+- These member discovery routes use the same server-enforced public projection as guest browsing and are read-only in the password pilot. Do not infer preferences or add ranking, contact details, shortlist, interest, publishing, or OTP behavior here.
+- Preserve development-only demo routes separately from signed-in data. Production public discovery still requires at least one approved profile photo; the local seeded profile fixtures are not evidence that photo moderation eligibility has been implemented.
+- See [`member-dashboard-discovery`](../../openspec/changes/member-dashboard-discovery/proposal.md) and the API notes in `../04-api/ADD.md`.
+
 ### Interests and shortlisting
 
 - Express interest in another eligible profile.

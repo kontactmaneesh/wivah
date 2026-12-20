@@ -10,6 +10,7 @@ import {
   ProfileSectionKey,
   ProfileStatus,
   ProfileVisibility,
+  UserStatus,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -27,6 +28,7 @@ const ABOUT_ME = ProfileSectionKey.ABOUT_ME;
 const publicProfileSelect = {
   id: true,
   visibility: true,
+  createdBy: { select: { status: true } },
   sectionVisibilities: {
     select: { section: true, visibility: true },
   },
@@ -102,6 +104,7 @@ export class PublicProfilesService {
     const profile = await this.prisma.profile.findFirst({
       where: {
         id: profileId,
+        createdBy: { is: { status: UserStatus.ACTIVE } },
         status: ProfileStatus.APPROVED,
         visibility: ProfileVisibility.PUBLIC,
         publishedRevision: {
@@ -136,6 +139,7 @@ export class PublicProfilesService {
       {
         status: ProfileStatus.APPROVED,
         visibility: ProfileVisibility.PUBLIC,
+        createdBy: { is: { status: UserStatus.ACTIVE } },
       },
       {
         sectionVisibilities: {

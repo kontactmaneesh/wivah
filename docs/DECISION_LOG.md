@@ -25,7 +25,7 @@
 - Run the pilot using fictitious accounts in the local `wivah_dev` PostgreSQL database. Save successful test signups and private profile drafts there, and use fresh identifiers for password signup.
 - Treat existing OTP accounts as local test data. Preserve them and their drafts. Review recovery and any transition for real OTP accounts before a public rollout.
 - Allow local pilot accounts to sign in, see their saved display name on the dashboard, and read or edit their own private profile draft. Profile publishing, member interactions, and password recovery are deferred from the pilot.
-- Show unavailable dashboard sidebar items with a Coming soon label. Dashboard and My Profile are the active sidebar links for pilot accounts.
+- Historical pilot navigation decision: show unavailable dashboard sidebar items with a Coming soon label. Dashboard and My Profile were the active sidebar links for pilot accounts. This navigation decision was superseded on 2026-12-19 below.
 - Approved local password rules: 5–128 Unicode code points, NFC normalization, spaces and paste allowed, no required character classes, and a local common-password blocklist. Store salted Argon2id hashes with initial settings of 19 MiB, 2 iterations, and parallelism 1.
 - For production, recommend 15 characters for password-only sign-in or at least 8 when sign-in requires an independent second factor. Confirm the policy before rollout. [NIST password guidance](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#passwords)
 - Approved pilot limits per rolling 15 minutes: registration 5 per identifier and 20 per IP; login 10 per identifier and 50 per IP. Throttled requests return a generic `429` and `Retry-After`.
@@ -49,6 +49,14 @@
 - Use WCAG 2.2 AA relevant checks for text and non-text contrast, keyboard interaction, focus, labels/feedback, text resize/spacing, and reflow. Do not present this scoped verification as full-site certification.
 - Keep existing routes, authentication, privacy projections, demo labels, and deferred features unchanged. OTP remains parked.
 - Full implementation scope and acceptance scenarios: [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md).
+
+## 2026-12-19 — Signed-in dashboard and public discovery (APPROVED)
+
+- Replace the pilot sidebar placeholders with exactly three working destinations: Dashboard, Discover Matches, and My Profile. Use the approved `member-dashboard-discovery` mockup and shared member layout.
+- The dashboard shows saved primary-profile progress and up to three eligible public Bride summaries. Discover Matches supports Bride/Groom, age, city, profession/education, and paging. Both flows use the existing public projection and remain read-only.
+- Keep the local password pilot restrictions. OTP, profile publishing, recommendations/ranking, interests, shortlists, contact exchange, and other member interactions remain deferred.
+- Keep `/demo/dashboard` and `/demo/profiles` separate from signed-in account data. Production public discoverability still requires the approved-photo eligibility work from the photo operations milestone.
+- OpenSpec plan and acceptance cases: [`member-dashboard-discovery`](../openspec/changes/member-dashboard-discovery/proposal.md).
 
 ## 2026-12-15 — Email OTP signup experience (APPROVED; superseded for interim flow on 2026-12-17)
 

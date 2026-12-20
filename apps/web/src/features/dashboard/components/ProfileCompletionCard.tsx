@@ -16,7 +16,7 @@ export function ProfileCompletionCard({
 
   return (
     <section id="profile-completion" className="completion-card panel" aria-labelledby="completion-title" aria-busy={isLoading}>
-      <div className="completion-ring" role="img" aria-label={`Profile ${percent} percent complete`} style={{ background: `conic-gradient(#70283f 0deg ${percent * 3.6}deg, #eadcc8 ${percent * 3.6}deg 360deg)` }}><span aria-hidden="true">{percent}%</span></div>
+      <div className="completion-ring" role="img" aria-label={`Profile ${percent} percent complete`} style={{ background: `conic-gradient(var(--color-primary) 0deg ${percent * 3.6}deg, var(--color-outline) ${percent * 3.6}deg 360deg)` }}><span aria-hidden="true">{percent}%</span></div>
       <div className="completion-copy">
         <div className="completion-heading-row">
           <h2 id="completion-title">Profile completion</h2>

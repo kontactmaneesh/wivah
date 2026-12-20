@@ -9,7 +9,11 @@ const EMPTY_META: PublicProfileSearchMeta = {
   totalPages: 0,
 };
 
-export function usePublicProfileSearch(filters: GuestSearchFilters, page: number) {
+export function usePublicProfileSearch(
+  filters: GuestSearchFilters,
+  page: number,
+  beforeSearch?: (signal: AbortSignal) => Promise<void>,
+) {
   const [profiles, setProfiles] = useState<PublicProfileSummary[]>([]);
   const [meta, setMeta] = useState(EMPTY_META);
   const [isLoading, setIsLoading] = useState(true);
@@ -23,13 +27,19 @@ export function usePublicProfileSearch(filters: GuestSearchFilters, page: number
     setProfiles([]);
     setMeta({ ...EMPTY_META, page });
 
-    searchPublicProfiles(filters, page, controller.signal)
+    Promise.resolve(beforeSearch?.(controller.signal))
+      .then(() => searchPublicProfiles(filters, page, controller.signal))
       .then((result) => {
+        if (controller.signal.aborted) return;
         setProfiles(result.data);
         setMeta(result.meta);
       })
       .catch((requestError: unknown) => {
         if (controller.signal.aborted) return;
+        if (requestError instanceof Error && requestError.name === 'AuthApiError') {
+          setError('Your member session is no longer available. Please sign in again.');
+          return;
+        }
         setError(
           requestError instanceof PublicProfilesApiError && requestError.status === 400
             ? 'Those search filters could not be applied. Please review them and try again.'
@@ -41,7 +51,7 @@ export function usePublicProfileSearch(filters: GuestSearchFilters, page: number
       });
 
     return () => controller.abort();
-  }, [filters, page, retryCount]);
+  }, [filters, page, retryCount, beforeSearch]);
 
   return {
     profiles,

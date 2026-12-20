@@ -107,13 +107,17 @@ The system SHALL track contact verification independently from account access. I
 - **WHEN** a recovery attempt relies on an unverified email or mobile number
 - **THEN** the system does not send a recovery link or verification code to that contact or grant account access through it
 
-### Requirement: Pilot access is limited to the dashboard and own private draft
+### Requirement: Pilot access is limited to member home, public discovery and own private draft
 
-The local pilot SHALL give a signed-in test member access to the dashboard and their own private draft. The pilot SHALL exclude profile publishing, member interactions, and password recovery.
+The local pilot SHALL give a signed-in test member access to the dashboard, read-only public profile discovery, and their own private draft. The pilot SHALL exclude profile publishing, member interactions, and password recovery.
 
-#### Scenario: Upcoming features appear in the pilot sidebar
-- **WHEN** a signed-in pilot member opens the dashboard
-- **THEN** Dashboard and My Profile remain active, while unavailable menu items appear as non-interactive entries labeled Coming soon
+#### Scenario: Pilot navigation offers only implemented destinations
+- **WHEN** a signed-in pilot member opens the member area
+- **THEN** Dashboard, Discover Matches, and My Profile are working destinations, and deferred destinations are omitted
+
+#### Scenario: Pilot member browses public summaries
+- **WHEN** a signed-in pilot member opens Discover Matches or a public summary
+- **THEN** only approved, published public-projection data is shown and the flow remains read-only
 
 #### Scenario: An unverified pilot member edits their own draft
 - **WHEN** a pilot member with an unverified contact signs in and saves changes to their private draft
