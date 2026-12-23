@@ -38,7 +38,7 @@ export function LandingPage() {
       <PublicHeader showSectionNavigation />
       <main>
         <LandingHero />
-        <GuestSearchForm onSearch={applySearch} isSearching={isLoading} />
+        <GuestSearchForm onSearch={applySearch} onReset={() => applySearch(INITIAL_GUEST_FILTERS)} isSearching={isLoading} />
         <PublicProfileGrid
           profiles={profiles}
           meta={meta}

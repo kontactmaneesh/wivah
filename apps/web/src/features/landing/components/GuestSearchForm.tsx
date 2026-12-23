@@ -10,11 +10,15 @@ interface GuestSearchFormProps {
   isSearching: boolean;
   initialFilters?: GuestSearchFilters;
   note?: string;
-  onReset?: () => void;
+  onReset: () => void;
 }
 
 export function GuestSearchForm({ onSearch, isSearching, initialFilters = INITIAL_GUEST_FILTERS, note, onReset }: GuestSearchFormProps) {
   const [filters, setFilters] = useState(initialFilters);
+  const filtersAreDefault = filters.category === INITIAL_GUEST_FILTERS.category
+    && filters.ageRange === INITIAL_GUEST_FILTERS.ageRange
+    && !filters.city.trim()
+    && !filters.keyword.trim();
 
   function updateFilter<Key extends keyof GuestSearchFilters>(key: Key, value: GuestSearchFilters[Key]) {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -23,6 +27,11 @@ export function GuestSearchForm({ onSearch, isSearching, initialFilters = INITIA
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSearch(filters);
+  }
+
+  function handleReset() {
+    setFilters(INITIAL_GUEST_FILTERS);
+    onReset();
   }
 
   return (
@@ -46,7 +55,7 @@ export function GuestSearchForm({ onSearch, isSearching, initialFilters = INITIA
           <ActionButton className="guest-search-button" type="submit" busy={isSearching}>
             <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}
           </ActionButton>
-          {onReset && <ActionButton type="button" variant="outline" onClick={onReset} disabled={isSearching}>Clear filters</ActionButton>}
+          <ActionButton type="button" variant="outline" onClick={handleReset} disabled={filtersAreDefault || isSearching}>Clear filters</ActionButton>
         </div>
       </form>
       <p className="guest-search-note">{note ?? 'Guest results show public profile summaries only. Sign in to express interest or shortlist someone.'}</p>
