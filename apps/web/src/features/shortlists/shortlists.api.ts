@@ -32,8 +32,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export function getSavedIds(profileIds: string[], signal?: AbortSignal) {
   return request<{ data: { savedProfileIds: string[] } }>(`/shortlists/status?profileIds=${encodeURIComponent(profileIds.join(','))}`, { signal });
 }
-export function getShortlist(page: number, signal?: AbortSignal) {
-  return request<{ data: ShortlistEntry[]; meta: PublicProfileSearchMeta }>(`/shortlists?page=${page}&pageSize=12`, { signal });
+export function getShortlist(page: number, search: string, signal?: AbortSignal) {
+  const params = new URLSearchParams({ page: String(page) });
+  if (search.trim()) params.set('search', search.trim());
+  return request<{ data: ShortlistEntry[]; meta: PublicProfileSearchMeta }>(`/shortlists?${params}`, { signal });
 }
 export function saveShortlist(profileId: string) {
   return request(`/shortlists`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profileId }) });

@@ -7,6 +7,7 @@ import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicPro
 import type { PublicProfileSummary } from './landing.types';
 import { getIllustrativePortrait } from './illustrativePortraits';
 import { useShortlist } from '../shortlists/ShortlistContext';
+import { resolveMemberSummaryReturnPath } from '../shortlists/shortlistRoutes';
 
 function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase(); }
 function label(value: string) { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()); }
@@ -22,15 +23,7 @@ export function MemberPublicProfilePage() {
   const shortlist = useShortlist();
   const returnTo = useMemo(() => {
     const candidate = new URLSearchParams(location.search).get('returnTo') ?? '';
-    if (candidate === '/dashboard') return candidate;
-    if (candidate === '/member/shortlisted' || /^\/member\/shortlisted\?page=\d+$/.test(candidate)) return candidate;
-    if (candidate.startsWith('/') && !candidate.startsWith('//')) {
-      const destination = new URL(candidate, window.location.origin);
-      if (destination.origin === window.location.origin && destination.pathname === '/member/discover' && !destination.hash) {
-        return `${destination.pathname}${destination.search}`;
-      }
-    }
-    return '/member/discover?category=BRIDE';
+    return resolveMemberSummaryReturnPath(candidate, window.location.origin);
   }, [location.search]);
 
   useEffect(() => {

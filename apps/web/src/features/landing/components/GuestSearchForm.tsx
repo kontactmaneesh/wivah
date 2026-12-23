@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Icon } from '../../dashboard/components/Icon';
 import { ActionButton } from '../../../components/ui/ActionButton';
+import { SearchField } from '../../../components/ui/SearchField';
 import { AGE_RANGE_OPTIONS, INITIAL_GUEST_FILTERS, PROFILE_CATEGORY_OPTIONS } from '../landing.constants';
 import type { GuestSearchFilters } from '../landing.types';
 
@@ -39,14 +40,8 @@ export function GuestSearchForm({ onSearch, isSearching, initialFilters = INITIA
             {AGE_RANGE_OPTIONS.map((option) => <option key={option.value || 'any'} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        <label className="guest-field guest-city-field">
-          <span>City</span>
-          <input value={filters.city} onChange={(event) => updateFilter('city', event.target.value)} maxLength={100} placeholder="e.g. Bengaluru" />
-        </label>
-        <label className="guest-field guest-keyword-field">
-          <span>Profession or Education</span>
-          <input value={filters.keyword} onChange={(event) => updateFilter('keyword', event.target.value)} maxLength={100} placeholder="e.g. Engineer, MBA, Designer…" />
-        </label>
+        <SearchField className="guest-field guest-city-field" label="City" value={filters.city} onChange={(value) => updateFilter('city', value)} placeholder="e.g. Bengaluru" />
+        <SearchField className="guest-field guest-keyword-field" label="Profession or Education" value={filters.keyword} onChange={(value) => updateFilter('keyword', value)} placeholder="e.g. Engineer, MBA, Designer…" />
         <div className="guest-search-actions">
           <ActionButton className="guest-search-button" type="submit" busy={isSearching}>
             <Icon name="search" size={15} /> {isSearching ? 'Searching…' : 'Search'}

@@ -1,9 +1,17 @@
 # Implementation Status
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
+
+## Implemented locally — reusable profile-list search and pagination
+
+- Added authenticated server-side shortlist search across public display name, city, and profession only. Terms are trimmed, case-insensitive, partial matches; privacy-hidden fields are excluded before match counts and page selection. Shortlisted pages now contain a fixed 10 entries, with filtered totals in the API metadata.
+- Added shared labeled search-field and pagination components. Guest and member discovery continue to use their existing category, age, city, and profession/education filters; their shared profile grid uses the common pagination. Shortlisted uses a single search over saved profiles, resets to page 1 when submitted or cleared, and preserves search/page in its URL and profile-summary return link.
+- Updated the API guide and pilot OpenAPI contract. Added web regression checks for URL normalization and safe summary-return restoration, shared-control accessible semantics and focus styling, all three list consumers, and narrow viewport CSS reflow. `npm run test:ui --workspace=@wivah/web` passes all 4 checks, the web production build succeeds, and `git diff --check` passes. OpenSpec 2.4.2 was installed into a temporary directory (no project dependency change); strict validation passed for this change and all main specs.
+- Browser review completed in local Chrome at 1440 px and 390 px for guest search, member discovery, and Shortlisted. All routes rendered their expected cards and reusable controls with no horizontal overflow; layouts reflowed from 4/3-column desktop grids to 2/1-column mobile grids. A fictional local account completed registration, saved a discovery profile, opened its summary, and returned to `/member/discover?category=BRIDE&page=2` with the list state preserved. Shortlisted rendered the saved profile at both widths. The local API and web services returned HTTP 200. The OpenSpec checklist is now 12/12; these checks were run against existing fictional demo data, not a >10 saved-profile volume.
+- This implementation is local and uncommitted. The OpenSpec change is archived after all 12 tasks completed and its delta was synced to the main shortlist spec.
 
 ## Implemented locally — member shortlists
 

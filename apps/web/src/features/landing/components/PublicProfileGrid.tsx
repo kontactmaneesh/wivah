@@ -1,5 +1,6 @@
 import { Icon } from '../../dashboard/components/Icon';
 import { ActionButton } from '../../../components/ui/ActionButton';
+import { PaginationControls } from '../../../components/ui/PaginationControls';
 import type { PublicProfileSearchMeta, PublicProfileSummary } from '../landing.types';
 import { PublicProfileCard } from './PublicProfileCard';
 
@@ -46,13 +47,7 @@ export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, o
       ) : (
         <div className="public-empty-state" role="status"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
       )}
-      {!isLoading && !error && meta.totalPages > 1 && (
-        <nav className="public-pagination" aria-label="Public profile results pages">
-          <ActionButton variant="outline" type="button" disabled={meta.page <= 1} onClick={() => onPageChange(meta.page - 1)}>Previous</ActionButton>
-          <span>Page {meta.page} of {meta.totalPages}</span>
-          <ActionButton variant="outline" type="button" disabled={meta.page >= meta.totalPages} onClick={() => onPageChange(meta.page + 1)}>Next</ActionButton>
-        </nav>
-      )}
+      {!isLoading && !error && <PaginationControls page={meta.page} totalPages={meta.totalPages} label="Public profile results pages" onPageChange={onPageChange} />}
     </section>
   );
 }

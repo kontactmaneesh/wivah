@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsInt, IsUUID, Max, Min, ArrayMaxSize, ArrayMinSize } from 'class-validator';
+import { IsArray, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, ArrayMaxSize, ArrayMinSize } from 'class-validator';
 
 export class SaveShortlistDto {
   @IsUUID()
@@ -12,11 +12,11 @@ export class ShortlistPageDto {
   @Min(1)
   page = 1;
 
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(20)
-  pageSize = 12;
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() || undefined : value)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class ShortlistStatusDto {
