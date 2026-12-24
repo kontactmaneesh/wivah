@@ -22,7 +22,8 @@ export interface MemberProfileDraft {
   id: string;
   status: string;
   visibility: 'PRIVATE' | 'PUBLIC' | 'REGISTERED_USERS';
-  revision: (ProfileDraftFields & { id: string; revisionNumber: number; status: string }) | null;
+  submittedAt: string | null;
+  revision: (ProfileDraftFields & { id: string; revisionNumber: number; status: string; updatedAt: string }) | null;
   completion: {
     percent: number;
     completeRequiredFields: number;

@@ -34,7 +34,8 @@ export function MemberDashboardPage() {
 
   const nonEditable = Boolean(profile && (profile.status !== 'DRAFT' || !revision || revision.status !== 'DRAFT'));
   const action = !profile ? { label: 'My Profile', to: '/member/profiles' }
-    : nonEditable ? { label: 'View My Profile', to: '/member/profiles' }
+    : profile.status === 'PENDING_APPROVAL' ? { label: 'View submission', to: '/member/profiles' }
+      : nonEditable ? { label: 'View My Profile', to: '/member/profiles' }
       : completion && completion.completed === completion.required ? { label: 'Explore Profiles', to: '/member/discover' }
         : { label: 'Continue My Profile', to: '/member/profiles' };
   const displayName = revision?.displayName?.trim().split(/\s+/)[0];
@@ -47,8 +48,9 @@ export function MemberDashboardPage() {
       <div className="member-progress-main">
         {completion ? <div className="completion-ring" role="img" aria-label={`${completion.percent}% complete; ${completion.completed} of ${completion.required} required fields`}><span aria-hidden="true">{completion.percent}%</span></div> : <div className="completion-ring completion-ring-unavailable" aria-hidden="true">—</div>}
         <div className="member-progress-copy"><div className="completion-heading-row"><h2 id="member-progress-title">Profile completion</h2><span className={`status-badge ${profile?.status === 'DRAFT' || !profile ? 'status-badge-draft' : ''}`}><span className="status-dot"/>{profile?.status ? profile.status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) : 'Not started'}</span></div>
-          {completion ? <><p>{completion.completed} of {completion.required} required fields complete. Your draft stays private while you complete it.</p>{missing.length > 0 && <p className="member-missing-fields"><strong>Still needed:</strong> {missing.join(' · ')}</p>}</> : <p>{profile && nonEditable ? 'Draft progress unavailable for this profile status.' : 'Start your private profile when you are ready.'}</p>}
-          {suggestions.length > 0 && profile?.revision && <p className="member-optional-fields"><strong>Optional improvements:</strong> {suggestions.join(' · ')}</p>}
+          {profile?.status === 'PENDING_APPROVAL' ? <p>Your saved profile was submitted for review on {profile.submittedAt ? new Date(profile.submittedAt).toLocaleDateString() : 'a recent date'}. It remains private and read-only while pending.</p>
+            : completion ? <><p>{completion.completed} of {completion.required} required fields complete. Your draft stays private while you complete it.</p>{missing.length > 0 && <p className="member-missing-fields"><strong>Still needed:</strong> {missing.join(' · ')}</p>}</> : <p>{profile && nonEditable ? 'Draft progress unavailable for this profile status.' : 'Start your private profile when you are ready.'}</p>}
+          {profile?.status !== 'PENDING_APPROVAL' && suggestions.length > 0 && profile?.revision && <p className="member-optional-fields"><strong>Optional improvements:</strong> {suggestions.join(' · ')}</p>}
         </div>
       </div>
       <Link className="button button-primary member-progress-action" to={action.to}>{action.label}</Link>

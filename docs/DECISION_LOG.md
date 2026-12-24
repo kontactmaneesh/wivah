@@ -133,3 +133,14 @@
 - Allow signed-in fictional local password-pilot accounts to save while their own private profile draft is incomplete. Preserve the existing loopback and session restrictions; do not enable this exception for a broader rollout.
 - A save is private to the account. It does not notify or contact the candidate, express interest, publish a profile, or reveal contact information. Show only the current permitted public summary; if it becomes ineligible, show a generic removable unavailable entry.
 - Real-user shortlist eligibility when contact details are unverified remains open before production rollout. See [`member-shortlists`](../openspec/changes/member-shortlists/proposal.md).
+
+## 2026-12-24 — Profile submission journey and phased implementation (APPROVED; FIRST SLICE IMPLEMENTED LOCALLY)
+
+- Preserve the reviewed Wivah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
+- Member journey: sign in → Dashboard → My Profile draft → review the submission preview → submit for review → see a pending-review status. Keep **Save draft** distinct from **Review & submit**; saving alone does not submit, approve, publish, or make a profile discoverable.
+- The review screen shows the submitted details and privacy notice before the member confirms. Submission uses the existing required-field and adult-eligibility rules; optional fields and photos are not required to submit.
+- The first implementation slice ends when the signed-in member's own revision is safely recorded as pending approval and the member can see that status after refresh or sign-in. It does not include an admin decision or discovery visibility change.
+- The submitted revision is read-only while pending review. A member cannot edit or withdraw it in this first slice; any later change to that rule needs a separate decision.
+- Later slices: an `ADMIN` reviews the submitted revision and approves, requests changes with a reason, or rejects with a reason; the member sees the decision and any feedback. An approved revision is kept separate from later edits. Photo moderation and discovery eligibility remain separate checks.
+- **Open before later slices:** decide whether an approved profile is discoverable by signed-in members only or also by guests; decide if a later flow permits withdrawal or a new revision during pending review; settle admin MFA before enabling admin review. Public guest discovery still requires `PUBLIC` visibility and at least one approved photo on the published revision. Contact information remains private in every case.
+- The profile submission UI and API are implemented locally under the `member-profile-submission` OpenSpec change. Admin review, decision feedback, and publication remain deferred; see `IMPLEMENTATION_STATUS.md` for verification and working-copy status.

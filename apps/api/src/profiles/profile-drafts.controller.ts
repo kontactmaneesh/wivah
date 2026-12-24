@@ -14,7 +14,7 @@ import { SessionMethod } from '@prisma/client';
 import { AuthenticatedRequest, SessionAuthGuard } from '../auth/session-auth.guard';
 import { AllowPasswordPilot } from '../auth/password-pilot.guard';
 import { ProfileDraftsService } from './profile-drafts.service';
-import { UpdateProfileDraftDto } from './profile-draft.dto';
+import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
 
 @Controller('profiles')
 @UseGuards(SessionAuthGuard)
@@ -41,5 +41,16 @@ export class ProfileDraftsController {
     @Body() body: UpdateProfileDraftDto,
   ) {
     return this.drafts.updateDraft(request.authenticatedUserId, profileId, body, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
+  }
+
+  @Post(':profileId/submit')
+  @Header('Cache-Control', 'private, no-store')
+  @AllowPasswordPilot()
+  submitDraft(
+    @Req() request: AuthenticatedRequest,
+    @Param('profileId', new ParseUUIDPipe()) profileId: string,
+    @Body() body: SubmitProfileDto,
+  ) {
+    return this.drafts.submitDraft(request.authenticatedUserId, profileId, body, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
   }
 }

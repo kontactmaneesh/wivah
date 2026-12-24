@@ -72,7 +72,7 @@ Illustrative endpoint group:
 
 An edit to an approved profile must create a new revision. It must not mutate the currently published revision.
 
-### Implemented private member drafts — 15 December 2026
+### Implemented private member drafts and review submission — 24 December 2026
 
 These endpoints require an active verified session cookie. `GET /auth/csrf` returns a double-submit token and sets the matching `wivah_csrf` cookie. Cookie-authenticated write requests must include that value in `X-CSRF-Token` and have an `Origin` (or `Referer`) matching the configured `WEB_ORIGIN`.
 
@@ -81,10 +81,11 @@ These endpoints require an active verified session cookie. `GET /auth/csrf` retu
 | GET | `/api/v1/profiles/me` | List profiles created by the signed-in user with their current draft and required-field completion. `meta.primaryProfileId` identifies the earliest profile for the dashboard. |
 | POST | `/api/v1/profiles` | Create a `PRIVATE` profile and its first empty `DRAFT` revision |
 | PATCH | `/api/v1/profiles/:profileId/draft` | Update supported fields on the creator’s draft revision only |
+| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved revision for review with `{ revisionId, revisionUpdatedAt }`; requires CSRF, ownership and an unchanged revision version |
 
-The first editor slice supports basic information, location, education, career, headline and about-me fields. Draft saves may be incomplete. The server calculates completion across `displayName`, `gender` (plus description when self-described), `dateOfBirth`, `maritalStatus` (plus details for Other), `countryCode` and `city`. The server enforces adult-only dates and the profile-field length/type constraints.
+The editor supports basic information, location, education, career, headline and about-me fields. Draft saves may be incomplete. The server calculates completion across `displayName`, `gender` (plus description when self-described), `dateOfBirth`, `maritalStatus` (plus details for Other), `countryCode` and `city`. Submission revalidates those fields and the adult-only rule on the server. Missing requirements return HTTP 409 with `message` and `fields`; stale, duplicate, and concurrent state changes also return HTTP 409. The draft update uses a revision status and timestamp condition so it cannot overwrite a submitted revision.
 
-The current draft API authorizes the creating account through `createdByUserId`; guardian/editor profile-access grants are not implemented yet. This slice does not submit drafts for approval, edit approved revisions, change visibility, upload photos, or edit the remaining profile sections. New profiles always start private, and the anonymous search/summary API remains restricted to approved public revisions.
+`GET /profiles/me` returns the owner’s latest `DRAFT` or `PENDING_APPROVAL` revision and `submittedAt`, with `Cache-Control: private, no-store`. Submission atomically changes both profile and revision to `PENDING_APPROVAL`; visibility remains `PRIVATE` and `publishedRevisionId` remains unset. The pending revision is read-only. The anonymous search/summary API remains restricted to approved public revisions, so submission does not make a profile discoverable. Guardian/editor profile-access grants, admin review decisions, publication, photo moderation, and editing the remaining profile sections are not implemented in this slice.
 
 ### Local mock member profile preview — development only
 

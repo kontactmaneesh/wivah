@@ -170,6 +170,67 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(legacyDraft.data.data[0].id, legacyProfileId);
     });
 
+    await t.test('profile submission validates, rejects stale changes and keeps pending private', async () => {
+      const csrf = await call('/auth/csrf', { cookies: emailCookie });
+      const proof = { cookies: `${emailCookie}; wivah_csrf=${csrf.cookies.wivah_csrf}`, csrf: csrf.data.data.csrfToken };
+      const incomplete = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: (await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision.id, revisionUpdatedAt: (await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision.updatedAt }, ...proof });
+      assert.equal(incomplete.status, 409);
+      assert.deepEqual(incomplete.data.fields, ['maritalStatus', 'countryCode', 'city']);
+      assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].status, 'DRAFT');
+
+      const underage = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { dateOfBirth: '2020-01-01' }, ...proof });
+      assert.equal(underage.status, 400);
+      assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].status, 'DRAFT');
+
+      const filled = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { maritalStatus: 'NEVER_MARRIED', countryCode: 'IN', city: 'Bengaluru' }, ...proof });
+      assert.equal(filled.status, 200);
+      const staleRevision = filled.data.data.revision;
+      await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { profession: 'Software engineer' }, ...proof });
+      const stale = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: staleRevision.id, revisionUpdatedAt: staleRevision.updatedAt }, ...proof });
+      assert.equal(stale.status, 409);
+
+      const current = (await call('/profiles/me', { cookies: emailCookie })).data.data[0];
+      const submitBody = { revisionId: current.revision.id, revisionUpdatedAt: current.revision.updatedAt };
+      const [racingSave, racingSubmit] = await Promise.all([
+        call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { profession: 'Racing update' }, ...proof }),
+        call(`/profiles/${profileId}/submit`, { method: 'POST', body: submitBody, ...proof }),
+      ]);
+      assert.ok(([racingSave.status, racingSubmit.status].join(',') === '200,409') || ([racingSave.status, racingSubmit.status].join(',') === '409,201'));
+      if (racingSave.status === 200) {
+        const latest = (await call('/profiles/me', { cookies: emailCookie })).data.data[0];
+        assert.equal((await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: latest.revision.id, revisionUpdatedAt: latest.revision.updatedAt }, ...proof })).status, 201);
+      }
+      const pending = (await call('/profiles/me', { cookies: emailCookie })).data.data[0];
+      assert.equal(pending.status, 'PENDING_APPROVAL');
+      assert.equal(pending.revision.status, 'PENDING_APPROVAL');
+      assert.ok(pending.submittedAt);
+      assert.equal(pending.visibility, 'PRIVATE');
+      assert.equal(await prisma.profileRevision.count({ where: { profileId, status: 'PENDING_APPROVAL' } }), 1);
+      const signedInAgain = await post('/auth/login', { email: emailContact, password });
+      const signedInAgainCookie = `wivah_session=${signedInAgain.cookies.wivah_session}`;
+      const readBack = (await call('/profiles/me', { cookies: signedInAgainCookie })).data.data[0];
+      assert.equal(readBack.status, 'PENDING_APPROVAL');
+      assert.equal(readBack.revision.profession, racingSave.status === 200 ? 'Racing update' : 'Software engineer');
+      assert.equal((await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { aboutMe: 'Too late' }, ...proof })).status, 409);
+      assert.equal((await call(`/profiles/${profileId}/public`)).status, 404);
+      const guestDiscovery = await call('/profiles/search?category=BRIDE');
+      const memberDiscovery = await call('/profiles/search?category=BRIDE', { cookies: signedInAgainCookie });
+      assert.equal(guestDiscovery.data.data.some(({ id }) => id === profileId), false);
+      assert.equal(memberDiscovery.data.data.some(({ id }) => id === profileId), false);
+      const mobileLogin = await post('/auth/login', { mobileNumber: '90000 00123', password });
+      const mobileSession = `wivah_session=${mobileLogin.cookies.wivah_session}`;
+      const mobileCsrf = await call('/auth/csrf', { cookies: mobileSession });
+      const mobileProof = { cookies: `${mobileSession}; wivah_csrf=${mobileCsrf.cookies.wivah_csrf}`, csrf: mobileCsrf.data.data.csrfToken };
+      assert.equal((await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { aboutMe: 'Not the owner' }, ...mobileProof })).status, 404);
+      assert.equal((await call(`/profiles/${profileId}/submit`, { method: 'POST', body: submitBody, ...mobileProof })).status, 404);
+      assert.equal((await call('/profiles/me', { cookies: mobileSession })).data.data.some(({ id }) => id === profileId), false);
+
+      const expiredCsrf = await call('/auth/csrf', { cookies: signedInAgainCookie });
+      const expiredProof = { cookies: `${signedInAgainCookie}; wivah_csrf=${expiredCsrf.cookies.wivah_csrf}`, csrf: expiredCsrf.data.data.csrfToken };
+      await prisma.session.update({ where: { secretHash: createHash('sha256').update(signedInAgain.cookies.wivah_session).digest('hex') }, data: { idleExpiresAt: new Date(Date.now() - 1_000) } });
+      assert.equal((await call(`/profiles/${profileId}/submit`, { method: 'POST', body: submitBody, ...expiredProof })).status, 401);
+    });
+
     await t.test('signup transaction rolls back account and draft on session failure', async () => {
       const contact = email();
       await db.query(`CREATE FUNCTION reject_fixture_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture session failure'; END $$`);
@@ -194,8 +255,8 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       const csrf = await call('/auth/csrf', { cookies: emailCookie });
       const proof = { cookies: `${emailCookie}; wivah_csrf=${csrf.cookies.wivah_csrf}`, csrf: csrf.data.data.csrfToken };
       assert.equal((await call('/profiles', { method: 'POST', ...proof })).status, 403);
-      assert.equal((await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { displayName: 'Updated Example' }, ...proof })).status, 200);
-      assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision.displayName, 'Updated Example');
+      assert.equal((await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { displayName: 'Updated Example' }, ...proof })).status, 409);
+      assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision.displayName, 'Pilot Example');
       assert.equal((await call('/auth/logout', { method: 'POST', ...proof })).status, 204);
       assert.equal((await call('/auth/session', { cookies: emailCookie })).status, 401);
       assert.equal((await call('/auth/session', { cookies: another })).status, 200);

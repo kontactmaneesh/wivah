@@ -36,6 +36,15 @@ export async function saveProfileDraft(profileId: string, fields: ProfileDraftFi
   return result.data;
 }
 
+export async function submitProfileDraft(profile: MemberProfileDraft): Promise<MemberProfileDraft> {
+  if (!profile.revision) throw new ProfileApiError(409, 'Your saved profile is unavailable. Refresh and try again.');
+  const result = await profileRequest<{ data: MemberProfileDraft }>(`/profiles/${encodeURIComponent(profile.id)}/submit`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revisionId: profile.revision.id, revisionUpdatedAt: profile.revision.updatedAt }),
+  });
+  return result.data;
+}
+
 async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -62,7 +71,7 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
       : 'We could not save your profile. Please try again.';
     const fieldErrors: Partial<Record<keyof ProfileDraftFields, string>> = {};
     try {
-      const payload = await response.json() as { message?: string | string[] };
+      const payload = await response.json() as { message?: string | string[] | { message?: string; fields?: string[] }; fields?: string[] };
       if (response.status !== 401 && typeof payload.message === 'string') message = payload.message;
       if (Array.isArray(payload.message)) {
         message = payload.message.join(' ');
@@ -74,6 +83,23 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
         for (const field of fields) {
           const fieldMessage = payload.message.find((entry) => entry.startsWith(`${field} `));
           if (fieldMessage) fieldErrors[field] = fieldMessage.slice(field.length).trim();
+        }
+      }
+      if ((payload.fields || (payload.message && typeof payload.message === 'object' && !Array.isArray(payload.message))) && typeof payload.message !== 'string' && !Array.isArray(payload.message)) {
+        const structured = (typeof payload.message === 'object' && payload.message ? payload.message : {}) as { message?: string; fields?: string[] };
+        if (structured.message) message = structured.message;
+        const labels: Partial<Record<keyof ProfileDraftFields, string>> = {
+          displayName: 'Add a display name with at least two characters.',
+          gender: 'Select a gender and complete its description when needed.',
+          genderDescription: 'Add the gender description.',
+          dateOfBirth: 'Enter a valid date of birth. The profile subject must be at least 18.',
+          maritalStatus: 'Select a marital status and add details when needed.',
+          maritalStatusDetails: 'Add the marital status details.',
+          countryCode: 'Select a country.',
+          city: 'Add a city.',
+        };
+        for (const field of payload.fields ?? structured.fields ?? []) {
+          if (field in labels) fieldErrors[field as keyof ProfileDraftFields] = labels[field as keyof ProfileDraftFields];
         }
       }
     } catch {

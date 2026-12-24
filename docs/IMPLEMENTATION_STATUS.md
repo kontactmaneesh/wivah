@@ -1,9 +1,16 @@
 # Implementation Status
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
+
+## Implemented locally — member profile submission
+
+- Added an owner-only submit endpoint with CSRF, ownership, revision-version, state, required/conditional field, and adult eligibility checks. Profile and revision move atomically from private `DRAFT` to `PENDING_APPROVAL`; submissions remain private and do not enter discovery. Draft saves now reject stale or already-submitted revisions.
+- My Profile now distinguishes Save draft from Review & submit. Review displays the saved server revision and privacy notice, blocks unsaved local edits, and confirms submission. Pending revisions show their submission time and are read-only. The dashboard presents pending status and a View submission action.
+- Updated the local OpenAPI contract and API/journey docs. Added disposable PostgreSQL API coverage for incomplete validation, stale version rejection, duplicate concurrent submit, pending owner read-back, and privacy/ownership checks.
+- API and web production builds, Prisma validation, `git diff --check`, all 7 password-pilot PostgreSQL integration checks, the existing shortlist PostgreSQL check, and all 4 web UI checks pass. The PostgreSQL suite covers incomplete and underage rejection, stale versions, concurrent save/submit, foreign-owner and expired-session submit rejection, pending owner read-back after signing in again, rejected pending edits, and exclusion from guest and signed-in discovery. Headless Chrome review passed at 1440 px and 390 px: incomplete and complete draft states, dirty-edit guard, saved-revision preview, Escape cancellation and focus restoration, stale-review and simulated service errors, successful read-only pending state with submission time, and the dashboard's View submission action. Mobile profile and dashboard have no horizontal overflow. The fictional browser-test account and its profile/revision/session rows were removed after the run. Admin queue/decisions, withdrawal or edits while pending, photo moderation, and publication remain later slices. These keyboard/browser checks are not a screen-reader or WCAG conformance claim. See the [archived OpenSpec tasks](../openspec/changes/archive/2026-12-24-member-profile-submission/tasks.md).
 
 ## Implemented locally — reusable profile-list search and pagination
 
@@ -125,7 +132,7 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 1. Review the local Rahul mock profile page in the browser, including database-backed save/reset, progress refresh, and narrow layouts; fix any issues found.
 2. Archive the completed password pilot in OpenSpec when ready to close the change.
 3. After the password flow is reviewed, implement future OTP for email and mobile/SMS; Resend is selected for email, while SMS provider, OTP purposes and delivery operations need decisions first.
-4. Implement secure photo upload and moderation as a separate milestone, then define draft submission and approval behavior.
+4. Plan admin review and decisions as a separate OpenSpec change after resolving the open admin, publication, and pending-withdrawal decisions above. Keep photo moderation as a separate milestone.
 
 ## Tracking rule
 

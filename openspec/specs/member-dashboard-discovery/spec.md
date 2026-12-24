@@ -37,8 +37,8 @@ The dashboard SHALL use the saved primary profile display name, completion count
 
 #### Scenario: Saved profile becomes complete
 - **WHEN** the member saves all six required fields in an editable private draft and returns to the dashboard
-- **THEN** it displays 100% and 6 of 6 required fields completed, preserves the actual private draft status, and offers Explore Profiles as its primary next action
-- **AND** profile completion neither publishes nor submits the draft for approval
+- **THEN** it displays 100% and 6 of 6 required fields completed, preserves the actual private draft status, and offers Review & submit as its primary next action
+- **AND** profile completion alone neither publishes nor submits the draft for approval
 
 #### Scenario: No profile or unavailable profile data
 - **WHEN** there is no saved primary profile, or the profile request fails
@@ -46,8 +46,12 @@ The dashboard SHALL use the saved primary profile display name, completion count
 
 #### Scenario: The saved profile cannot be edited
 - **WHEN** an authorized member's returned profile or revision is noneditable
-- **THEN** the dashboard shows its actual status and a View My Profile action without offering an unavailable edit or review action
-- **AND** if the API returns no draft revision, the dashboard marks draft progress as unavailable and uses a generic greeting instead of a fabricated name or zero-completion claim
+- **THEN** the dashboard shows its actual status, including Pending review when applicable, and a View My Profile action without offering an unavailable edit or review action
+- **AND** if the API returns no owner-readable revision, the dashboard marks progress as unavailable and uses a generic greeting instead of a fabricated name or zero-completion claim
+
+#### Scenario: Member returns after submitting
+- **WHEN** the member refreshes the dashboard or signs in again while the profile is pending review
+- **THEN** Pending review and the saved profile identity are shown, with no claim that the profile is approved or discoverable
 
 ### Requirement: Dashboard previews eligible public profiles
 

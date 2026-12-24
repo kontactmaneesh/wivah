@@ -13,11 +13,11 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { parseAndValidateBirthDate } from './profile-birth-date';
-import { UpdateProfileDraftDto } from './profile-draft.dto';
+import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
 
 const draftInclude = {
   revisions: {
-    where: { status: ProfileRevisionStatus.DRAFT },
+    where: { status: { in: [ProfileRevisionStatus.DRAFT, ProfileRevisionStatus.PENDING_APPROVAL] } },
     orderBy: { revisionNumber: 'desc' as const },
     take: 1,
   },
@@ -33,7 +33,10 @@ export class ProfileDraftsService {
     const profiles = await this.prisma.profile.findMany({
       where: {
         createdByUserId: userId,
-        ...(passwordPilot ? { status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE } : {}),
+        ...(passwordPilot ? {
+          visibility: ProfileVisibility.PRIVATE,
+          status: { in: [ProfileStatus.DRAFT, ProfileStatus.PENDING_APPROVAL] },
+        } : {}),
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: draftInclude,
@@ -61,7 +64,7 @@ export class ProfileDraftsService {
       where: {
         id: profileId,
         createdByUserId: userId,
-        ...(passwordPilot ? { status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE } : {}),
+        ...(passwordPilot ? { visibility: ProfileVisibility.PRIVATE } : {}),
       },
       include: draftInclude,
     });
@@ -94,14 +97,54 @@ export class ProfileDraftsService {
     const nextMaritalStatus = dto.maritalStatus === undefined ? revision.maritalStatus : dto.maritalStatus;
     if (nextMaritalStatus !== MaritalStatus.OTHER) update.maritalStatusDetails = null;
 
-    const savedRevision = await this.prisma.profileRevision.update({
-      where: { id: revision.id },
+    const changed = await this.prisma.profileRevision.updateMany({
+      where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt },
       data: update,
     });
+    if (changed.count !== 1) {
+      throw new ConflictException('Your saved profile changed. Refresh it before saving again.');
+    }
+    const savedRevision = await this.prisma.profileRevision.findUniqueOrThrow({ where: { id: revision.id } });
     return {
       data: toDraftResponse({ ...profile, revisions: [savedRevision] }),
       meta: {},
     };
+  }
+
+  async submitDraft(userId: string, profileId: string, dto: SubmitProfileDto, passwordPilot = false) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId, ...(passwordPilot ? { visibility: ProfileVisibility.PRIVATE } : {}) },
+      include: draftInclude,
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    const revision = profile.revisions[0];
+    if (profile.status !== ProfileStatus.DRAFT || !revision || revision.status !== ProfileRevisionStatus.DRAFT) {
+      throw new ConflictException('This profile is no longer an editable draft. Refresh your profile.');
+    }
+    if (revision.id !== dto.revisionId || revision.updatedAt.toISOString() !== dto.revisionUpdatedAt) {
+      throw new ConflictException('Your saved profile changed. Refresh it and review the latest version.');
+    }
+    const missing: string[] = [];
+    if (!revision.displayName?.trim() || revision.displayName.trim().length < 2) missing.push('displayName');
+    if (!revision.gender || (revision.gender === ProfileGender.SELF_DESCRIBED && !revision.genderDescription?.trim())) missing.push('gender');
+    if (!revision.dateOfBirth) missing.push('dateOfBirth');
+    else {
+      try { parseAndValidateBirthDate(revision.dateOfBirth.toISOString().slice(0, 10)); }
+      catch { missing.push('dateOfBirth'); }
+    }
+    if (!revision.maritalStatus || (revision.maritalStatus === MaritalStatus.OTHER && !revision.maritalStatusDetails?.trim())) missing.push('maritalStatus');
+    if (!revision.countryCode?.trim()) missing.push('countryCode');
+    if (!revision.city?.trim()) missing.push('city');
+    if (missing.length) throw new ConflictException({ message: 'Complete the required profile fields before submitting.', fields: missing });
+
+    const submittedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const profileChange = await tx.profile.updateMany({ where: { id: profileId, createdByUserId: userId, status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE }, data: { status: ProfileStatus.PENDING_APPROVAL } });
+      const revisionChange = await tx.profileRevision.updateMany({ where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt }, data: { status: ProfileRevisionStatus.PENDING_APPROVAL, submittedAt } });
+      if (profileChange.count !== 1 || revisionChange.count !== 1) throw new ConflictException('Your saved profile changed. Refresh and try again.');
+    });
+    const updated = await this.prisma.profile.findUniqueOrThrow({ where: { id: profileId }, include: draftInclude });
+    return { data: toDraftResponse(updated), meta: {} };
   }
 }
 
@@ -120,9 +163,11 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
     id: profile.id,
     status: profile.status,
     visibility: profile.visibility,
+    submittedAt: revision?.submittedAt?.toISOString() ?? null,
     revision: revision ? {
       id: revision.id,
       revisionNumber: revision.revisionNumber,
+      updatedAt: revision.updatedAt.toISOString(),
       status: revision.status,
       displayName: revision.displayName,
       gender: revision.gender,

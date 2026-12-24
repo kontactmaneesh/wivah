@@ -7,6 +7,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
   Matches,
   Max,
@@ -99,4 +100,13 @@ export class UpdateProfileDraftDto {
   @IsString()
   @MaxLength(120)
   profession?: string | null;
+}
+
+export class SubmitProfileDto {
+  @IsUUID()
+  @IsString()
+  revisionId!: string;
+
+  @IsDateString()
+  revisionUpdatedAt!: string;
 }

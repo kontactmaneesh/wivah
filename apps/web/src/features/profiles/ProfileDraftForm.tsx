@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { MemberProfileDraft, ProfileDraftFields } from './profile.types';
 import { dateEighteenYearsAgo, genderOptions } from './profile-fields';
 import { ActionButton } from '../../components/ui/ActionButton';
@@ -73,15 +73,22 @@ function fieldsFromProfile(profile: MemberProfileDraft): ProfileDraftFields {
 export function ProfileDraftForm({
   profile,
   onSave,
+  onSubmit,
 }: {
   profile: MemberProfileDraft;
   onSave: (fields: ProfileDraftFields) => Promise<MemberProfileDraft>;
+  onSubmit: (profile: MemberProfileDraft) => Promise<MemberProfileDraft>;
 }) {
   const [fields, setFields] = useState<ProfileDraftFields>(() => fieldsFromProfile(profile));
   const [isSaving, setIsSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showReview, setShowReview] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof ProfileDraftFields, string>>>({});
+  const cancelReviewRef = useRef<HTMLButtonElement>(null);
+  const reviewTriggerRef = useRef<HTMLButtonElement>(null);
+  const reviewWasOpenRef = useRef(false);
   const isEditable = profile.status === 'DRAFT' && profile.revision?.status === 'DRAFT';
 
   useEffect(() => {
@@ -90,6 +97,21 @@ export function ProfileDraftForm({
     setError('');
     setFieldErrors({});
   }, [profile.id, profile.revision?.id]);
+
+  useEffect(() => {
+    if (!showReview) {
+      if (reviewWasOpenRef.current) reviewTriggerRef.current?.focus();
+      reviewWasOpenRef.current = false;
+      return;
+    }
+    reviewWasOpenRef.current = true;
+    cancelReviewRef.current?.focus();
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !isSubmitting) setShowReview(false);
+    }
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [showReview, isSubmitting]);
 
   function setField<K extends keyof ProfileDraftFields>(key: K, value: ProfileDraftFields[K]) {
     setFields((current) => ({ ...current, [key]: value }));
@@ -120,7 +142,28 @@ export function ProfileDraftForm({
 
   const inputClass = 'ui-field-control focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-[var(--color-surface-soft)]';
   const completion = profileCompletion(fields);
+  const savedFields = fieldsFromProfile(profile);
+  const hasUnsavedChanges = JSON.stringify(fields) !== JSON.stringify(savedFields);
+  const canSubmit = isEditable && completion.completed === completion.required;
   const fieldId = (field: string) => `profile-${profile.id}-${field}`;
+
+  async function confirmSubmission() {
+    setError('');
+    setFieldErrors({});
+    setIsSubmitting(true);
+    try {
+      const submitted = await onSubmit(profile);
+      setFields(fieldsFromProfile(submitted));
+      setShowReview(false);
+      setFeedback('Your profile was submitted for review. It is now read-only while the review is pending.');
+    } catch (submitError) {
+      if (submitError instanceof ProfileApiError) setFieldErrors(submitError.fieldErrors);
+      setError(submitError instanceof Error ? submitError.message : 'Could not submit your profile. Please try again.');
+      setShowReview(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <form className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-7" onSubmit={submit}>
@@ -136,7 +179,7 @@ export function ProfileDraftForm({
         </div>
       </div>
 
-      {!isEditable && <p className="mb-4 rounded-lg border border-outline bg-surface-soft p-3 text-body text-muted">This profile does not have an editable draft. Editing an approved profile requires a new revision.</p>}
+      {!isEditable && <FeedbackMessage tone={profile.status === 'PENDING_APPROVAL' ? 'info' : 'success'} className="mb-4">{profile.status === 'PENDING_APPROVAL' ? `Submitted for review${profile.submittedAt ? ` on ${new Date(profile.submittedAt).toLocaleString()}` : ''}. This saved revision is read-only while it is pending.` : 'This profile does not have an editable draft. Editing an approved profile requires a new revision.'}</FeedbackMessage>}
 
       <fieldset disabled={!isEditable || isSaving} className="grid gap-4 sm:grid-cols-2">
         <ProfileField id={fieldId('display-name')} label="Display name" required error={fieldErrors.displayName}>{(a11y) => <input {...a11y} className={inputClass} autoComplete="name" maxLength={80} minLength={2} value={fields.displayName ?? ''} onChange={(event) => setField('displayName', event.target.value || null)} placeholder="Name shown on your profile" />}</ProfileField>
@@ -164,11 +207,63 @@ export function ProfileDraftForm({
       {error && <FeedbackMessage tone="error" className="mt-4">{error}</FeedbackMessage>}
       {feedback && <FeedbackMessage tone="success" className="mt-4">{feedback}</FeedbackMessage>}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-        <p className="max-w-xl text-secondary leading-relaxed text-muted">Your draft is private. Saving it does not submit it for approval or make it visible to other members.</p>
-        <ActionButton className="px-5 py-3 disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!isEditable} busy={isSaving}>
-          {isSaving ? 'Saving…' : 'Save draft'}
-        </ActionButton>
+        <p className="max-w-xl text-secondary leading-relaxed text-muted">{isEditable ? 'Your draft is private. Saving it does not submit it for approval or make it visible to other members.' : 'This submitted revision cannot be edited while it is under review.'}</p>
+        {isEditable && <div className="flex flex-wrap gap-3">
+          <ActionButton className="px-5 py-3 disabled:cursor-not-allowed disabled:opacity-50" type="submit" disabled={!isEditable || isSubmitting} busy={isSaving}>
+            {isSaving ? 'Saving…' : 'Save draft'}
+          </ActionButton>
+          <ActionButton ref={reviewTriggerRef} className="px-5 py-3 disabled:cursor-not-allowed disabled:opacity-50" type="button" variant="outline" aria-describedby="profile-submit-help" disabled={!canSubmit || hasUnsavedChanges || isSaving || isSubmitting} onClick={() => setShowReview(true)}>
+            Review &amp; submit
+          </ActionButton>
+        </div>}
       </div>
+
+      {isEditable && <p id="profile-submit-help" className="mt-3 text-caption text-muted" role="status">{hasUnsavedChanges ? 'Save your latest changes before reviewing and submitting this profile.' : !canSubmit ? 'Complete all required fields before you can review and submit this profile.' : 'Review the saved profile before you submit it for approval.'}</p>}
+
+      {showReview && <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSubmitting) setShowReview(false); }}>
+        <section
+          className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-outline bg-surface p-6 shadow-xl sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="profile-review-title"
+          aria-describedby="profile-review-description"
+          onKeyDown={(event) => {
+            if (event.key !== 'Tab') return;
+            const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
+              'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+            );
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (!first || !last) return;
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }}
+        >
+          <span className="text-label font-semibold uppercase tracking-[0.12em] text-champagne-strong">Review submission</span>
+          <h2 id="profile-review-title" className="mt-2 font-serif text-section-title font-semibold text-ink">Check your profile before submitting</h2>
+          <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
+          <dl className="mt-6 grid gap-4 border-y border-outline py-5 sm:grid-cols-2">
+            <div><dt className="text-caption text-muted">Display name</dt><dd className="mt-1 font-medium">{savedFields.displayName}</dd></div>
+            <div><dt className="text-caption text-muted">Gender</dt><dd className="mt-1 font-medium">{savedFields.gender === 'SELF_DESCRIBED' ? savedFields.genderDescription : savedFields.gender?.replaceAll('_', ' ')}</dd></div>
+            <div><dt className="text-caption text-muted">Date of birth</dt><dd className="mt-1 font-medium">{savedFields.dateOfBirth} <span className="text-caption text-muted">(private)</span></dd></div>
+            <div><dt className="text-caption text-muted">Marital status</dt><dd className="mt-1 font-medium">{savedFields.maritalStatus?.replaceAll('_', ' ')}</dd></div>
+            <div><dt className="text-caption text-muted">Location</dt><dd className="mt-1 font-medium">{[savedFields.city, savedFields.state, savedFields.countryCode].filter(Boolean).join(', ')}</dd></div>
+            <div><dt className="text-caption text-muted">Profession</dt><dd className="mt-1 font-medium">{savedFields.profession || 'Not provided'}</dd></div>
+            <div><dt className="text-caption text-muted">Highest qualification</dt><dd className="mt-1 font-medium">{savedFields.highestQualification || 'Not provided'}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-caption text-muted">About me</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{savedFields.aboutMe || 'Not provided'}</dd></div>
+          </dl>
+          <p className="mt-4 rounded-xl border border-outline bg-surface-soft p-4 text-secondary leading-relaxed text-muted">Your date of birth remains private. Approval and public visibility are separate steps; this action only submits the profile for review.</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <ActionButton ref={cancelReviewRef} type="button" variant="outline" disabled={isSubmitting} onClick={() => setShowReview(false)}>Back to edit</ActionButton>
+            <ActionButton type="button" disabled={isSubmitting} busy={isSubmitting} onClick={confirmSubmission}>{isSubmitting ? 'Submitting…' : 'Confirm submission'}</ActionButton>
+          </div>
+        </section>
+      </div>}
     </form>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft } from './profile.api';
+import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft, submitProfileDraft } from './profile.api';
 import { ProfileDraftForm } from './ProfileDraftForm';
 import type { MemberProfileDraft } from './profile.types';
 import { ActionButton } from '../../components/ui/ActionButton';
@@ -57,6 +57,13 @@ export function ProfileManagementPage() {
     setProfiles((current) => current.map((profile) => profile.id === profileId ? saved : profile));
     updateProfile(saved);
     return saved;
+  }
+
+  async function submitForReview(profile: MemberProfileDraft) {
+    const submitted = await submitProfileDraft(profile);
+    setProfiles((current) => current.map((item) => item.id === profile.id ? submitted : item));
+    updateProfile(submitted);
+    return submitted;
   }
 
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId) ?? null;
@@ -116,7 +123,7 @@ export function ProfileManagementPage() {
                     </button>
                   ))}
                 </nav>
-                {selectedProfile && <ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} />}
+                {selectedProfile && <ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} />}
               </div>
             )}
           </>
