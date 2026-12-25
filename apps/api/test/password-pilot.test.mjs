@@ -8,6 +8,8 @@ import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import argon2 from 'argon2';
+import { assertLocalAdminPilot } from '../dist/src/admin/admin-pilot.guard.js';
 import { dictionary } from '@zxcvbn-ts/language-common';
 import pg from 'pg';
 
@@ -15,6 +17,43 @@ const webOrigin = 'http://127.0.0.1:5173';
 const password = 'Example passphrase — blue river';
 const profile = { displayName: 'Pilot Example', gender: 'WOMAN', dateOfBirth: '1995-04-12' };
 const email = () => `pilot-${randomUUID()}@example.test`;
+
+async function createDiscoveryFixture(prisma, {
+  name,
+  status = 'ACTIVE',
+  profileStatus = 'APPROVED',
+  visibility = 'REGISTERED_USERS',
+  revisionStatus = 'APPROVED',
+  city = 'Chennai',
+  profession = 'Product designer',
+}) {
+  const user = await prisma.user.create({ data: { email: email(), status } });
+  const profile = await prisma.profile.create({ data: {
+    createdByUserId: user.id,
+    status: profileStatus,
+    visibility,
+    revisions: { create: {
+      revisionNumber: 1,
+      status: revisionStatus,
+      displayName: name,
+      gender: 'WOMAN',
+      dateOfBirth: new Date('1996-02-10T00:00:00.000Z'),
+      maritalStatus: 'NEVER_MARRIED',
+      countryCode: 'IN',
+      city,
+      profession,
+      highestQualification: 'B.Des.',
+    } },
+    sectionVisibilities: { create: [
+      { section: 'CAREER', visibility: 'PUBLIC' },
+      { section: 'EDUCATION', visibility: 'PUBLIC' },
+    ] },
+  }, include: { revisions: true } });
+  if (profileStatus === 'APPROVED' && revisionStatus === 'APPROVED') {
+    await prisma.profile.update({ where: { id: profile.id }, data: { publishedRevisionId: profile.revisions[0].id } });
+  }
+  return { userId: user.id, profileId: profile.id };
+}
 
 test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) => {
   const database = new URL(process.env.DATABASE_URL);
@@ -38,7 +77,9 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const files = folders.map(({ name: folder }) => folder).sort().map((folder) => new URL(`${folder}/migration.sql`, migrations));
     const pilotMigration = files.find((file) => /local_password_auth/.test(file.pathname));
     assert.match(pilotMigration.pathname, /local_password_auth/);
-    for (const file of files.filter((entry) => entry !== pilotMigration)) await db.query(await readFile(file, 'utf8'));
+    const adminMigration = files.find((file) => /local_admin_profile_review/.test(file.pathname));
+    assert.match(adminMigration.pathname, /local_admin_profile_review/);
+    for (const file of files.filter((entry) => entry !== pilotMigration && entry !== adminMigration)) await db.query(await readFile(file, 'utf8'));
 
     const legacyId = randomUUID();
     const legacyEmail = email();
@@ -50,6 +91,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const legacySessionId = randomUUID();
     await db.query(`INSERT INTO "sessions" (id,"userId","secretHash","idleExpiresAt","absoluteExpiresAt") VALUES ($1,$2,$3,NOW(),NOW())`, [legacySessionId, legacyId, randomBytes(32).toString('hex')]);
     await db.query(await readFile(pilotMigration, 'utf8'));
+    await db.query(await readFile(adminMigration, 'utf8'));
 
     const port = await availablePort();
     child = spawn(process.execPath, ['dist/src/main.js'], {
@@ -61,6 +103,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
         WEB_ORIGIN: webOrigin,
         LOCAL_DEV_OTP_ENABLED: 'true',
         LOCAL_PASSWORD_AUTH_ENABLED: 'true',
+        ADMIN_PILOT_ENABLED: 'true',
         PASSWORD_PILOT_RATE_LIMIT_SECRET: randomBytes(32).toString('hex'),
         PASSWORD_PILOT_REGISTER_PER_IDENTIFIER: '5',
         PASSWORD_PILOT_REGISTER_PER_IP: '20',
@@ -73,8 +116,9 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const base = `http://127.0.0.1:${port}/api/v1`;
     const readApiLogs = await waitForApi(base, child);
 
-    async function call(path, { method = 'GET', body, cookies = '', origin = webOrigin, csrf } = {}) {
+    async function call(path, { method = 'GET', body, cookies = '', origin = webOrigin, csrf, host } = {}) {
       const headers = { Origin: origin };
+      if (host) headers.Host = host;
       if (body) headers['Content-Type'] = 'application/json';
       if (cookies) headers.Cookie = cookies;
       if (csrf) headers['X-CSRF-Token'] = csrf;
@@ -229,6 +273,154 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       const expiredProof = { cookies: `${signedInAgainCookie}; wivah_csrf=${expiredCsrf.cookies.wivah_csrf}`, csrf: expiredCsrf.data.data.csrfToken };
       await prisma.session.update({ where: { secretHash: createHash('sha256').update(signedInAgain.cookies.wivah_session).digest('hex') }, data: { idleExpiresAt: new Date(Date.now() - 1_000) } });
       assert.equal((await call(`/profiles/${profileId}/submit`, { method: 'POST', body: submitBody, ...expiredProof })).status, 401);
+    });
+
+    await t.test('local admin can review with audit, and approved profiles are member-only', async () => {
+      const memberLogin = await post('/auth/login', { email: emailContact, password });
+      const memberCookie = `wivah_session=${memberLogin.cookies.wivah_session}`;
+      assert.equal((await call('/admin/profiles', { cookies: memberCookie })).status, 401);
+
+      const adminEmail = email();
+      const adminPassword = 'Local-only admin test passphrase';
+      const adminUser = await prisma.user.create({ data: {
+        email: adminEmail,
+        passwordHash: await argon2.hash(adminPassword, { type: argon2.argon2id, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
+        status: 'ACTIVE',
+      } });
+      await prisma.userRole.create({ data: { userId: adminUser.id, role: 'ADMIN' } });
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try { assert.throws(() => assertLocalAdminPilot({ socket: { remoteAddress: '127.0.0.1' }, hostname: '127.0.0.1' }, { get: () => 'true' }), { status: 403 }, 'admin pilot rejects production mode'); }
+      finally { process.env.NODE_ENV = originalNodeEnv; }
+      assert.equal((await call('/admin/auth/login', { method: 'POST', origin: 'http://attacker.example.test', body: { email: adminEmail, password: adminPassword } })).status, 403);
+      assert.equal((await post('/admin/auth/login', { email: adminEmail, password: `${adminPassword} wrong` })).status, 401);
+      const signedIn = await post('/admin/auth/login', { email: adminEmail, password: adminPassword });
+      assert.equal(signedIn.status, 200, readApiLogs());
+      const adminCookie = `wivah_session=${signedIn.cookies.wivah_session}; wivah_csrf=${signedIn.cookies.wivah_csrf}`;
+      assert.equal((await call('/admin/auth/csrf')).status, 401, 'admin CSRF token is protected before sign-in');
+      const adminCsrfResponse = await call('/admin/auth/csrf', { cookies: adminCookie });
+      assert.equal(adminCsrfResponse.status, 200, 'signed-in admin can retrieve an admin CSRF token');
+      const adminCsrf = adminCsrfResponse.data.data.csrfToken;
+      await prisma.passwordAuthAttempt.deleteMany({ where: { operation: 'ADMIN_LOGIN' } });
+      for (let attempt = 0; attempt < 10; attempt++) assert.equal((await post('/admin/auth/login', { email: adminEmail, password: `${adminPassword} wrong` })).status, 401);
+      const throttledAdminLogin = await post('/admin/auth/login', { email: adminEmail, password: adminPassword });
+      assert.equal(throttledAdminLogin.status, 429, 'admin login is rate limited');
+      assert.ok(Number(throttledAdminLogin.headers.get('Retry-After')) > 0);
+      assert.equal((await call('/admin/auth/session', { cookies: adminCookie })).status, 200);
+      assert.equal((await call('/auth/session', { cookies: adminCookie })).status, 403, 'admin session cannot become a member session');
+      assert.equal((await call('/admin/profiles', { cookies: adminCookie })).status, 200);
+      assert.throws(() => assertLocalAdminPilot({ socket: { remoteAddress: '127.0.0.1' }, hostname: 'remote.example.test' }, { get: (key) => key === 'ADMIN_PILOT_ENABLED' ? 'true' : undefined }), { status: 403 }, 'admin routes reject a non-loopback host');
+      const selfProfile = await prisma.profile.create({ data: { createdByUserId: adminUser.id, status: 'PENDING_APPROVAL', revisions: { create: { revisionNumber: 1, status: 'PENDING_APPROVAL', submittedAt: new Date(), displayName: 'Admin owned sample' } } }, include: { revisions: true } });
+      assert.equal((await call(`/admin/profiles/${selfProfile.id}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: selfProfile.revisions[0].id } })).status, 403, 'admin cannot review their own profile');
+
+      const pending = (await call('/admin/profiles', { cookies: adminCookie })).data.data.find((item) => item.id === profileId);
+      assert.equal(pending.status, 'PENDING_APPROVAL');
+      const detail = await call(`/admin/profiles/${profileId}`, { cookies: adminCookie });
+      assert.equal(detail.status, 200);
+      const revision = detail.data.data.revisions[0];
+      assert.equal(revision.status, 'PENDING_APPROVAL');
+      assert.equal((await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, body: { decision: 'APPROVED', revisionId: revision.id } })).status, 403, 'admin decisions require CSRF');
+      const missingReason = await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'CHANGES_REQUESTED', revisionId: revision.id } });
+      assert.equal(missingReason.status, 409);
+      await db.query(`CREATE FUNCTION reject_admin_decision() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture decision failure'; END $$`);
+      await db.query('CREATE TRIGGER reject_admin_decision BEFORE INSERT ON admin_profile_decisions FOR EACH ROW EXECUTE FUNCTION reject_admin_decision()');
+      try {
+        const failedDecision = await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: revision.id } });
+        assert.equal(failedDecision.status, 500);
+        assert.equal((await prisma.profile.findUniqueOrThrow({ where: { id: profileId } })).status, 'PENDING_APPROVAL', 'decision transaction rolls back profile publication');
+        assert.equal((await prisma.profileRevision.findUniqueOrThrow({ where: { id: revision.id } })).status, 'PENDING_APPROVAL', 'decision transaction rolls back revision status');
+      } finally {
+        await db.query('DROP TRIGGER reject_admin_decision ON admin_profile_decisions');
+        await db.query('DROP FUNCTION reject_admin_decision()');
+      }
+      const approved = await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: revision.id } });
+      assert.equal(approved.status, 201);
+      assert.equal(approved.data.data.decision, 'APPROVED');
+      assert.equal((await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: revision.id } })).status, 409);
+      const auditHistory = (await call(`/admin/profiles/${profileId}/decisions`, { cookies: adminCookie })).data.data[0];
+      assert.equal(auditHistory.decision, 'APPROVED');
+      assert.equal(auditHistory.actor.email, adminEmail);
+      assert.equal(auditHistory.revision.id, revision.id);
+      const ownerReadBack = (await call('/profiles/me', { cookies: memberCookie })).data.data.find((item) => item.id === profileId);
+      assert.equal(ownerReadBack.status, 'APPROVED');
+      assert.equal(ownerReadBack.latestDecision.decision, 'APPROVED');
+      assert.equal(ownerReadBack.visibility, 'REGISTERED_USERS');
+      const reviewStatus = await call(`/profiles/${profileId}/review-status`, { cookies: memberCookie });
+      assert.equal(reviewStatus.status, 200);
+      assert.equal(reviewStatus.data.data.latestDecision.decision, 'APPROVED');
+      assert.equal((await call('/profiles/search?category=BRIDE')).data.data.some((item) => item.id === profileId), false, 'guest search remains public-only');
+      const ownerRelogin = await post('/auth/login', { email: emailContact, password });
+      assert.equal((await call(`/profiles/${profileId}/review-status`, { cookies: `wivah_session=${ownerRelogin.cookies.wivah_session}` })).data.data.latestDecision.decision, 'APPROVED', 'owner feedback remains available after sign-in');
+      const memberDiscoveryLogin = await post('/auth/login', { mobileNumber: '90000 00123', password });
+      const memberDiscoveryCookie = `wivah_session=${memberDiscoveryLogin.cookies.wivah_session}`;
+      assert.equal((await call(`/profiles/${profileId}/review-status`, { cookies: memberDiscoveryCookie })).status, 404, 'review feedback is owner-only');
+      const memberSearch = await call('/member/profiles/search?category=BRIDE&pageSize=20', { cookies: memberDiscoveryCookie });
+      assert.equal(memberSearch.status, 200);
+      assert.ok(memberSearch.data.data.some((item) => item.id === profileId));
+      const memberSummary = await call(`/member/profiles/${profileId}/summary`, { cookies: memberDiscoveryCookie });
+      assert.equal(memberSummary.status, 200);
+      assert.equal('dateOfBirth' in memberSummary.data.data, false);
+      assert.equal('email' in memberSummary.data.data, false);
+      assert.equal((await call(`/profiles/${profileId}/public`)).status, 404);
+
+      const secondApproved = await createDiscoveryFixture(prisma, { name: 'Approved Product Designer' });
+      const inactiveApproved = await createDiscoveryFixture(prisma, { name: 'Inactive Example', status: 'SUSPENDED', visibility: 'PUBLIC' });
+      const privateApproved = await createDiscoveryFixture(prisma, { name: 'Private Example', visibility: 'PRIVATE' });
+      const pendingProfile = await createDiscoveryFixture(prisma, { name: 'Pending Example', profileStatus: 'PENDING_APPROVAL', visibility: 'PRIVATE', revisionStatus: 'PENDING_APPROVAL' });
+      const firstPage = await call('/member/profiles/search?category=BRIDE&page=1&pageSize=1', { cookies: memberDiscoveryCookie });
+      const secondPage = await call('/member/profiles/search?category=BRIDE&page=2&pageSize=1', { cookies: memberDiscoveryCookie });
+      assert.equal(firstPage.data.meta.totalItems, 2);
+      assert.equal(firstPage.data.meta.totalPages, 2);
+      assert.equal(firstPage.data.data.length, 1);
+      assert.equal(secondPage.data.meta.page, 2);
+      assert.equal(secondPage.data.data.length, 1);
+      assert.notEqual(firstPage.data.data[0].id, secondPage.data.data[0].id);
+      const filteredSearch = await call('/member/profiles/search?category=BRIDE&city=chennai&keyword=designer', { cookies: memberDiscoveryCookie });
+      assert.deepEqual(filteredSearch.data.data.map((item) => item.id), [secondApproved.profileId]);
+      const visibleIds = new Set(memberSearch.data.data.map((item) => item.id));
+      assert.equal(visibleIds.has(inactiveApproved.profileId), false, 'inactive creators are excluded');
+      assert.equal(visibleIds.has(privateApproved.profileId), false, 'private profiles are excluded');
+      assert.equal(visibleIds.has(pendingProfile.profileId), false, 'pending profiles are excluded');
+      assert.equal((await call('/profiles/search?category=BRIDE&pageSize=20')).data.data.some((item) => item.id === secondApproved.profileId), false, 'registered-user profile is hidden from guest search');
+      assert.equal((await call(`/profiles/${secondApproved.profileId}/public`)).status, 404, 'registered-user summary is hidden from guests');
+      assert.equal((await call(`/member/profiles/${profileId}/summary`, { cookies: memberCookie })).status, 404, 'profile owner cannot discover their own profile');
+      assert.equal((await call(`/member/profiles/${secondApproved.profileId}/summary`, { cookies: memberDiscoveryCookie })).status, 200, 'another active member can open the member-only summary');
+
+      const rejectedEmail = email();
+      const rejectedSignup = await signup({ email: rejectedEmail }, { ...profile, gender: 'MAN' });
+      const rejectedCookie = `wivah_session=${rejectedSignup.cookies.wivah_session}`;
+      const rejectedCsrf = await call('/auth/csrf', { cookies: rejectedCookie });
+      const rejectedProof = { cookies: `${rejectedCookie}; wivah_csrf=${rejectedCsrf.cookies.wivah_csrf}`, csrf: rejectedCsrf.data.data.csrfToken };
+      let rejectedDraft = (await call('/profiles/me', { cookies: rejectedCookie })).data.data[0];
+      const completed = await call(`/profiles/${rejectedDraft.id}/draft`, { method: 'PATCH', body: { maritalStatus: 'NEVER_MARRIED', countryCode: 'IN', city: 'Pune' }, ...rejectedProof });
+      assert.equal(completed.status, 200);
+      rejectedDraft = (await call('/profiles/me', { cookies: rejectedCookie })).data.data[0];
+      assert.equal((await call(`/profiles/${rejectedDraft.id}/submit`, { method: 'POST', body: { revisionId: rejectedDraft.revision.id, revisionUpdatedAt: rejectedDraft.revision.updatedAt }, ...rejectedProof })).status, 201);
+      const rejectedDetail = await call(`/admin/profiles/${rejectedDraft.id}`, { cookies: adminCookie });
+      assert.equal(rejectedDetail.status, 200);
+      const rejection = await call(`/admin/profiles/${rejectedDraft.id}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'REJECTED', reason: 'The sample submission does not meet review requirements.', revisionId: rejectedDetail.data.data.revisions[0].id } });
+      assert.equal(rejection.status, 201);
+      assert.equal(rejection.data.data.decision, 'REJECTED');
+      assert.equal((await call('/profiles/me', { cookies: rejectedCookie })).data.data[0].latestDecision.reason, 'The sample submission does not meet review requirements.');
+      const paginatedRejected = await call('/admin/profiles?status=REJECTED&page=1&pageSize=1', { cookies: adminCookie });
+      assert.ok(paginatedRejected.data.data.some((item) => item.id === rejectedDraft.id));
+      assert.equal(paginatedRejected.data.meta.pageSize, 1);
+      assert.equal(paginatedRejected.data.meta.totalItems, 1);
+      assert.equal(paginatedRejected.data.meta.totalPages, 1);
+      assert.equal((await call('/admin/profiles?status=APPROVED', { cookies: adminCookie })).data.data.find((item) => item.id === profileId).revisions[0].displayName, 'Pilot Example');
+      assert.equal((await call('/admin/profiles?status=REJECTED', { cookies: adminCookie })).data.data.find((item) => item.id === rejectedDraft.id).revisions[0].displayName, profile.displayName);
+      assert.equal((await call(`/member/profiles/${rejectedDraft.id}/summary`, { cookies: memberDiscoveryCookie })).status, 404);
+      const existingDraftId = (await prisma.profile.findFirstOrThrow({ where: { createdBy: { mobileNumber: '+919000000123' } }, select: { id: true } })).id;
+      assert.equal((await call(`/admin/profiles/${existingDraftId}`, { cookies: adminCookie })).status, 404, 'drafts are excluded from admin submitted detail');
+
+      const logout = await call('/admin/auth/logout', { method: 'POST', cookies: adminCookie, csrf: adminCsrf });
+      assert.equal(logout.status, 204);
+      assert.equal((await call('/admin/auth/session', { cookies: adminCookie })).status, 401);
+      await prisma.passwordAuthAttempt.deleteMany({ where: { operation: 'ADMIN_LOGIN' } });
+      const expiringAdmin = await post('/admin/auth/login', { email: adminEmail, password: adminPassword });
+      const expiredToken = expiringAdmin.cookies.wivah_session;
+      await prisma.session.update({ where: { secretHash: createHash('sha256').update(expiredToken).digest('hex') }, data: { idleExpiresAt: new Date(Date.now() - 1_000) } });
+      assert.equal((await call('/admin/auth/session', { cookies: `wivah_session=${expiredToken}` })).status, 401, 'expired admin session is rejected');
     });
 
     await t.test('signup transaction rolls back account and draft on session failure', async () => {

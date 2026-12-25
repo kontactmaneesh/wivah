@@ -83,6 +83,10 @@ export class SessionAuthGuard implements CanActivate {
       }
     }
 
+    if (session.method === SessionMethod.ADMIN_PASSWORD_PILOT) {
+      throw new ForbiddenException('Admin sessions cannot access member endpoints');
+    }
+
     const idleExpiresAt = new Date(Math.min(
       now.getTime() + SESSION_IDLE_MS,
       session.absoluteExpiresAt.getTime(),

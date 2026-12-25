@@ -7,10 +7,7 @@ import { PublicHeader } from './components/PublicHeader';
 import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
 import type { PublicProfileSummary } from './landing.types';
 import { getIllustrativePortrait } from './illustrativePortraits';
-
-function initialsFor(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase();
-}
+import { profileInitials } from './profileInitials';
 
 function genderLabel(gender: PublicProfileSummary['gender']) {
   const labels: Record<PublicProfileSummary['gender'], string> = {
@@ -120,7 +117,7 @@ export function PublicProfilePage() {
             {portrait ? (
               <img className="detail-profile-image" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner." />
             ) : (
-              <span aria-hidden="true">{initialsFor(profile.displayName)}</span>
+              <span aria-hidden="true">{profileInitials(profile.displayName)}</span>
             )}
             {portrait ? <small className="ai-sample-label">AI sample image · not the member’s photo</small> : <small>Public profile summary</small>}
           </div>

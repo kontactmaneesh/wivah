@@ -3,13 +3,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { AuthApiError, checkMemberSession } from '../auth/auth.api';
 import { Icon } from '../dashboard/components/Icon';
-import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
+import { getMemberProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
 import type { PublicProfileSummary } from './landing.types';
 import { getIllustrativePortrait } from './illustrativePortraits';
 import { useShortlist } from '../shortlists/ShortlistContext';
 import { resolveMemberSummaryReturnPath } from '../shortlists/shortlistRoutes';
+import { profileInitials } from './profileInitials';
 
-function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase(); }
 function label(value: string) { return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 
 export function MemberPublicProfilePage() {
@@ -31,7 +31,7 @@ export function MemberPublicProfilePage() {
     setLoading(true); setProfile(null); setError(null);
     if (!profileId) { setError('not-found'); setLoading(false); return () => controller.abort(); }
     checkMemberSession(controller.signal)
-      .then(() => getPublicProfileSummary(profileId, controller.signal))
+      .then(() => getMemberProfileSummary(profileId, controller.signal))
       .then((result) => { if (!controller.signal.aborted) setProfile(result); })
       .catch((requestError: unknown) => {
         if (controller.signal.aborted) return;
@@ -60,10 +60,10 @@ export function MemberPublicProfilePage() {
   const locationText = [profile.city, profile.countryCode].filter(Boolean).join(', ');
 
   return <div className="member-summary-content"><Link className="detail-back-link" to={returnTo}><span aria-hidden="true">←</span> Back to profiles</Link><article className="detail-card">
-    <div className="detail-profile-placeholder">{portrait ? <img className="detail-profile-image" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner."/> : <span aria-hidden="true">{initials(profile.displayName)}</span>}{portrait ? <small className="ai-sample-label">AI sample image · not the member’s photo</small> : <small>Public profile summary</small>}</div>
+    <div className="detail-profile-placeholder">{portrait ? <img className="detail-profile-image" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner."/> : <span aria-hidden="true">{profileInitials(profile.displayName)}</span>}{portrait ? <small className="ai-sample-label">AI sample image · not the member’s photo</small> : <small>Public profile summary</small>}</div>
     <div className="detail-content"><span className="detail-kicker">Approved public profile summary</span><h1>{profile.displayName}, {profile.age}</h1>{locationText && <p className="detail-location"><Icon name="pin" size={16}/>{locationText}</p>}{profile.headline && <p className="detail-headline">{profile.headline}</p>}{profile.aboutMe && <p className="detail-about">{profile.aboutMe}</p>}
       <div className="detail-public-facts">{facts.map((fact) => <div key={fact.name}><span>{fact.name}</span><strong>{fact.value}</strong></div>)}</div><aside className="detail-privacy-note"><Icon name="help" size={17}/><p>This view contains only the profile’s public summary. Contact details are not shown.</p></aside>
       {shortlist.error && <div className="shortlist-feedback" role="alert">{shortlist.error}<button type="button" onClick={() => profileId && void shortlist.load([profileId])}>Try again</button></div>}
-      <div className="member-summary-shortlist"><button className="button button-outline" type="button" aria-pressed={shortlist.savedIds.has(profile.id)} disabled={!shortlist.loadedIds.has(profile.id) || shortlist.busyIds.has(profile.id)} onClick={() => void shortlist.toggle(profile.id)}>{shortlist.savedIds.has(profile.id) ? '♥ Saved · Remove' : '♡ Save to Shortlisted'}</button><Link className="member-summary-search-link" to={returnTo}>{returnTo.startsWith('/member/shortlisted') ? 'Back to Shortlisted' : 'Return to search'}</Link></div>
+      <div className="member-summary-shortlist">{profile.visibility !== 'REGISTERED_USERS' && <button className="button button-outline" type="button" aria-pressed={shortlist.savedIds.has(profile.id)} disabled={!shortlist.loadedIds.has(profile.id) || shortlist.busyIds.has(profile.id)} onClick={() => void shortlist.toggle(profile.id)}>{shortlist.savedIds.has(profile.id) ? '♥ Saved · Remove' : '♡ Save to Shortlisted'}</button>}<Link className="member-summary-search-link" to={returnTo}>{returnTo.startsWith('/member/shortlisted') ? 'Back to Shortlisted' : 'Return to search'}</Link></div>
     </div></article></div>;
 }

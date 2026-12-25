@@ -1,10 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { PublicProfileSummary } from '../landing.types';
 import { getIllustrativePortrait } from '../illustrativePortraits';
-
-function initialsFor(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase();
-}
+import { profileInitials } from '../profileInitials';
 
 export function PublicProfileCard({ profile, to, actionLabel = 'View Summary', shortlist }: { profile: PublicProfileSummary; to?: string; actionLabel?: string; shortlist?: { saved: boolean; disabled: boolean; onToggle: () => void } }) {
   const facts = [profile.profession, profile.highestQualification].filter((value): value is string => Boolean(value));
@@ -16,10 +13,10 @@ export function PublicProfileCard({ profile, to, actionLabel = 'View Summary', s
         {portrait ? (
           <img className="public-profile-photo" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner." loading="lazy" />
         ) : (
-          <span className="public-profile-initials" aria-hidden="true">{initialsFor(profile.displayName)}</span>
+          <span className="public-profile-initials" aria-hidden="true">{profileInitials(profile.displayName)}</span>
         )}
         <span className="approved-label"><span aria-hidden="true">✓</span> Approved public summary</span>
-        {shortlist && <button className="shortlist-card-control" type="button" disabled={shortlist.disabled} aria-pressed={shortlist.saved} aria-label={`${shortlist.saved ? 'Remove' : 'Save'} ${profile.displayName} ${shortlist.saved ? 'from' : 'to'} shortlist`} onClick={shortlist.onToggle}>{shortlist.saved ? '♥ Saved' : '♡ Save'}</button>}
+        {shortlist && profile.visibility !== 'REGISTERED_USERS' && <button className="shortlist-card-control" type="button" disabled={shortlist.disabled} aria-pressed={shortlist.saved} aria-label={`${shortlist.saved ? 'Remove' : 'Save'} ${profile.displayName} ${shortlist.saved ? 'from' : 'to'} shortlist`} onClick={shortlist.onToggle}>{shortlist.saved ? '♥ Saved' : '♡ Save'}</button>}
         {portrait && <span className="ai-sample-label">AI sample image</span>}
       </div>
       <div className="public-profile-card-body">

@@ -139,3 +139,6 @@ This release adds the approved MVP photo lifecycle, processing/moderation states
 ## Approved decision — Public landing page and guest discovery (2026-12-15)
 
 Guests may browse and search approved, published `PUBLIC` profiles without an account, using the privacy-safe public projection. The MVP guest search offers Bride/Groom only (Bride initially selected), plus city, age, and broad profession/education filters; there is no All option. Sign-in is required to shortlist or express interest. Messaging and contact exchange remain outside the MVP. Moderation-approved profiles use the **Approved** label; the MVP does not claim identity-document verification. Other supported gender values do not appear through the Bride/Groom guest search and are a follow-up to review before broader public launch. OTP entry is separate from the landing page, and temporary images will be used during development. See the PRD, API design, architecture and privacy matrix.
+# Local admin pilot setup
+
+- Admin pilot provisioning and review steps: [`08-admin/Local_Admin_Pilot_Setup.md`](08-admin/Local_Admin_Pilot_Setup.md)

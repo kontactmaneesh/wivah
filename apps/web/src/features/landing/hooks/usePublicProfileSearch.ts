@@ -13,6 +13,7 @@ export function usePublicProfileSearch(
   filters: GuestSearchFilters,
   page: number,
   beforeSearch?: (signal: AbortSignal) => Promise<void>,
+  search = searchPublicProfiles,
 ) {
   const [profiles, setProfiles] = useState<PublicProfileSummary[]>([]);
   const [meta, setMeta] = useState(EMPTY_META);
@@ -28,7 +29,7 @@ export function usePublicProfileSearch(
     setMeta({ ...EMPTY_META, page });
 
     Promise.resolve(beforeSearch?.(controller.signal))
-      .then(() => searchPublicProfiles(filters, page, controller.signal))
+      .then(() => search(filters, page, controller.signal))
       .then((result) => {
         if (controller.signal.aborted) return;
         setProfiles(result.data);
@@ -51,7 +52,7 @@ export function usePublicProfileSearch(
       });
 
     return () => controller.abort();
-  }, [filters, page, retryCount, beforeSearch]);
+  }, [filters, page, retryCount, beforeSearch, search]);
 
   return {
     profiles,

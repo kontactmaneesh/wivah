@@ -7,6 +7,7 @@ import { usePublicProfileSearch } from './hooks/usePublicProfileSearch';
 import { INITIAL_GUEST_FILTERS } from './landing.constants';
 import type { GuestSearchFilters } from './landing.types';
 import { useShortlist } from '../shortlists/ShortlistContext';
+import { searchMemberProfiles } from './api/publicProfilesApi';
 
 const allowedAgeRanges = new Set(['', '18-23', '24-32', '33-40', '41+']);
 
@@ -34,9 +35,9 @@ export function MemberDiscoverPage() {
       throw error;
     }
   }, [navigate]);
-  const result = usePublicProfileSearch(filters, page, checkSession);
+  const result = usePublicProfileSearch(filters, page, checkSession, searchMemberProfiles);
   const shortlist = useShortlist();
-  const profileIds = useMemo(() => result.profiles.map((profile) => profile.id).join(','), [result.profiles]);
+  const profileIds = useMemo(() => result.profiles.filter((profile) => profile.visibility !== 'REGISTERED_USERS').map((profile) => profile.id).join(','), [result.profiles]);
   useEffect(() => { const controller = new AbortController(); void shortlist.load(profileIds ? profileIds.split(',') : [], controller.signal); return () => controller.abort(); }, [profileIds, shortlist.load]);
 
   function buildSearch(nextFilters: GuestSearchFilters, nextPage = 1) {

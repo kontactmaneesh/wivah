@@ -79,11 +79,19 @@ enum SessionStatus {
 enum SessionMethod {
   EMAIL_OTP
   PASSWORD_PILOT
+  ADMIN_PASSWORD_PILOT
 }
 
 enum PasswordAuthOperation {
   REGISTER
   LOGIN
+  ADMIN_LOGIN
+}
+
+enum AdminProfileDecisionType {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
 }
 
 enum OtpPurpose {
@@ -129,6 +137,7 @@ model User {
   otpChallenges   OtpChallenge[]
   profilesCreated Profile[]
   shortlists      Shortlist[]
+  adminDecisions  AdminProfileDecision[] @relation("AdminDecisionActor")
 
   @@map("users")
 }
@@ -146,6 +155,7 @@ model Profile {
   publishedRevision   ProfileRevision?           @relation("ProfilePublishedRevision", fields: [id, publishedRevisionId], references: [profileId, id], onDelete: NoAction, onUpdate: NoAction)
   sectionVisibilities ProfileSectionVisibility[]
   shortlists          Shortlist[]
+  adminDecisions      AdminProfileDecision[]
 
   @@unique([id, publishedRevisionId])
   @@index([createdByUserId])
@@ -190,6 +200,7 @@ model ProfileRevision {
   updatedAt            DateTime              @updatedAt
   profile              Profile               @relation("ProfileRevisions", fields: [profileId], references: [id], onDelete: Cascade)
   publishedBy          Profile?              @relation("ProfilePublishedRevision")
+  adminDecisions       AdminProfileDecision[]
 
   @@unique([profileId, revisionNumber])
   @@unique([profileId, id])
@@ -214,6 +225,24 @@ model ProfileSectionVisibility {
   @@unique([profileId, section])
   @@index([profileId, visibility])
   @@map("profile_section_visibilities")
+}
+
+model AdminProfileDecision {
+  id          String                @id @default(uuid()) @db.Uuid
+  profileId   String                @db.Uuid
+  revisionId  String                @db.Uuid
+  actorUserId String                @db.Uuid
+  decision    AdminProfileDecisionType
+  reason      String?               @db.VarChar(1000)
+  createdAt   DateTime              @default(now())
+  profile     Profile               @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  revision    ProfileRevision       @relation(fields: [profileId, revisionId], references: [profileId, id], onDelete: Restrict)
+  actor       User                  @relation("AdminDecisionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([profileId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([decision, createdAt])
+  @@map("admin_profile_decisions")
 }
 
 // This singleton stores fictional local preview data only. Its API route is

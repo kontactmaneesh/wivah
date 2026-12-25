@@ -16,8 +16,13 @@ import { parseAndValidateBirthDate } from './profile-birth-date';
 import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
 
 const draftInclude = {
+  adminDecisions: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: { decision: true, reason: true, createdAt: true },
+  },
   revisions: {
-    where: { status: { in: [ProfileRevisionStatus.DRAFT, ProfileRevisionStatus.PENDING_APPROVAL] } },
+    where: { status: { in: [ProfileRevisionStatus.DRAFT, ProfileRevisionStatus.PENDING_APPROVAL, ProfileRevisionStatus.APPROVED, ProfileRevisionStatus.CHANGES_REQUESTED, ProfileRevisionStatus.REJECTED] } },
     orderBy: { revisionNumber: 'desc' as const },
     take: 1,
   },
@@ -34,8 +39,8 @@ export class ProfileDraftsService {
       where: {
         createdByUserId: userId,
         ...(passwordPilot ? {
-          visibility: ProfileVisibility.PRIVATE,
-          status: { in: [ProfileStatus.DRAFT, ProfileStatus.PENDING_APPROVAL] },
+          visibility: { in: [ProfileVisibility.PRIVATE, ProfileVisibility.REGISTERED_USERS] },
+          status: { in: [ProfileStatus.DRAFT, ProfileStatus.PENDING_APPROVAL, ProfileStatus.APPROVED, ProfileStatus.CHANGES_REQUESTED, ProfileStatus.REJECTED] },
         } : {}),
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -44,6 +49,21 @@ export class ProfileDraftsService {
     const primaryProfileId = profiles[0]?.id ?? null;
     profiles.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
     return { data: profiles.map(toDraftResponse), meta: { primaryProfileId, passwordPilot } };
+  }
+
+  async getReviewStatus(userId: string, profileId: string) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { id: true, revisionNumber: true, status: true, submittedAt: true, reviewedAt: true } },
+        adminDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reason: true, createdAt: true } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return { data: { ...profile, latestDecision: profile.adminDecisions[0] ?? null }, meta: {} };
   }
 
   async createForUser(userId: string) {
@@ -64,7 +84,6 @@ export class ProfileDraftsService {
       where: {
         id: profileId,
         createdByUserId: userId,
-        ...(passwordPilot ? { visibility: ProfileVisibility.PRIVATE } : {}),
       },
       include: draftInclude,
     });
@@ -113,7 +132,7 @@ export class ProfileDraftsService {
 
   async submitDraft(userId: string, profileId: string, dto: SubmitProfileDto, passwordPilot = false) {
     const profile = await this.prisma.profile.findFirst({
-      where: { id: profileId, createdByUserId: userId, ...(passwordPilot ? { visibility: ProfileVisibility.PRIVATE } : {}) },
+      where: { id: profileId, createdByUserId: userId },
       include: draftInclude,
     });
     if (!profile) throw new NotFoundException('Profile not found');
@@ -189,5 +208,10 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
       completeRequiredFields: complete,
       requiredFields: completionFields,
     },
+    latestDecision: profile.adminDecisions[0] ? {
+      decision: profile.adminDecisions[0].decision,
+      reason: profile.adminDecisions[0].reason,
+      decidedAt: profile.adminDecisions[0].createdAt.toISOString(),
+    } : null,
   };
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildShortlistPath, resolveMemberSummaryReturnPath } from '../src/features/shortlists/shortlistRoutes.ts';
+import { profileInitials } from '../src/features/landing/profileInitials.ts';
 
 const webRoot = resolve(import.meta.dirname, '..');
 const source = async (path: string) => readFile(resolve(webRoot, path), 'utf8');
@@ -20,6 +21,13 @@ test('member summary return path restores shortlist search and page safely', () 
   assert.equal(resolveMemberSummaryReturnPath('/member/shortlisted?search=Pune&page=2&page=3', origin), '/member/discover?category=BRIDE');
   assert.equal(resolveMemberSummaryReturnPath('//example.com/member/shortlisted', origin), '/member/discover?category=BRIDE');
   assert.equal(resolveMemberSummaryReturnPath('/member/shortlisted?search=Pune#private', origin), '/member/discover?category=BRIDE');
+});
+
+test('profile cards use stable initials when an eligible photo is unavailable', () => {
+  assert.equal(profileInitials('Priya Nair'), 'PN');
+  assert.equal(profileInitials('  Meera   Iyer  '), 'MI');
+  assert.equal(profileInitials('Rahul'), 'R');
+  assert.equal(profileInitials(''), '');
 });
 
 test('shared controls expose accessible names, keyboard-native controls, and focus treatment', async () => {

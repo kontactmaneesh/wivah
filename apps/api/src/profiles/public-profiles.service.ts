@@ -54,6 +54,7 @@ type PublicProfileRecord = Prisma.ProfileGetPayload<{
 
 export interface PublicProfileSummary {
   id: string;
+  visibility: ProfileVisibility;
   displayName: string;
   age: number;
   gender: ProfileGender;
@@ -75,7 +76,18 @@ export class PublicProfilesService {
       throw new BadRequestException('minAge must be less than or equal to maxAge');
     }
 
-    const where = this.buildSearchWhere(query);
+    return this.searchWithVisibility(query, [ProfileVisibility.PUBLIC], false);
+  }
+
+  async searchForMember(query: PublicProfileSearchDto, viewerUserId: string) {
+    if (query.minAge !== undefined && query.maxAge !== undefined && query.minAge > query.maxAge) {
+      throw new BadRequestException('minAge must be less than or equal to maxAge');
+    }
+    return this.searchWithVisibility(query, [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS], true, viewerUserId);
+  }
+
+  private async searchWithVisibility(query: PublicProfileSearchDto, visibility: ProfileVisibility[], memberView: boolean, viewerUserId?: string) {
+    const where = this.buildSearchWhere(query, visibility, memberView, viewerUserId);
     const skip = (query.page - 1) * query.pageSize;
 
     const [records, totalItems] = await this.prisma.$transaction([
@@ -90,7 +102,7 @@ export class PublicProfilesService {
     ]);
 
     return {
-      data: records.map((record) => this.toPublicSummary(record)),
+      data: records.map((record) => this.toPublicSummary(record, memberView)),
       meta: {
         page: query.page,
         pageSize: query.pageSize,
@@ -101,12 +113,21 @@ export class PublicProfilesService {
   }
 
   async getPublicSummary(profileId: string, client: Prisma.TransactionClient = this.prisma): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
+    return this.getVisibleSummary(profileId, [ProfileVisibility.PUBLIC], false, client);
+  }
+
+  async getMemberSummary(profileId: string, viewerUserId: string): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
+    return this.getVisibleSummary(profileId, [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS], true, this.prisma, viewerUserId);
+  }
+
+  private async getVisibleSummary(profileId: string, visibility: ProfileVisibility[], memberView: boolean, client: Prisma.TransactionClient | PrismaService, viewerUserId?: string): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
     const profile = await client.profile.findFirst({
       where: {
+        ...(viewerUserId ? { createdByUserId: { not: viewerUserId } } : {}),
         id: profileId,
         createdBy: { is: { status: UserStatus.ACTIVE } },
         status: ProfileStatus.APPROVED,
-        visibility: ProfileVisibility.PUBLIC,
+        visibility: { in: visibility },
         publishedRevision: {
           is: {
             status: ProfileRevisionStatus.APPROVED,
@@ -116,7 +137,7 @@ export class PublicProfilesService {
           },
         },
         sectionVisibilities: {
-          none: { section: BASIC_INFORMATION, visibility: { not: ProfileVisibility.PUBLIC } },
+          none: { section: BASIC_INFORMATION, visibility: { notIn: memberView ? [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS] : [ProfileVisibility.PUBLIC] } },
         },
       },
       select: publicProfileSelect,
@@ -126,10 +147,10 @@ export class PublicProfilesService {
       throw new NotFoundException('Public profile not found');
     }
 
-    return { data: this.toPublicSummary(profile), meta: {} };
+    return { data: this.toPublicSummary(profile, memberView), meta: {} };
   }
 
-  private buildSearchWhere(query: PublicProfileSearchDto): Prisma.ProfileWhereInput {
+  private buildSearchWhere(query: PublicProfileSearchDto, visibility: ProfileVisibility[] = [ProfileVisibility.PUBLIC], memberView = false, viewerUserId?: string): Prisma.ProfileWhereInput {
     const now = new Date();
     const dateOfBirth: Prisma.DateTimeNullableFilter = {
       lte: query.minAge === undefined ? ageCutoff(18, now) : ageCutoff(query.minAge, now),
@@ -137,13 +158,14 @@ export class PublicProfilesService {
     };
     const conditions: Prisma.ProfileWhereInput[] = [
       {
+        ...(viewerUserId ? { createdByUserId: { not: viewerUserId } } : {}),
         status: ProfileStatus.APPROVED,
-        visibility: ProfileVisibility.PUBLIC,
+        visibility: { in: visibility },
         createdBy: { is: { status: UserStatus.ACTIVE } },
       },
       {
         sectionVisibilities: {
-          none: { section: BASIC_INFORMATION, visibility: { not: ProfileVisibility.PUBLIC } },
+          none: { section: BASIC_INFORMATION, visibility: { notIn: memberView ? [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS] : [ProfileVisibility.PUBLIC] } },
         },
       },
       {
@@ -171,13 +193,13 @@ export class PublicProfilesService {
       conditions.push({
         OR: [
           {
-            sectionVisibilities: { some: { section: CAREER, visibility: ProfileVisibility.PUBLIC } },
+          sectionVisibilities: { some: { section: CAREER, visibility: memberView ? { in: [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS] } : ProfileVisibility.PUBLIC } },
             publishedRevision: {
               is: { profession: { contains: query.keyword, mode: 'insensitive' } },
             },
           },
           {
-            sectionVisibilities: { some: { section: EDUCATION, visibility: ProfileVisibility.PUBLIC } },
+            sectionVisibilities: { some: { section: EDUCATION, visibility: memberView ? { in: [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS] } : ProfileVisibility.PUBLIC } },
             publishedRevision: {
               is: { highestQualification: { contains: query.keyword, mode: 'insensitive' } },
             },
@@ -189,7 +211,7 @@ export class PublicProfilesService {
     return { AND: conditions };
   }
 
-  private toPublicSummary(profile: PublicProfileRecord): PublicProfileSummary {
+  private toPublicSummary(profile: PublicProfileRecord, memberView = false): PublicProfileSummary {
     const revision = profile.publishedRevision;
     if (!revision?.displayName || !revision.gender || !revision.dateOfBirth) {
       throw new Error('Published profile is missing required public fields');
@@ -197,23 +219,24 @@ export class PublicProfilesService {
 
     const summary: PublicProfileSummary = {
       id: profile.id,
+      visibility: profile.visibility,
       displayName: revision.displayName,
       age: calculateAge(revision.dateOfBirth),
       gender: revision.gender,
       maritalStatus: revision.maritalStatus,
     };
 
-    if (isSectionPublic(profile, LOCATION)) {
+    if (isSectionVisible(profile, LOCATION, memberView)) {
       if (revision.city) summary.city = revision.city;
       if (revision.countryCode) summary.countryCode = revision.countryCode.trim();
     }
-    if (isSectionPublic(profile, EDUCATION) && revision.highestQualification) {
+    if (isSectionVisible(profile, EDUCATION, memberView) && revision.highestQualification) {
       summary.highestQualification = revision.highestQualification;
     }
-    if (isSectionPublic(profile, CAREER) && revision.profession) {
+    if (isSectionVisible(profile, CAREER, memberView) && revision.profession) {
       summary.profession = revision.profession;
     }
-    if (isSectionPublic(profile, ABOUT_ME)) {
+    if (isSectionVisible(profile, ABOUT_ME, memberView)) {
       if (revision.headline) summary.headline = revision.headline;
       if (revision.aboutMe) summary.aboutMe = revision.aboutMe;
     }
@@ -222,9 +245,9 @@ export class PublicProfilesService {
   }
 }
 
-function isSectionPublic(profile: PublicProfileRecord, section: ProfileSectionKey) {
+function isSectionVisible(profile: PublicProfileRecord, section: ProfileSectionKey, memberView = false) {
   const override = profile.sectionVisibilities.find((entry) => entry.section === section);
-  if (override) return override.visibility === ProfileVisibility.PUBLIC;
+  if (override) return override.visibility === ProfileVisibility.PUBLIC || (memberView && override.visibility === ProfileVisibility.REGISTERED_USERS);
 
   return section === BASIC_INFORMATION || section === LOCATION || section === ABOUT_ME;
 }

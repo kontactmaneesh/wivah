@@ -14,6 +14,6 @@ import { PasswordRateLimitService } from './password-rate-limit.service';
   imports: [EmailModule],
   controllers: [AuthController, SessionController, PasswordAuthController],
   providers: [AuthService, OtpCryptoService, SessionAuthGuard, PasswordAuthService, PasswordPilotGuard, PasswordRateLimitService],
-  exports: [SessionAuthGuard, PasswordPilotGuard],
+  exports: [SessionAuthGuard, PasswordPilotGuard, PasswordRateLimitService],
 })
 export class AuthModule {}

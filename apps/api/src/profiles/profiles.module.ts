@@ -4,10 +4,11 @@ import { ProfileDraftsController } from './profile-drafts.controller';
 import { ProfileDraftsService } from './profile-drafts.service';
 import { PublicProfilesController } from './public-profiles.controller';
 import { PublicProfilesService } from './public-profiles.service';
+import { MemberDiscoveryController } from './member-discovery.controller';
 
 @Module({
   imports: [AuthModule],
-  controllers: [PublicProfilesController, ProfileDraftsController],
+  controllers: [PublicProfilesController, ProfileDraftsController, MemberDiscoveryController],
   providers: [PublicProfilesService, ProfileDraftsService],
   exports: [PublicProfilesService],
 })

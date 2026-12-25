@@ -28,6 +28,13 @@ export class ProfileDraftsController {
     return this.drafts.listForUser(request.authenticatedUserId, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
   }
 
+  @Get(':profileId/review-status')
+  @Header('Cache-Control', 'private, no-store')
+  @AllowPasswordPilot()
+  reviewStatus(@Req() request: AuthenticatedRequest, @Param('profileId', new ParseUUIDPipe()) profileId: string) {
+    return this.drafts.getReviewStatus(request.authenticatedUserId, profileId);
+  }
+
   @Post()
   createDraft(@Req() request: AuthenticatedRequest) {
     return this.drafts.createForUser(request.authenticatedUserId);

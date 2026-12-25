@@ -109,7 +109,7 @@ The system SHALL track contact verification independently from account access. I
 
 ### Requirement: Pilot access is limited to member home, public discovery and own private draft
 
-The local pilot SHALL give a signed-in test member access to the dashboard, read-only public profile discovery, their own private draft, and submission of that draft for review. The owner SHALL be able to view their own pending submission. The pilot SHALL exclude profile publication, member interactions, and password recovery.
+The local pilot SHALL give a signed-in test member access to the dashboard, read-only profile discovery, their own private draft, and submission of that draft for review. The owner SHALL be able to view their own pending submission and decision feedback. The pilot SHALL exclude member interactions and password recovery.
 
 #### Scenario: Pilot navigation offers only implemented destinations
 - **WHEN** a signed-in pilot member opens the member area
@@ -117,7 +117,7 @@ The local pilot SHALL give a signed-in test member access to the dashboard, read
 
 #### Scenario: Pilot member browses public summaries
 - **WHEN** a signed-in pilot member opens Discover Matches or a public summary
-- **THEN** only approved, published public-projection data is shown and the flow remains read-only
+- **THEN** only approved, published data permitted by the signed-in member projection is shown and the flow remains read-only
 
 #### Scenario: An unverified pilot member edits their own draft
 - **WHEN** a pilot member with an unverified contact signs in and saves changes to their private draft
@@ -126,6 +126,10 @@ The local pilot SHALL give a signed-in test member access to the dashboard, read
 #### Scenario: A pilot member submits their own eligible draft
 - **WHEN** an eligible signed-in pilot member reviews and confirms their own saved draft
 - **THEN** the profile enters pending review and remains private, and its owner can view the submitted content after signing in again
+
+#### Scenario: Admin approves another member's submission
+- **WHEN** an administrator approves a different member's submitted revision
+- **THEN** another signed-in local member can discover its permitted summary, while guest discovery remains limited to public profiles
 
 #### Scenario: A pilot member attempts an action outside the allowed scope
 - **WHEN** a pilot member tries to access another member's private profile, publish their profile, use member interactions, or recover their password
