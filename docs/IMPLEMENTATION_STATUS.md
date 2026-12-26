@@ -1,18 +1,28 @@
 # Implementation Status
 
-Last updated: 2026-12-24
+Last updated: 2026-12-26
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
 
-## Implemented locally — local admin profile review pilot
+## Implemented locally — contextual member profile editor and saved preview
 
-- Added an admin-scoped password session, local-only loopback/development gate, CSRF-protected review actions, login throttling, and a manually invoked provisioning command. Added the profile decision/audit schema and migration. Provisioning has not been run against `wivah_dev`: the project owner still needs to choose and enter the local admin email and password interactively.
+- My Profile now has six contextual panels: Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Panel selection is local to this editor; the dashboard, discovery, and shortlist pages retain only the top-level member navigation. Form state is owned above the panel switch so switching panels retains edits.
+- The editor keeps six required facts. Signup’s display name, gender, and date of birth form the 3/6 baseline; conditional explanations remain required where applicable. Personal height and preferred minimum/maximum height are optional positive whole centimetres. No product-specific height range has been approved. Preferred bounds must be ordered when both are entered. Height and partner preferences do not affect completion, submission eligibility, or matching.
+- Added nullable height-preference columns and an additive Prisma migration. Draft save/read-back supports all three height values. Added owner-only `GET /api/v1/profiles/:profileId/preview` with `private, no-store` and a server-side member-view allowlist. The UI previews the saved revision only, offers Save/Discard/Cancel when local edits are unsaved, and keeps preview distinct from Review & submit. Exact birth date, account contacts, and all height/preference values are excluded.
+- Existing Save draft, saved-revision Review & submit, pending/decision feedback, and read-only review states remain available. No photo-upload or matching/ranking behavior was added. Decisions and the unapproved height range are recorded in [`DECISION_LOG.md`](DECISION_LOG.md).
+- Verification completed: web UI tests (**10/10**), web production build, API production build, Prisma validation, PostgreSQL password-pilot suite (**8/8**), shortlist regression (**1/1**), OpenAPI YAML parse, and `git diff --check`. In an isolated local Chrome session, verified dirty-preview Cancel preserves edits, Discard removes unsaved edits from preview, Save and preview shows the saved revision, a simulated preview failure offers a working retry, preview keeps the draft `DRAFT` and `PRIVATE`, Review & submit is separate, confirmed submission moves to pending review, and that state remains read-only after refresh. The API suite covers saved-revision submission and approval/rejection privacy.
+- Responsive and keyboard checks: no horizontal overflow at 1440px or 320px; no horizontal overflow at 200% text with increased line, letter, and word spacing. Keyboard navigation reached the profile-section controls, and Enter activated a section. The accessibility tree exposes page landmarks, named profile-section navigation and input labels; feedback messages use alert/status semantics. The user completed the manual VoiceOver review and supplied a screenshot showing VoiceOver focused on the “Education & career” section button and announcing its Control-Option-Space activation hint. OpenSpec checklist: **14/14 tasks complete**. This screenshot records the observed screen-reader spot check; it is not a comprehensive WCAG conformance claim. The synthetic browser-test account and its profile were removed after verification. This implementation remains local and uncommitted.
+
+## Completed and pushed — local admin profile review pilot (`ac04e85`)
+
+- Added an admin-scoped password session, local-only loopback/development gate, CSRF-protected review actions, login throttling, and a manually invoked provisioning command. Added the profile decision/audit schema and migration. The owner has provisioned an admin account and successfully reached the review queue; the setup guide documents how to provision or reset it locally.
 - Added paginated review/status APIs, submitted-revision details, decision history, approve/request-changes/reject transitions, and an owner-only `GET /profiles/{profileId}/review-status` endpoint. Approval publishes the exact reviewed revision to signed-in members only; guest discovery stays public-only. Profile owners can read their latest decision and reason after signing back in.
 - Added the admin login, queue, review, and decision UI plus local setup instructions and OpenAPI documentation. Updated the decision log with the pilot boundary.
 - PostgreSQL-backed API integration: **8 checks passed**. Coverage includes member/admin separation, generic credential failure, admin rate limiting and `Retry-After`, CSRF, self-review rejection, loopback/production guard rejection, session expiry/logout, decision reasons, duplicate decisions, transaction rollback, audit actor/revision, owner feedback after re-login, cross-account privacy, city/keyword filters, two-page result paging, inactive/private/pending exclusion, guest exclusion, and member-only discovery. Member-only profile cards omit the unsupported shortlist control by design.
 - Additional checks passed: API production build, web production build, web UI suite (**4/4**), shortlist PostgreSQL regression (**1/1**), Prisma validation, Prisma migration status (**9 migrations; schema up to date**), OpenSpec strict validation, provisioning-script syntax, and `git diff --check`.
-- Remaining checks before this change can be fully verified: the owner must run the interactive provisioning command locally and select the admin email/password; perform a browser review of admin/member screens at desktop and mobile widths and the full submit-to-review-to-member-search journey. The provisioning script's nonlocal database rejection was checked without contacting a remote host. Password-only admin authentication is local-pilot-only and not suitable for deployment. This work is local and uncommitted.
+- Owner reports that a submitted profile appeared in Pending review, was approved, and then appeared in the Approved section. The admin queue and approval transition are confirmed in the browser for this local account.
+- Remaining verification: confirm provisioning credential hygiene (hidden prompt and no plaintext in files, logs, or process arguments), complete keyboard and mobile-width review, and exercise the full two-member flow including a negative decision, guest exclusion, and audit read-back. The provisioning script's nonlocal database rejection was checked without contacting a remote host. Password-only admin authentication is local-pilot-only and not suitable for deployment. The implementation and OpenSpec archive are pushed; these remaining checks do not imply a production-ready admin flow.
 
 ## Implemented locally — member profile submission
 
@@ -103,13 +113,13 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 - Reduced the local pilot password minimum to five characters. The signup form reads the limits from the API. Regression checks confirmed that a five-character password can register and sign in, while four-character and blocklisted passwords are rejected.
 - The local pilot sidebar shows unavailable features as **Coming soon**. Verified in Chrome that all six placeholders are inactive, Dashboard and My Profile are the only live sidebar links, the mobile menu opens the saved draft, and demo navigation still works. The web build and six password pilot API checks passed.
 
-## Local admin profile review — implementation in progress
+## Local admin profile review — verification follow-up
 
-- The `local-admin-profile-review` change is local and uncommitted. OpenSpec strict validation passes; 8 of 11 tasks are complete. The remaining items are owner-run local admin provisioning (1.2), manual admin/member browser review (3.2), and the full browser journey (4.1).
+- The `local-admin-profile-review` change was committed and pushed as `ac04e85`, then archived. OpenSpec strict validation passes; the archived checklist remains 8 of 11 because three checks still need evidence: provisioning credential hygiene (1.2), keyboard/mobile browser review (3.2), and the full two-member journey (4.1).
 - Verification rerun on 2026-12-24: API build, web production build, web UI tests (5/5), Prisma validation, OpenSpec strict validation, and `git diff --check` passed. PostgreSQL-backed shortlist tests passed (1/1), and the password-pilot/admin integration suite passed (8/8), including member privacy, approved-profile discovery, admin decisions/audit, session expiry, and rate limits.
 - Admin login follow-up: fixed the pre-login CSRF lookup that incorrectly called the authenticated member endpoint. Admin login now uses its same-origin check, while later admin mutations retrieve CSRF tokens through an admin-session-protected endpoint. Set `ADMIN_PILOT_ENABLED=true` in the ignored local `apps/api/.env` (the database target was confirmed as local `wivah_dev`); restarted API and verified health `200` plus unauthenticated admin-CSRF `401`.
-- Admin credential follow-up: the browser Network panel shows the login POST reaches the API and returns `401 Unauthorized`, so this is an account/email/password mismatch rather than a connection failure. Aligned local admin provisioning with the MVP five-character minimum. Re-running the interactive command now resets the password hash only when the entered email matches the existing active admin; it still refuses another admin and never modifies a member account. Owner must run the command locally to set the credential.
-- Automated checks do not replace the remaining browser review at desktop/mobile widths. The API now returns HTTP 200 on port 3000; the protected admin screens still require the owner to provision the one local admin interactively. Do not put the chosen password in source, shell arguments, or documentation.
+- Admin credential follow-up: the browser Network panel showed the login POST reaching the API and returning `401 Unauthorized`, identifying an account/email/password mismatch rather than a connection failure. Local admin provisioning uses the MVP five-character minimum. Re-running the interactive command resets the password hash only when the entered email matches the existing active admin; it still refuses another admin and never modifies a member account. The owner later signed in and confirmed the review queue.
+- Owner manually confirmed the profile-review journey: the submitted profile appeared under Pending review, approval moved it to Approved, and the account appeared in that section. Desktop admin queue rendering is confirmed. Automated checks do not replace keyboard/mobile review or the complete two-member journey. Do not put the chosen password in source, shell arguments, or documentation.
 - Production admin MFA and any hosted admin access remain outside this local pilot and require a separate approved design.
 
 ## Still to verify locally
@@ -147,10 +157,9 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. The owner runs the interactive local admin provisioning command after confirming `apps/api/.env` points to local PostgreSQL, then signs into `/admin/login`.
-2. Review the admin queue and member discovery journey in Chrome at desktop and mobile widths. Automated PostgreSQL coverage verifies API decisions and visibility; it does not replace this browser review.
-3. Keep the local admin change uncommitted until its remaining provisioning and browser checks are reviewed. Production admin MFA and any hosted access require a separate approved design.
-4. Decide separately whether members may withdraw or edit pending submissions and how resubmission works. Keep photo moderation as a separate milestone.
+1. Finish the remaining local admin verification: keyboard/mobile review and the full two-member journey, including a negative decision, guest exclusion, and audit read-back. Confirm provisioning credential hygiene without exposing the password.
+2. Decide separately whether members may withdraw or edit pending submissions and how resubmission works. Keep photo moderation as a separate milestone.
+3. Production admin MFA and any hosted admin access require a separate approved design.
 
 ## Tracking rule
 

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -66,6 +67,63 @@ export class ProfileDraftsService {
     return { data: { ...profile, latestDecision: profile.adminDecisions[0] ?? null }, meta: {} };
   }
 
+  async getMemberPreview(userId: string, profileId: string) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        sectionVisibilities: { select: { section: true, visibility: true } },
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: {
+          status: true,
+          displayName: true,
+          gender: true,
+          dateOfBirth: true,
+          maritalStatus: true,
+          city: true,
+          countryCode: true,
+          highestQualification: true,
+          profession: true,
+          headline: true,
+          aboutMe: true,
+        } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+
+    const revision = profile.revisions[0];
+    const visible = (section: string, fallback: boolean) => {
+      const override = profile.sectionVisibilities.find((entry) => entry.section === section);
+      return override ? override.visibility !== ProfileVisibility.PRIVATE : fallback;
+    };
+    const basicVisible = visible('BASIC_INFORMATION', true);
+    const locationVisible = visible('LOCATION', true);
+    const educationVisible = visible('EDUCATION', false);
+    const careerVisible = visible('CAREER', false);
+    const aboutVisible = visible('ABOUT_ME', true);
+    const age = revision?.dateOfBirth ? calculateAge(revision.dateOfBirth) : null;
+    return {
+      data: {
+        profileId: profile.id,
+        status: profile.status,
+        visibility: profile.visibility,
+        privateDraft: profile.status === ProfileStatus.DRAFT,
+        displayName: basicVisible ? revision?.displayName ?? null : null,
+        age: basicVisible ? age : null,
+        gender: basicVisible ? revision?.gender ?? null : null,
+        maritalStatus: basicVisible ? revision?.maritalStatus ?? null : null,
+        ...(locationVisible && revision?.city ? { city: revision.city } : {}),
+        ...(locationVisible && revision?.countryCode ? { countryCode: revision.countryCode.trim() } : {}),
+        ...(educationVisible && revision?.highestQualification ? { highestQualification: revision.highestQualification } : {}),
+        ...(careerVisible && revision?.profession ? { profession: revision.profession } : {}),
+        ...(aboutVisible && revision?.headline ? { headline: revision.headline } : {}),
+        ...(aboutVisible && revision?.aboutMe ? { aboutMe: revision.aboutMe } : {}),
+      },
+      meta: {},
+    };
+  }
+
   async createForUser(userId: string) {
     const profile = await this.prisma.profile.create({
       data: {
@@ -93,6 +151,11 @@ export class ProfileDraftsService {
     }
 
     const revision = profile.revisions[0];
+    const nextPreferredHeightMinCm = dto.preferredHeightMinCm === undefined ? revision.preferredHeightMinCm : dto.preferredHeightMinCm;
+    const nextPreferredHeightMaxCm = dto.preferredHeightMaxCm === undefined ? revision.preferredHeightMaxCm : dto.preferredHeightMaxCm;
+    if (nextPreferredHeightMinCm !== null && nextPreferredHeightMaxCm !== null && nextPreferredHeightMaxCm < nextPreferredHeightMinCm) {
+      throw new BadRequestException({ message: 'Preferred maximum height must be greater than or equal to the minimum height.', fields: ['preferredHeightMaxCm'] });
+    }
     const update: Prisma.ProfileRevisionUpdateInput = {};
     if (dto.displayName !== undefined) update.displayName = dto.displayName;
     if (dto.gender !== undefined) update.gender = dto.gender;
@@ -101,6 +164,8 @@ export class ProfileDraftsService {
       update.dateOfBirth = dto.dateOfBirth ? parseAndValidateBirthDate(dto.dateOfBirth) : null;
     }
     if (dto.heightCm !== undefined) update.heightCm = dto.heightCm;
+    if (dto.preferredHeightMinCm !== undefined) update.preferredHeightMinCm = dto.preferredHeightMinCm;
+    if (dto.preferredHeightMaxCm !== undefined) update.preferredHeightMaxCm = dto.preferredHeightMaxCm;
     if (dto.maritalStatus !== undefined) update.maritalStatus = dto.maritalStatus;
     if (dto.maritalStatusDetails !== undefined) update.maritalStatusDetails = dto.maritalStatusDetails;
     if (dto.headline !== undefined) update.headline = dto.headline;
@@ -167,6 +232,13 @@ export class ProfileDraftsService {
   }
 }
 
+function calculateAge(dateOfBirth: Date, today = new Date()) {
+  let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
+  const monthDifference = today.getUTCMonth() - dateOfBirth.getUTCMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && today.getUTCDate() < dateOfBirth.getUTCDate())) age -= 1;
+  return age;
+}
+
 function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof draftInclude }>) {
   const revision = profile.revisions[0] ?? null;
   const complete = revision ? [
@@ -193,6 +265,8 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
       genderDescription: revision.genderDescription,
       dateOfBirth: revision.dateOfBirth?.toISOString().slice(0, 10) ?? null,
       heightCm: revision.heightCm,
+      preferredHeightMinCm: revision.preferredHeightMinCm,
+      preferredHeightMaxCm: revision.preferredHeightMaxCm,
       maritalStatus: revision.maritalStatus,
       maritalStatusDetails: revision.maritalStatusDetails,
       headline: revision.headline,

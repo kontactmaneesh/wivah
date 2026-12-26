@@ -8,12 +8,27 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Validate,
+  ValidatorConstraint,
+  type ValidationArguments,
+  type ValidatorConstraintInterface,
   MinLength,
   Matches,
-  Max,
   MaxLength,
   Min,
 } from 'class-validator';
+
+@ValidatorConstraint({ name: 'preferredHeightRangeOrder', async: false })
+class PreferredHeightRangeOrder implements ValidatorConstraintInterface {
+  validate(_value: unknown, args: ValidationArguments) {
+    const draft = args.object as UpdateProfileDraftDto;
+    return draft.preferredHeightMinCm == null || draft.preferredHeightMaxCm == null || draft.preferredHeightMaxCm >= draft.preferredHeightMinCm;
+  }
+
+  defaultMessage() {
+    return 'preferredHeightMaxCm must be greater than or equal to preferredHeightMinCm';
+  }
+}
 
 function trimOrNull(value: unknown) {
   if (typeof value !== 'string') return value;
@@ -46,9 +61,21 @@ export class UpdateProfileDraftDto {
   @IsOptional()
   @Transform(({ value }) => value === '' || value === null ? null : Number(value))
   @IsInt()
-  @Min(120)
-  @Max(230)
+  @Min(1)
   heightCm?: number | null;
+
+  @IsOptional()
+  @Transform(({ value }) => value === '' || value === null ? null : Number(value))
+  @IsInt()
+  @Min(1)
+  preferredHeightMinCm?: number | null;
+
+  @IsOptional()
+  @Transform(({ value }) => value === '' || value === null ? null : Number(value))
+  @IsInt()
+  @Min(1)
+  @Validate(PreferredHeightRangeOrder)
+  preferredHeightMaxCm?: number | null;
 
   @IsOptional()
   @IsEnum(MaritalStatus)

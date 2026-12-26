@@ -17,6 +17,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 7. Anonymous guests may browse/search and open only approved, published profiles with `PUBLIC` visibility, using exactly the public projection defined here. Guest filtering is limited to city, age range and broad profession/education values that are themselves visible in that projection.
 8. The UI may label moderation-approved profiles **Approved**. Do not claim identity verification; government identity-document verification is outside the MVP.
 9. The MVP guest-search selector has only Bride and Groom options (Bride selected initially), mapped to `WOMAN` and `MAN` profiles. Other supported gender values are not returned by either guest-search option; public profile URLs continue to use the normal public projection. Revisit this guest-search limitation before broader public launch.
+10. A signed-in owner may open a saved-revision member preview of their own draft. It is private, uncached (`Cache-Control: private, no-store`), and uses a dedicated server-side allowlist. It does not expose exact date of birth, account contact details, height, partner preferences, or unsaved browser edits, and opening it does not change profile or revision status.
 
 ## 2. Field and section access matrix
 
@@ -34,6 +35,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 | Family details | No | Only with owner opt-in for registered users | Yes | Only if needed for moderation |
 | Lifestyle | No | Only with owner opt-in for registered users | Yes | Only if needed for moderation |
 | Partner preferences | No | No by default; not part of discovery projection | Yes | Restricted, only if needed |
+| Owner saved-revision preview | Not available | Not available for another member | Allowlisted member-view fields from the owner's saved revision only | Not available |
 | Headline / About Me | Approved content if section/profile is public | Subject to section/profile access | Yes | Yes, as needed |
 | Photos | Approved photo only when public preview is enabled for that photo | Approved photos when profile/section access permits | Yes | Moderation access to submitted image |
 | Phone / email | No | No by default | Owner manages own account details | Restricted operational access only when necessary and audited |

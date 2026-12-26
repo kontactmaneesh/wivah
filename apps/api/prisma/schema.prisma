@@ -185,6 +185,8 @@ model ProfileRevision {
   genderDescription    String?               @db.VarChar(100)
   dateOfBirth          DateTime?             @db.Date
   heightCm             Int?
+  preferredHeightMinCm Int?
+  preferredHeightMaxCm Int?
   maritalStatus        MaritalStatus?
   maritalStatusDetails String?               @db.VarChar(100)
   headline             String?               @db.VarChar(120)

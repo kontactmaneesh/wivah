@@ -7,6 +7,8 @@ export interface ProfileDraftFields {
   genderDescription: string | null;
   dateOfBirth: string | null;
   heightCm: number | null;
+  preferredHeightMinCm: number | null;
+  preferredHeightMaxCm: number | null;
   maritalStatus: MaritalStatus | null;
   maritalStatusDetails: string | null;
   headline: string | null;
@@ -16,6 +18,23 @@ export interface ProfileDraftFields {
   city: string | null;
   highestQualification: string | null;
   profession: string | null;
+}
+
+export interface MemberProfilePreview {
+  profileId: string;
+  status: string;
+  visibility: 'PRIVATE' | 'PUBLIC' | 'REGISTERED_USERS';
+  privateDraft: boolean;
+  displayName: string | null;
+  age: number | null;
+  gender: ProfileGender | null;
+  maritalStatus: MaritalStatus | null;
+  city?: string;
+  countryCode?: string;
+  highestQualification?: string;
+  profession?: string;
+  headline?: string;
+  aboutMe?: string;
 }
 
 export interface MemberProfileDraft {

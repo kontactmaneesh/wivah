@@ -153,3 +153,17 @@
 - Admin provisioning needs the project owner to run the interactive local command and choose a unique password. Photo moderation, MFA, admin recovery, guest publication, and hosted admin access remain outside this pilot.
 - The local MVP admin password minimum is 5 characters (maximum 128). The interactive provisioning command can replace the hash for the same active admin email to recover from a mismatched local password; it still refuses a second admin and is unavailable outside local development.
 - See [`Local_Admin_Pilot_Setup.md`](08-admin/Local_Admin_Pilot_Setup.md) and the [`local-admin-profile-review` OpenSpec change](../openspec/changes/local-admin-profile-review/proposal.md).
+
+## 2026-12-25 — Member correction and resubmission deferred
+
+- Keep the proposed journey for a later change: after an admin requests changes with a reason, the member can review that feedback, edit a new draft revision, preview it, and resubmit it for review. Preserve the previously reviewed revision and its decision history.
+- The product owner chose to prioritize the bride/groom member profile and discovery experience first. Do not implement this resubmission journey in the current member-profile improvement work.
+- Whether rejected profiles may be resubmitted and whether pending submissions may be withdrawn or edited remain open decisions.
+
+## 2026-12-25 — Contextual member profile editor and saved preview (APPROVED)
+
+- Organize My Profile into Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Keep this section navigation inside My Profile; retain the existing top-level member destinations.
+- Keep the existing six required profile details as the only submission blockers. Signup provides display name, gender, and date of birth, so a new account starts at 3/6. Conditional explanations remain required when the selected gender or marital status needs one. All other fields in this change are optional.
+- Add only personal height and preferred minimum/maximum height. Store positive whole-centimetre integers; when both preferred bounds exist, maximum must be at least minimum. Do not enforce a product-specific height range until one is approved. Preferences remain private and do not affect match ranking or eligibility.
+- Provide a separate **Preview as a member** view based on the owner’s latest saved revision. Do not include unsaved edits, exact birth date, account contact details, or height/preferences. Preview is owner-only, private/no-store, and never submits or publishes a profile. Keep it separate from **Review & submit**.
+- Keep pending/approved/changes-requested/rejected revisions read-only in this pilot. Profile photos, photo uploads, matching/ranking changes, and correction/resubmission remain separate work.

@@ -35,12 +35,20 @@ export class ProfileDraftsController {
     return this.drafts.getReviewStatus(request.authenticatedUserId, profileId);
   }
 
+  @Get(':profileId/preview')
+  @Header('Cache-Control', 'private, no-store')
+  @AllowPasswordPilot()
+  preview(@Req() request: AuthenticatedRequest, @Param('profileId', new ParseUUIDPipe()) profileId: string) {
+    return this.drafts.getMemberPreview(request.authenticatedUserId, profileId);
+  }
+
   @Post()
   createDraft(@Req() request: AuthenticatedRequest) {
     return this.drafts.createForUser(request.authenticatedUserId);
   }
 
   @Patch(':profileId/draft')
+  @Header('Cache-Control', 'private, no-store')
   @AllowPasswordPilot()
   updateDraft(
     @Req() request: AuthenticatedRequest,

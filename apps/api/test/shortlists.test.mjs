@@ -78,6 +78,10 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     const search = await call('/profiles/search?category=BRIDE&pageSize=1');
     assert.equal(search.status, 200);
     const profileId = search.body.data[0].id;
+    await db.query(
+      'UPDATE "profile_revisions" SET "heightCm" = 172, "preferredHeightMinCm" = 160, "preferredHeightMaxCm" = 180 WHERE id = (SELECT "publishedRevisionId" FROM "profiles" WHERE id = $1)',
+      [profileId],
+    );
     const write = { cookie: first.cookie, csrf: first.csrf };
     assert.equal((await call('/shortlists', { method: 'POST', body: { profileId }, ...write })).status, 201);
     assert.equal((await call('/shortlists', { method: 'POST', body: { profileId: ownProfileId }, ...write })).status, 400);
@@ -87,6 +91,9 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     assert.equal(list.body.meta.totalItems, 1);
     assert.equal(list.body.data[0].summary.id, profileId);
     assert.equal('dateOfBirth' in list.body.data[0].summary, false);
+    for (const key of ['heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+      assert.equal(key in list.body.data[0].summary, false, `shortlist summary omits ${key}`);
+    }
     const publicSummary = list.body.data[0].summary;
     for (const term of [publicSummary.displayName.slice(0, 4), publicSummary.city.slice(0, 4), publicSummary.profession.slice(0, 4)]) {
       const matching = await call(`/shortlists?search=${encodeURIComponent(`  ${term.toLowerCase()}  `)}`, { cookie: first.cookie });

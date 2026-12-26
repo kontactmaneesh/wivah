@@ -87,6 +87,19 @@ The editor supports basic information, location, education, career, headline and
 
 `GET /profiles/me` returns the owner’s latest `DRAFT` or `PENDING_APPROVAL` revision and `submittedAt`, with `Cache-Control: private, no-store`. Submission atomically changes both profile and revision to `PENDING_APPROVAL`; visibility remains `PRIVATE` and `publishedRevisionId` remains unset. The pending revision is read-only. The anonymous search/summary API remains restricted to approved public revisions, so submission does not make a profile discoverable. Guardian/editor profile-access grants, admin review decisions, publication, photo moderation, and editing the remaining profile sections are not implemented in this slice.
 
+### Owner profile drafts and saved-revision preview — local password pilot
+
+These authenticated routes use the member session cookie. Draft writes also require the double-submit CSRF token and matching origin. Owner responses are private and use `Cache-Control: private, no-store`.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/profiles/me` | List the signed-in owner's profile records and latest editable or submitted revision |
+| PATCH | `/api/v1/profiles/:profileId/draft` | Save supported fields only to the owner's editable draft; accepts optional positive integer `heightCm`, `preferredHeightMinCm`, and `preferredHeightMaxCm` without a product-specific upper bound; rejects a preferred maximum below the minimum |
+| GET | `/api/v1/profiles/:profileId/preview` | Return an allowlisted view of the owner's saved revision; does not use unsaved browser values, return protected fields, or change workflow state |
+| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved revision for admin review |
+
+The saved-revision preview is owner-only and is not the public profile endpoint. It omits exact date of birth, account email/mobile, personal and preferred height values, and partner preferences. See the privacy matrix for the projection boundary. Profile completion and submission continue to use exactly six required details; height and other supported optional fields do not block submission.
+
 ### Local mock member profile preview — development only
 
 This endpoint is a local UI preview bridge, not part of the production member API contract. It stores the fictional Rahul sample's ten-section editor values in the dedicated `local_mock_profile_drafts` PostgreSQL table. It is enabled only when `NODE_ENV=development` and `LOCAL_MOCK_MEMBER_ENABLED=true`; the API guard also requires the configured `WEB_ORIGIN`, a loopback client address, and a loopback Host header. Disable it in every hosted environment.
@@ -96,7 +109,7 @@ This endpoint is a local UI preview bridge, not part of the production member AP
 | GET | `/api/v1/dev/mock-member/profile` | Read the singleton local mock profile draft; returns `fields: null` before its first save |
 | PUT | `/api/v1/dev/mock-member/profile` | Replace the saved mock profile field map after checking field names, string values, field lengths, and request size |
 
-The mock editor uses fictional values and does not create a `User`, `Profile`, or authenticated session. The Photo section remains filename preview only. This JSON persistence is scoped to the local mock; the real profile schema and authenticated endpoints continue to use typed fields and require their own full-section implementation.
+The mock editor uses fictional values and does not create a `User`, `Profile`, or authenticated session. The Photo section remains filename preview only. This JSON persistence is scoped to the local mock; real member profile fields are stored through the typed authenticated draft API. Neither editor implements photo upload or matching/ranking changes.
 
 ## 6. Profile access and guardian endpoints
 

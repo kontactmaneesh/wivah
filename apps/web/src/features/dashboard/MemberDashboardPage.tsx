@@ -10,7 +10,7 @@ import { AuthApiError, checkMemberSession } from '../auth/auth.api';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { useShortlist } from '../shortlists/ShortlistContext';
 
-const emptyFields: ProfileDraftFields = { displayName: null, gender: null, genderDescription: null, dateOfBirth: null, heightCm: null, maritalStatus: null, maritalStatusDetails: null, headline: null, aboutMe: null, countryCode: null, state: null, city: null, highestQualification: null, profession: null };
+const emptyFields: ProfileDraftFields = { displayName: null, gender: null, genderDescription: null, dateOfBirth: null, heightCm: null, preferredHeightMinCm: null, preferredHeightMaxCm: null, maritalStatus: null, maritalStatusDetails: null, headline: null, aboutMe: null, countryCode: null, state: null, city: null, highestQualification: null, profession: null };
 
 export function MemberDashboardPage() {
   const { profile } = useMemberContext();

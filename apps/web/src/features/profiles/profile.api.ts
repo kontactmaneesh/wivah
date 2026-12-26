@@ -1,4 +1,4 @@
-import type { MemberProfileDraft, ProfileDraftFields } from './profile.types';
+import type { MemberProfileDraft, MemberProfilePreview, ProfileDraftFields } from './profile.types';
 import { AuthApiError, getCsrfToken } from '../auth/auth.api';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
@@ -33,6 +33,11 @@ export async function saveProfileDraft(profileId: string, fields: ProfileDraftFi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(fields),
   });
+  return result.data;
+}
+
+export async function getProfilePreview(profileId: string, signal?: AbortSignal): Promise<MemberProfilePreview> {
+  const result = await profileRequest<{ data: MemberProfilePreview }>(`/profiles/${encodeURIComponent(profileId)}/preview`, { signal });
   return result.data;
 }
 
@@ -76,7 +81,7 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
       if (Array.isArray(payload.message)) {
         message = payload.message.join(' ');
         const fields: (keyof ProfileDraftFields)[] = [
-          'displayName', 'gender', 'genderDescription', 'dateOfBirth', 'heightCm', 'maritalStatus',
+          'displayName', 'gender', 'genderDescription', 'dateOfBirth', 'heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm', 'maritalStatus',
           'maritalStatusDetails', 'headline', 'aboutMe', 'countryCode', 'state', 'city',
           'highestQualification', 'profession',
         ];
@@ -97,6 +102,9 @@ async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<
           maritalStatusDetails: 'Add the marital status details.',
           countryCode: 'Select a country.',
           city: 'Add a city.',
+          heightCm: 'Enter a positive whole number of centimetres.',
+          preferredHeightMinCm: 'Enter a positive whole number of centimetres.',
+          preferredHeightMaxCm: 'Enter a positive whole number at least as large as the preferred minimum.',
         };
         for (const field of payload.fields ?? structured.fields ?? []) {
           if (field in labels) fieldErrors[field as keyof ProfileDraftFields] = labels[field as keyof ProfileDraftFields];

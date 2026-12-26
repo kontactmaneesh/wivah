@@ -26,6 +26,9 @@ async function createDiscoveryFixture(prisma, {
   revisionStatus = 'APPROVED',
   city = 'Chennai',
   profession = 'Product designer',
+  heightCm = null,
+  preferredHeightMinCm = null,
+  preferredHeightMaxCm = null,
 }) {
   const user = await prisma.user.create({ data: { email: email(), status } });
   const profile = await prisma.profile.create({ data: {
@@ -43,6 +46,9 @@ async function createDiscoveryFixture(prisma, {
       city,
       profession,
       highestQualification: 'B.Des.',
+      heightCm,
+      preferredHeightMinCm,
+      preferredHeightMaxCm,
     } },
     sectionVisibilities: { create: [
       { section: 'CAREER', visibility: 'PUBLIC' },
@@ -168,9 +174,24 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       profileId = draft.id;
       assert.equal(draft.visibility, 'PRIVATE');
       for (const [field, value] of Object.entries(profile)) assert.equal(draft.revision[field], value);
+      assert.equal(draft.completion.requiredFields, 6);
+      assert.equal(draft.completion.completeRequiredFields, 3);
+      assert.equal(draft.revision.heightCm, null);
+      assert.equal(draft.revision.preferredHeightMinCm, null);
+      assert.equal(draft.revision.preferredHeightMaxCm, null);
+      const ownerPreview = await call(`/profiles/${profileId}/preview`, { cookies: emailCookie });
+      assert.equal(ownerPreview.status, 200);
+      assert.equal(ownerPreview.headers.get('Cache-Control'), 'private, no-store');
+      assert.equal(ownerPreview.data.data.privateDraft, true);
+      assert.equal(ownerPreview.data.data.displayName, profile.displayName);
+      for (const key of ['email', 'mobileNumber', 'dateOfBirth', 'heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+        assert.equal(key in ownerPreview.data.data, false, `preview excludes ${key}`);
+      }
+      assert.equal((await call(`/profiles/${profileId}/preview`)).status, 401, 'guest cannot access owner preview');
       assert.equal(firstLoad.data.meta.primaryProfileId, profileId);
       assert.equal((await call(`/profiles/${profileId}/public`)).status, 404);
       const other = `wivah_session=${viaMobile.cookies.wivah_session}`;
+      assert.equal((await call(`/profiles/${profileId}/preview`, { cookies: other })).status, 404, 'another member cannot access owner preview');
       const proof = await call('/auth/csrf', { cookies: other });
       assert.equal((await call(`/profiles/${profileId}/draft`, {
         method: 'PATCH', body: { displayName: 'Other account' }, cookies: `${other}; wivah_csrf=${proof.cookies.wivah_csrf}`, csrf: proof.data.data.csrfToken,
@@ -226,8 +247,50 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(underage.status, 400);
       assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].status, 'DRAFT');
 
-      const filled = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { maritalStatus: 'NEVER_MARRIED', countryCode: 'IN', city: 'Bengaluru' }, ...proof });
+      const filled = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { maritalStatus: 'NEVER_MARRIED', countryCode: 'IN', city: 'Bengaluru', heightCm: 171, preferredHeightMinCm: 160, preferredHeightMaxCm: 188 }, ...proof });
       assert.equal(filled.status, 200);
+      assert.equal(filled.headers.get('Cache-Control'), 'private, no-store');
+      assert.equal(filled.data.data.revision.heightCm, 171);
+      assert.equal(filled.data.data.revision.preferredHeightMinCm, 160);
+      assert.equal(filled.data.data.revision.preferredHeightMaxCm, 188);
+      assert.equal(filled.data.data.completion.completeRequiredFields, 6, 'optional height does not change six required fields');
+      const savedHeightReadBack = (await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision;
+      assert.equal(savedHeightReadBack.heightCm, 171, 'personal height is readable after save');
+      assert.equal(savedHeightReadBack.preferredHeightMinCm, 160, 'preferred minimum is readable after save');
+      assert.equal(savedHeightReadBack.preferredHeightMaxCm, 188, 'preferred maximum is readable after save');
+      const invalidHeight = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { heightCm: 0 }, ...proof });
+      assert.equal(invalidHeight.status, 400);
+      const invalidFraction = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { preferredHeightMinCm: 160.5 }, ...proof });
+      assert.equal(invalidFraction.status, 400);
+      const invalidOrder = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { preferredHeightMinCm: 200 }, ...proof });
+      assert.equal(invalidOrder.status, 400);
+      const unchangedAfterRejectedHeight = (await call('/profiles/me', { cookies: emailCookie })).data.data[0].revision;
+      assert.equal(unchangedAfterRejectedHeight.heightCm, 171);
+      assert.equal(unchangedAfterRejectedHeight.preferredHeightMinCm, 160);
+      assert.equal(unchangedAfterRejectedHeight.preferredHeightMaxCm, 188);
+      const partialHeightSave = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { profession: 'Software engineer' }, ...proof });
+      assert.equal(partialHeightSave.data.data.revision.heightCm, 171, 'omitted personal height is preserved');
+      assert.equal(partialHeightSave.data.data.revision.preferredHeightMinCm, 160, 'omitted preference minimum is preserved');
+      assert.equal(partialHeightSave.data.data.revision.preferredHeightMaxCm, 188, 'omitted preference maximum is preserved');
+      const noProductRange = await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { heightCm: 231, preferredHeightMinCm: 231, preferredHeightMaxCm: 240 }, ...proof });
+      assert.equal(noProductRange.status, 200, 'no product-specific upper range is enforced');
+      assert.equal(noProductRange.data.data.revision.heightCm, 231);
+      assert.equal(noProductRange.data.data.revision.preferredHeightMaxCm, 240);
+      await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { heightCm: 171, preferredHeightMinCm: 160, preferredHeightMaxCm: 188 }, ...proof });
+      const clearedOptionalHeights = await call(`/profiles/${profileId}/draft`, {
+        method: 'PATCH',
+        body: { heightCm: null, preferredHeightMinCm: null, preferredHeightMaxCm: null },
+        ...proof,
+      });
+      assert.equal(clearedOptionalHeights.status, 200);
+      assert.equal(clearedOptionalHeights.data.data.completion.completeRequiredFields, 6);
+      assert.equal(clearedOptionalHeights.data.data.revision.heightCm, null);
+      assert.equal(clearedOptionalHeights.data.data.revision.preferredHeightMinCm, null);
+      assert.equal(clearedOptionalHeights.data.data.revision.preferredHeightMaxCm, null);
+      const previewBeforeSubmit = await call(`/profiles/${profileId}/preview`, { cookies: emailCookie });
+      assert.equal(previewBeforeSubmit.data.data.privateDraft, true);
+      assert.equal(previewBeforeSubmit.data.data.status, 'DRAFT', 'preview does not submit or change status');
+      assert.equal((await call('/profiles/me', { cookies: emailCookie })).data.data[0].status, 'DRAFT');
       const staleRevision = filled.data.data.revision;
       await call(`/profiles/${profileId}/draft`, { method: 'PATCH', body: { profession: 'Software engineer' }, ...proof });
       const stale = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: staleRevision.id, revisionUpdatedAt: staleRevision.updatedAt }, ...proof });
@@ -361,16 +424,31 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(memberSummary.status, 200);
       assert.equal('dateOfBirth' in memberSummary.data.data, false);
       assert.equal('email' in memberSummary.data.data, false);
+      for (const key of ['heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+        assert.equal(key in memberSummary.data.data, false, `member summary omits ${key}`);
+      }
+      for (const key of ['heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+        assert.equal(key in memberSearch.data.data.find((item) => item.id === profileId), false, `member discovery omits ${key}`);
+      }
       assert.equal((await call(`/profiles/${profileId}/public`)).status, 404);
 
       const secondApproved = await createDiscoveryFixture(prisma, { name: 'Approved Product Designer' });
+      const publicWithHeights = await createDiscoveryFixture(prisma, {
+        name: 'Public Height Preference Sample',
+        visibility: 'PUBLIC',
+        city: 'Hyderabad',
+        profession: 'Data analyst',
+        heightCm: 172,
+        preferredHeightMinCm: 160,
+        preferredHeightMaxCm: 180,
+      });
       const inactiveApproved = await createDiscoveryFixture(prisma, { name: 'Inactive Example', status: 'SUSPENDED', visibility: 'PUBLIC' });
       const privateApproved = await createDiscoveryFixture(prisma, { name: 'Private Example', visibility: 'PRIVATE' });
       const pendingProfile = await createDiscoveryFixture(prisma, { name: 'Pending Example', profileStatus: 'PENDING_APPROVAL', visibility: 'PRIVATE', revisionStatus: 'PENDING_APPROVAL' });
       const firstPage = await call('/member/profiles/search?category=BRIDE&page=1&pageSize=1', { cookies: memberDiscoveryCookie });
       const secondPage = await call('/member/profiles/search?category=BRIDE&page=2&pageSize=1', { cookies: memberDiscoveryCookie });
-      assert.equal(firstPage.data.meta.totalItems, 2);
-      assert.equal(firstPage.data.meta.totalPages, 2);
+      assert.equal(firstPage.data.meta.totalItems, 3);
+      assert.equal(firstPage.data.meta.totalPages, 3);
       assert.equal(firstPage.data.data.length, 1);
       assert.equal(secondPage.data.meta.page, 2);
       assert.equal(secondPage.data.data.length, 1);
@@ -383,6 +461,17 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(visibleIds.has(pendingProfile.profileId), false, 'pending profiles are excluded');
       assert.equal((await call('/profiles/search?category=BRIDE&pageSize=20')).data.data.some((item) => item.id === secondApproved.profileId), false, 'registered-user profile is hidden from guest search');
       assert.equal((await call(`/profiles/${secondApproved.profileId}/public`)).status, 404, 'registered-user summary is hidden from guests');
+      const guestResultsWithHeights = await call('/profiles/search?category=BRIDE&pageSize=20');
+      const guestHeightSummary = guestResultsWithHeights.data.data.find((item) => item.id === publicWithHeights.profileId);
+      assert.ok(guestHeightSummary, 'public profile with private physical values is available in guest search');
+      for (const key of ['heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+        assert.equal(key in guestHeightSummary, false, `guest search omits ${key}`);
+      }
+      const guestDetailWithHeights = await call(`/profiles/${publicWithHeights.profileId}/public`);
+      assert.equal(guestDetailWithHeights.status, 200);
+      for (const key of ['heightCm', 'preferredHeightMinCm', 'preferredHeightMaxCm']) {
+        assert.equal(key in guestDetailWithHeights.data.data, false, `guest summary omits ${key}`);
+      }
       assert.equal((await call(`/member/profiles/${profileId}/summary`, { cookies: memberCookie })).status, 404, 'profile owner cannot discover their own profile');
       assert.equal((await call(`/member/profiles/${secondApproved.profileId}/summary`, { cookies: memberDiscoveryCookie })).status, 200, 'another active member can open the member-only summary');
 
