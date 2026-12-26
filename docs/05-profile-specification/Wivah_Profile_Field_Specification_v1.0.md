@@ -36,7 +36,7 @@
 | Profile display name | `displayName` | string | Required | 2–80 characters; trim whitespace; do not require legal name |
 | Gender | `gender` | enum | Required | Proposed values: `WOMAN`, `MAN`, `NON_BINARY`, `SELF_DESCRIBED`, `PREFER_NOT_TO_SAY`; if self-described, require `genderDescription` |
 | Date of birth | `dateOfBirth` | date | Required | Valid date; person must be at least 18; reject future dates |
-| Height | `heightCm` | integer | Optional | Proposed range 120–230 cm; confirm range with product owner |
+| Height | `heightCm` | positive integer, centimetres | Optional | No product-specific minimum or maximum range is approved yet |
 | Marital status | `maritalStatus` | enum | Required | `NEVER_MARRIED`, `DIVORCED`, `WIDOWED`, `SEPARATED`, `OTHER`; `OTHER` requires description |
 | Profile headline | `headline` | string | Optional | 0–120 characters |
 | About me | `aboutMe` | text | Optional | Defined in Section 9; avoid duplicate storage |
@@ -124,8 +124,8 @@ All partner preferences are optional. A user may leave any preference open.
 |---|---|---|---|---|
 | Preferred minimum age | `preferredAgeMin` | integer | Optional | 18–100 |
 | Preferred maximum age | `preferredAgeMax` | integer | Optional | 18–100; must be >= minimum when both supplied |
-| Preferred minimum height | `preferredHeightMinCm` | integer | Optional | Proposed range 120–230 cm |
-| Preferred maximum height | `preferredHeightMaxCm` | integer | Optional | Must be >= minimum when both supplied |
+| Preferred minimum height | `preferredHeightMinCm` | positive integer, centimetres | Optional | No product-specific minimum or maximum range is approved yet |
+| Preferred maximum height | `preferredHeightMaxCm` | positive integer, centimetres | Optional | No product-specific minimum or maximum range is approved yet; must be >= minimum when both supplied |
 | Preferred marital statuses | `preferredMaritalStatuses` | enum array | Optional | Values from marital status enum |
 | Preferred religions | `preferredReligions` | string/reference array | Optional | Max 20; empty means no preference |
 | Preferred communities | `preferredCommunities` | string/reference array | Optional | Max 20 |

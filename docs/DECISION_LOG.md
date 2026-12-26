@@ -1,4 +1,85 @@
 
+## 2026-12-15 — Public landing page and guest discovery (APPROVED)
+
+- The landing page and guest browsing/search are available without registration.
+- Guests may browse and open only approved, published, discovery-eligible profiles with `PUBLIC` visibility.
+- Public summaries use the profile's permitted public projection, including photos only when approved and individually opted into public preview.
+- Guest search filters: Bride/Groom (Bride selected initially, no All option), city, age range, and broad profession/education, only where the filtered field is itself public. Bride/Groom map to `WOMAN`/`MAN` profile genders.
+- Use temporary images during development; select approved/licensed production assets before launch. OTP entry remains outside the landing page and in the separate authentication experience.
+- Sign-in is required to shortlist or express interest. Messaging and contact exchange remain unavailable in MVP.
+- Use the label **Approved** for moderation status; do not imply identity-document verification, which is out of scope.
+- **Pending review before broader public launch:** decide how guest search should include public profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender. Under the MVP Bride/Groom-only selector, neither option returns these profiles; direct public profile URLs remain available under the normal privacy rules.
+- Details are maintained in the PRD, architecture, API design and privacy matrix.
+
+## 2026-12-17 — Interim password registration; OTP parked (APPROVED)
+
+- The first registration step accepts one identifier: email or mobile number. New users continue to account setup with a password; returning users log in with that identifier and password.
+- Do not send or require OTP in the interim registration/login flow. Mark supplied contact identifiers unverified until the future OTP flow verifies ownership.
+- Do not expose a public contact-existence lookup. Use a neutral login prompt and generic duplicate-registration/authentication responses.
+- Do not use unverified email/mobile for password recovery or claim contact ownership. Password recovery before OTP support is available remains an open decision.
+- Preserve a future requirement to support OTP delivery to both email and mobile/SMS. Resend remains selected for email; SMS provider and future OTP use cases remain open.
+- This decision supersedes the earlier OTP-required signup/login behavior for the interim flow. Details: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+## 2026-12-17 — Local test accounts for the password signup pilot (APPROVED)
+
+- Run the pilot using fictitious accounts in the local `wivah_dev` PostgreSQL database. Save successful test signups and private profile drafts there, and use fresh identifiers for password signup.
+- Treat existing OTP accounts as local test data. Preserve them and their drafts. Review recovery and any transition for real OTP accounts before a public rollout.
+- Allow local pilot accounts to sign in, see their saved display name on the dashboard, and read or edit their own private profile draft. Profile publishing, member interactions, and password recovery are deferred from the pilot.
+- Historical pilot navigation decision: show unavailable dashboard sidebar items with a Coming soon label. Dashboard and My Profile were the active sidebar links for pilot accounts. This navigation decision was superseded on 2026-12-19 below.
+- Approved local password rules: 5–128 Unicode code points, NFC normalization, spaces and paste allowed, no required character classes, and a local common-password blocklist. Store salted Argon2id hashes with initial settings of 19 MiB, 2 iterations, and parallelism 1.
+- For production, recommend 15 characters for password-only sign-in or at least 8 when sign-in requires an independent second factor. Confirm the policy before rollout. [NIST password guidance](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#passwords)
+- Approved pilot limits per rolling 15 minutes: registration 5 per identifier and 20 per IP; login 10 per identifier and 50 per IP. Throttled requests return a generic `429` and `Retry-After`.
+
+## 2026-12-17 — Profile basics during signup (APPROVED)
+
+- Collect profile display name, gender and date of birth on the signup page. Ask for a gender description when self-described is selected. Apply the profile specification's adult eligibility and privacy rules.
+- Create a private profile draft when signup succeeds. Use its display name in the signed-in dashboard header. Keep `/dashboard` as the destination and defer the rest of profile onboarding.
+
+## 2026-12-17 — Fixed OTP for local testing only (APPROVED)
+
+- While the currently implemented OTP screen is still being used locally, allow the fixed test code `000000` only when `NODE_ENV=development` and `LOCAL_DEV_OTP_ENABLED=true`.
+- Restrict OTP request, resend and verify using this override to the configured web origin and loopback connections. Skip email delivery for local requests. Show the hint in Vite development builds when the API reports the override is active.
+- This is a local testing shortcut, not the interim registration policy. Disable/remove it when switching to the no-OTP password flow; production OTP must use generated codes and real delivery.
+
+## 2026-12-19 — Shared UI typography and accessibility baseline (APPROVED)
+
+- Preserve the Wivah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
+- Adopt the `unify-ui-typography-accessibility` OpenSpec proposal's shared type scale and semantic design tokens across all existing public, account, member, and preview pages.
+- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivah design standards, not claims about WCAG minimum font sizes.
+- Use WCAG 2.2 AA relevant checks for text and non-text contrast, keyboard interaction, focus, labels/feedback, text resize/spacing, and reflow. Do not present this scoped verification as full-site certification.
+- Keep existing routes, authentication, privacy projections, demo labels, and deferred features unchanged. OTP remains parked.
+- Full implementation scope and acceptance scenarios: [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md).
+
+## 2026-12-19 — Signed-in dashboard and public discovery (APPROVED)
+
+- Replace the pilot sidebar placeholders with exactly three working destinations: Dashboard, Discover Matches, and My Profile. Use the approved `member-dashboard-discovery` mockup and shared member layout.
+- The dashboard shows saved primary-profile progress and up to three eligible public Bride summaries. Discover Matches supports Bride/Groom, age, city, profession/education, and paging. Both flows use the existing public projection and remain read-only.
+- Keep the local password pilot restrictions. OTP, profile publishing, recommendations/ranking, interests, shortlists, contact exchange, and other member interactions remain deferred at this baseline.
+- Keep `/demo/dashboard` and `/demo/profiles` separate from signed-in account data. Production public discoverability still requires the approved-photo eligibility work from the photo operations milestone.
+- OpenSpec plan and acceptance cases: [`member-dashboard-discovery`](../openspec/changes/member-dashboard-discovery/proposal.md).
+
+## 2026-12-15 — Email OTP signup experience (APPROVED; superseded for interim flow on 2026-12-17)
+
+- Signup collects email only; the user enters a six-digit OTP before account activation.
+- After successful registration verification, route to the current member dashboard at `/dashboard`.
+- The current dashboard is a sample-data preview. Profile setup/onboarding after verification is deferred and must be decided as a later flow.
+- Email OTP is the only MVP authentication channel; mobile/SMS remains deferred as recorded in the authentication decisions.
+- Full authentication requirements and policy: `07-authentication/Authentication_Decisions_v1.0.md` and `07-authentication/Authentication_Session_Specification_v1.0.md`.
+
+## 2026-12-15 — Local dashboard demo access (APPROVED; unchanged)
+
+- Keep the sample dashboard preview separate from real account registration; it creates no account or session.
+- Provide a labeled local development preview for the sample member dashboard without creating an account or session.
+- Make the demo preview route available only in development builds and redirect from it in production.
+
+## 2026-12-16 — Local mock member profile preview (APPROVED)
+
+- While real OTP delivery and member authentication are being designed, provide a development-only mock member profile flow using the Rahul Sharma sample.
+- Let the local preview explore the ten documented profile sections and save fictional draft values through a loopback-only, development API endpoint to a dedicated local PostgreSQL table. Do not treat those values as real member data.
+- Enable the API endpoint only when `NODE_ENV=development` and `LOCAL_MOCK_MEMBER_ENABLED=true`; also require the configured web origin and a loopback connection.
+- Keep the mock route unavailable in production. It is a UI/product preview, not a substitute login or production persistence mechanism.
+- The Photos section may preview file selection only; actual private upload, processing, moderation, and visibility remain a separate implementation.
+
 ## 2026-12-13 — Recommendation behaviour v1.0 (APPROVED)
 
 - User-approved: normalised weighted score out of 100.
@@ -21,7 +102,7 @@
 - Still open: source access/licence verification, PIN-code source verification, initial catalogue curation and detailed implementation contracts.
 
 
-## 2026-12-13 — Email-only OTP for MVP (Approved; supersedes prior channel decision)
+## 2026-12-13 — Email-only OTP for MVP (historical; superseded for interim flow on 2026-12-17)
 
 - Resend is selected as the MVP email OTP delivery provider.
 - MVP registration requires email; email OTP verification is required before account activation.
@@ -45,3 +126,44 @@
 - Public photo preview requires both approval and per-photo owner opt-in. At least one approved photo is required before public discovery, but public-preview opt-in is not required for that eligibility check.
 - Incomplete uploads expire after 24 hours; a daily idempotent job removes their R2 objects and updates records. This does not approve a general retention/deletion schedule, which remains deferred.
 - Full specification: `11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`.
+
+## 2026-12-20 — Private member shortlists in the local pilot (APPROVED)
+
+- Add Shortlisted as the fourth signed-in member destination. A member may save or remove an eligible public profile from the dashboard preview, Discover Matches, or the member summary, then revisit it in Shortlisted.
+- Allow signed-in fictional local password-pilot accounts to save while their own private profile draft is incomplete. Preserve the existing loopback and session restrictions; do not enable this exception for a broader rollout.
+- A save is private to the account. It does not notify or contact the candidate, express interest, publish a profile, or reveal contact information. Show only the current permitted public summary; if it becomes ineligible, show a generic removable unavailable entry.
+- Real-user shortlist eligibility when contact details are unverified remains open before production rollout. See [`member-shortlists`](../openspec/changes/member-shortlists/proposal.md).
+
+## 2026-12-24 — Profile submission journey and phased implementation (APPROVED; FIRST SLICE IMPLEMENTED LOCALLY)
+
+- Preserve the reviewed Wivah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
+- Member journey: sign in → Dashboard → My Profile draft → review the submission preview → submit for review → see a pending-review status. Keep **Save draft** distinct from **Review & submit**; saving alone does not submit, approve, publish, or make a profile discoverable.
+- The review screen shows the submitted details and privacy notice before the member confirms. Submission uses the existing required-field and adult-eligibility rules; optional fields and photos are not required to submit.
+- The initial submission slice ended when the signed-in member's revision was safely recorded as pending approval and the member could read that status after refresh or sign-in. Admin decisions and member-only discovery were added in the local pilot recorded below.
+- The submitted revision is read-only while pending review. A member cannot edit or withdraw it in this first slice; any later change to that rule needs a separate decision.
+- Admin review was added in the local pilot recorded below: an `ADMIN` can approve, request changes with a reason, or reject with a reason; the member sees the decision and any feedback. Approval publishes the reviewed revision to signed-in members only. Photo moderation remains a separate check.
+- **Still open:** members cannot withdraw or edit a revision while pending review; a resubmission journey needs a separate decision. Production admin MFA is still required before any hosted admin access. Guest discovery remains `PUBLIC` only and must follow photo eligibility rules. Contact information remains private in every case.
+- The profile submission UI and API are implemented locally under the `member-profile-submission` OpenSpec change. Admin review and feedback are implemented locally under `local-admin-profile-review`; see `IMPLEMENTATION_STATUS.md` for verification and working-copy status.
+
+## 2026-12-24 — Local administrator review pilot (APPROVED; IMPLEMENTED LOCALLY)
+
+- Use one manually provisioned local `ADMIN` account for MVP profile review. Admin authentication is password-only in this pilot, with an adaptive password hash and server-side admin-scoped sessions. This exception is restricted to development and loopback access; production admin MFA remains required.
+- The admin may inspect submitted revisions and approve, request changes, or reject. Non-approval decisions require a reason. Decisions are transactional and auditable, and an admin cannot review their own profile.
+- Approval publishes the exact submitted revision to signed-in members only (`REGISTERED_USERS`). Guest discovery remains limited to `PUBLIC`; rejected, pending, private, and draft profiles remain unavailable to other members.
+- Admin provisioning needs the project owner to run the interactive local command and choose a unique password. Photo moderation, MFA, admin recovery, guest publication, and hosted admin access remain outside this pilot.
+- The local MVP admin password minimum is 5 characters (maximum 128). The interactive provisioning command can replace the hash for the same active admin email to recover from a mismatched local password; it still refuses a second admin and is unavailable outside local development.
+- See [`Local_Admin_Pilot_Setup.md`](08-admin/Local_Admin_Pilot_Setup.md) and the [`local-admin-profile-review` OpenSpec change](../openspec/changes/local-admin-profile-review/proposal.md).
+
+## 2026-12-25 — Member correction and resubmission deferred
+
+- Keep the proposed journey for a later change: after an admin requests changes with a reason, the member can review that feedback, edit a new draft revision, preview it, and resubmit it for review. Preserve the previously reviewed revision and its decision history.
+- The product owner chose to prioritize the bride/groom member profile and discovery experience first. Do not implement this resubmission journey in the current member-profile improvement work.
+- Whether rejected profiles may be resubmitted and whether pending submissions may be withdrawn or edited remain open decisions.
+
+## 2026-12-25 — Contextual member profile editor and saved preview (APPROVED)
+
+- Organize My Profile into Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Keep this section navigation inside My Profile; retain the existing top-level member destinations.
+- Keep the existing six required profile details as the only submission blockers. Signup provides display name, gender, and date of birth, so a new account starts at 3/6. Conditional explanations remain required when the selected gender or marital status needs one. All other fields in this change are optional.
+- Add only personal height and preferred minimum/maximum height. Store positive whole-centimetre integers; when both preferred bounds exist, maximum must be at least minimum. Do not enforce a product-specific height range until one is approved. Preferences remain private and do not affect match ranking or eligibility.
+- Provide a separate **Preview as a member** view based on the owner’s latest saved revision. Do not include unsaved edits, exact birth date, account contact details, or height/preferences. Preview is owner-only, private/no-store, and never submits or publishes a profile. Keep it separate from **Review & submit**.
+- Keep pending/approved/changes-requested/rejected revisions read-only in this pilot. Profile photos, photo uploads, matching/ranking changes, and correction/resubmission remain separate work.

@@ -1,6 +1,6 @@
 # Wivah — Database Design Document (DDD)
 
-**Document version:** 1.8  
+**Document version:** 1.9
 **Database:** PostgreSQL  
 **ORM:** Prisma  
 **Status:** Updated working baseline; verify against original PDF before production database PDF
@@ -29,6 +29,9 @@ Define the logical data model, relationships, lifecycle states, constraints and 
 | `roles` | Role definitions |
 | `user_roles` | User-to-role assignments |
 | `sessions` | Active login sessions |
+| `otp_challenges` | Purpose-bound, expiring OTP verification challenges |
+| `email_deliveries` | Resend email outbox and delivery lifecycle tracking |
+| `email_webhook_events` | Idempotency records for provider delivery webhooks |
 | `profiles` | Stable profile identity and lifecycle |
 | `profile_access` | User access to a profile |
 | `profile_revisions` | Versioned profile content |
@@ -36,6 +39,7 @@ Define the logical data model, relationships, lifecycle states, constraints and 
 | `approval_history` | Admin moderation decisions |
 | `consent_records` | Consent and revocation records |
 | `interests` | Interest exchange between profiles |
+| `shortlists` | Private member-to-public-profile saves; one row per account and target |
 | `notifications` | User notification records |
 | `audit_logs` | Sensitive and administrative activity |
 
@@ -63,6 +67,41 @@ erDiagram
 
 The following is a logical outline. Exact column types, nullability, naming and migration details must be confirmed in the implementation schema.
 
+### Implemented Prisma profile foundation — 15 December 2026
+
+- `profiles` stores the creator, lifecycle status, profile visibility, and the pointer to the currently published revision. New profiles default to `DRAFT` and `PRIVATE` so they cannot become discoverable by default.
+- `profile_revisions` stores a unique revision number per profile, its moderation status, and typed basic/search fields: display name, gender, date of birth, height, marital status, headline/about text, country/state/city, highest qualification, and profession. Draft fields remain nullable; submission validation must enforce required fields.
+- `local_mock_profile_drafts` stores only fictional local preview data in JSONB. It is not related to a user/profile, and its API is disabled outside explicitly enabled local development. Real member profile sections must use typed/reviewed profile schema rather than this mock table.
+- The published-revision foreign key is composite and binds the selected revision to the same profile. Publishing an approved revision and updating the pointer must happen transactionally.
+- `profile_section_visibilities` stores controlled per-section visibility overrides, unique per profile and section. Missing override rows use the approved section defaults in the privacy matrix.
+- Approval timestamps are stored on revision records. A full append-only `approval_history` table and moderation workflow are separate follow-up work; do not treat the current status fields as a replacement for the audit trail.
+
+These models are defined in `apps/api/prisma/schema.prisma` and introduced by migration `20261215150000_profile_revision_visibility`.
+
+The first member draft API uses `profiles.created_by_user_id` to authorize the account that created a private draft. `profile_access` grants for guardians/editors and owner-transfer workflows are not yet represented in the Prisma schema; add them before implementing shared profile management.
+
+### Local password signup migration
+
+Migration `20261217160000_local_password_auth` permits a user to have an email or a mobile number, adds a password hash and mobile verification timestamp, and tags sessions by authentication method. Existing sessions default to `EMAIL_OTP`, and password sessions use `PASSWORD_PILOT`. A server-side password signup saves the user, member role, private profile revision, and session in one transaction.
+
+The migration preserves existing identifiers and verification dates. Before applying, check for existing emails that share a `lower(btrim(email))` value. If any do, stop the migration and reconcile account ownership before retrying. A unique index reserves the normalized email across existing and newly created users. Mobile numbers are stored in E.164 and are unique when present. The database requires at least one contact identifier.
+
+`password_auth_attempts` stores keyed digests of the submitted identifier and client IP, with the operation and attempt time. Expired rows are removed as new attempts are recorded. To roll the pilot back locally, disable `LOCAL_PASSWORD_AUTH_ENABLED` and keep the schema and account data. Re-enable it to use the stored password accounts again.
+
+### Inspecting local database records
+
+For local development, use Prisma Studio rather than the Docker Desktop Images
+screen to browse table rows. From the repository root, run:
+
+```sh
+npm run db:studio --workspace=@wivah/api -- --port 5555 --browser none
+```
+
+Open <http://localhost:5555>. The Studio model names map to the PostgreSQL
+tables as follows: `Profile` → `profiles`, `ProfileRevision` →
+`profile_revisions`, and `ProfileSectionVisibility` →
+`profile_section_visibilities`, and `Shortlist` → `shortlists`. See the README for [finding an account and its profiles in Studio](../../README.md#find-an-account-and-its-profiles) or [checking an account with psql](../../README.md#check-a-local-account-from-the-postgresql-terminal).
+
 ### `users`
 
 Stores account identity and lifecycle.
@@ -86,6 +125,37 @@ Joins users to roles. Enforce uniqueness for each `(user_id, role_id)` pair.
 ### `sessions`
 
 Stores server-side session records, expiry and revocation metadata. Never store raw reusable credentials in logs.
+
+### `otp_challenges`
+
+Stores future email/SMS, purpose-bound OTP challenges. Persist the normalized
+destination, channel, optional user reference, purpose, keyed verifier hash,
+expiry, attempt limit and count, lifecycle timestamps, and request IP used for
+rolling-window rate limits. Never store the plaintext OTP. Do not enable mobile
+OTP until an SMS provider and India DLT requirements are approved. The request
+IP is sensitive metadata; its retention period remains subject to the general
+retention decision.
+
+### `email_deliveries`
+
+Stores one logical Resend delivery per OTP challenge, including an idempotency
+key, provider message ID, delivery state, retry counters/schedule, error
+category, and lifecycle timestamps. If the worker needs to retry an email after
+a process restart, its payload must be encrypted by the application before it
+is persisted in `encryptedPayload`; the encryption key stays outside the
+database and is versioned with `payloadKeyVersion`. Never store OTP content in
+plaintext or delivery logs.
+
+`SENDING` is an internal outbox-worker claim state. `SUPPRESSED` marks a
+deliberately non-deliverable record used to keep OTP request responses neutral;
+neither state represents provider delivery.
+
+### `email_webhook_events`
+
+Stores provider event IDs and minimal event metadata so duplicate Resend
+webhooks can be rejected idempotently. Verify webhook signatures before
+accepting events. Persist only event data needed to associate the provider
+message with its delivery and update its state.
 
 ### `profiles`
 
@@ -177,6 +247,8 @@ Stores actor, action, target, timestamp and appropriate metadata for security-se
 - `ACTIVE`
 - `SUSPENDED`
 - `DELETED`
+
+In the interim password flow, successful registration sets the account to `ACTIVE`; email/mobile verification state is independent. `PENDING_VERIFICATION` must not mean merely that a contact is unverified. The current Prisma schema still requires email and lacks the password/contact fields for this interim design; update it through a reviewed migration before implementation.
 
 ### Profile status
 
@@ -308,9 +380,20 @@ Store profile-level visibility as one of:
 
 Do not assume profile-level visibility alone is sufficient to protect sensitive fields. API response shaping and authorization must also enforce field-level rules. Phone, email, full address and family contact details are not exposed by default. If contact sharing is introduced, model it as a separately authorised and auditable operation.
 
-## 16. Registration and verification data
+## 16. Registration, password and contact data
 
-The user account must have a required email identifier and email verification state/timestamp for MVP activation. Mobile number is optional and must be marked unverified in MVP; it is not an authentication or recovery route. Password hashes are not required for the passwordless OTP MVP. Store only the data required for the selected OTP workflow. Never store OTP values in plaintext; use an appropriately protected, expiring verification record and enforce retry/resend limits.
+The interim account must have at least one normalized identifier: email or
+mobile. Both may be present, each must be unique when non-null, and either may
+be added later. Store an adaptive password hash for password registration/login.
+Track email and mobile verification states independently; neither contact is
+verified by password signup. Do not use unverified contacts for password
+recovery. The current schema's required-email/no-password assumptions must be
+changed through a reviewed Prisma migration before implementing this flow.
+
+OTP challenge and delivery data remain future requirements for both email and
+mobile/SMS. Keep the destination and channel explicit, store only a protected
+OTP verifier, and enforce expiry/retry/resend limits when that capability is
+implemented. Never store plaintext OTP values.
 
 ## 17. Guardian consent and access records
 
@@ -386,7 +469,7 @@ These decisions do not finalise field-level privacy. Do not infer public visibil
 
 ## Approved privacy data decisions — 12 December 2026
 
-The authoritative MVP rules are in `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
+The authoritative MVP rules are in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
 
 ## Authentication data decision — contact methods
 
@@ -395,7 +478,7 @@ A user may register with an email address or a mobile number; both are not manda
 
 ## Authentication data decisions — approved 2026-12-12
 
-Model OTP challenges as purpose-bound, expiring records with a protected verifier, attempt count, resend metadata and consumed/revoked timestamps. Model server-side sessions with a hashed session identifier, user/device metadata, last-seen time, idle expiry, absolute expiry and revocation timestamp. Support multiple sessions per user. Add recovery-request records and audit events for admin-assisted recovery, contact changes, OTP throttling and global logout. Never store plaintext OTPs or raw reusable session secrets. Password hashes are not required for the passwordless MVP. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+Model server-side sessions with a hashed session identifier, user/device metadata, last-seen time, idle expiry, absolute expiry and revocation timestamp. Support multiple sessions per user. Store adaptive password hashes; never store plaintext passwords or raw reusable session secrets. When future OTP delivery is enabled, model purpose-bound expiring challenges, delivery/outbox states and audit events for throttling, recovery and contact changes. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ## Approved decision — Admin role model (2026-12-12)
@@ -470,12 +553,13 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 Reference entities use immutable Wivah IDs and separately stored external source identifiers. Location rows support parent-child hierarchy and administrative level/type for India → State/UT → District → Sub-district → Locality. PIN code is separate and must not be used as a unique locality key. Religion, community, education, profession and language use canonical catalogue IDs; community, education and profession support optional parent-child relationships. Deactivated values remain readable for historical profiles and are not hard-deleted when referenced. Exact physical table names and indexes are to be finalised in implementation design. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
 
 
-## Approved database decision — email-only MVP delivery (2026-12-13)
+## Historical database decision — email-only OTP (2026-12-13; superseded for interim flow)
 
-- Email is required and uniquely constrained; email verification is required for account activation.
-- Mobile is optional, normalised and unique when present, but remains unverified in MVP.
-- OTP challenges record email channel and purpose; do not create mobile OTP challenges in MVP.
-- Add/persist notification outbox/delivery records with provider (`RESEND`), provider message ID, idempotency key, delivery state, attempt count, next retry time, last error category and timestamps.
-- Webhook event IDs should be persisted or otherwise deduplicated to ensure idempotent processing.
-- Never store plaintext OTPs, provider API keys or full OTP contents in delivery logs.
-- Retention periods for outbox, webhook and challenge records remain subject to the separate data-retention decision.
+The previous required-email/passwordless schema decision is superseded by the
+2026-12-17 interim password flow. Accounts need at least one normalized,
+unique email/mobile identifier plus an adaptive password hash; contact
+verification is independent and remains false until future OTP verification.
+Future OTP delivery records must support email and SMS channels. Resend remains
+selected for email; SMS provider and related operations remain open. Preserve
+idempotent outbox/webhook handling and never store plaintext OTPs or provider
+secrets. Retention remains subject to the separate data-retention decision.

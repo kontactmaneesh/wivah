@@ -1,10 +1,10 @@
 # Wivah — API Design Document (ADD)
 
-**Document version:** 1.8  
+**Document version:** 2.1
 **API style:** REST  
 **Backend:** NestJS  
 **API specification:** Swagger / OpenAPI  
-**Status:** Updated working baseline; verify against original PDF before production API PDF
+**Status:** Working API baseline; guest search and public-summary route contracts are implemented and documented
 
 > Reconstructed from project decisions available in the conversation. This is not a verbatim conversion of the original API PDF and endpoint details must be validated before implementation.
 
@@ -42,6 +42,7 @@ Apply CSRF protection appropriate to the cookie-authentication design.
 | POST | `/auth/login` | Sign in |
 | POST | `/auth/logout` | End session |
 | GET | `/auth/session` | Get current session/user |
+| GET | `/auth/csrf` | Return a CSRF token for the authenticated browser session |
 | POST | `/auth/verify` | Complete configured verification |
 
 Exact request/response fields and verification mechanism remain to be confirmed.
@@ -70,6 +71,45 @@ Illustrative endpoint group:
 | GET | `/profiles/:profileId/revisions` | List authorised revision history |
 
 An edit to an approved profile must create a new revision. It must not mutate the currently published revision.
+
+### Implemented private member drafts and review submission — 24 December 2026
+
+These endpoints require an active verified session cookie. `GET /auth/csrf` returns a double-submit token and sets the matching `wivah_csrf` cookie. Cookie-authenticated write requests must include that value in `X-CSRF-Token` and have an `Origin` (or `Referer`) matching the configured `WEB_ORIGIN`.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/profiles/me` | List profiles created by the signed-in user with their current draft and required-field completion. `meta.primaryProfileId` identifies the earliest profile for the dashboard. |
+| POST | `/api/v1/profiles` | Create a `PRIVATE` profile and its first empty `DRAFT` revision |
+| PATCH | `/api/v1/profiles/:profileId/draft` | Update supported fields on the creator’s draft revision only |
+| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved revision for review with `{ revisionId, revisionUpdatedAt }`; requires CSRF, ownership and an unchanged revision version |
+
+The editor supports basic information, location, education, career, headline and about-me fields. Draft saves may be incomplete. The server calculates completion across `displayName`, `gender` (plus description when self-described), `dateOfBirth`, `maritalStatus` (plus details for Other), `countryCode` and `city`. Submission revalidates those fields and the adult-only rule on the server. Missing requirements return HTTP 409 with `message` and `fields`; stale, duplicate, and concurrent state changes also return HTTP 409. The draft update uses a revision status and timestamp condition so it cannot overwrite a submitted revision.
+
+`GET /profiles/me` returns the owner’s latest `DRAFT` or `PENDING_APPROVAL` revision and `submittedAt`, with `Cache-Control: private, no-store`. Submission atomically changes both profile and revision to `PENDING_APPROVAL`; visibility remains `PRIVATE` and `publishedRevisionId` remains unset. The pending revision is read-only. The anonymous search/summary API remains restricted to approved public revisions, so submission does not make a profile discoverable. Guardian/editor profile-access grants, admin review decisions, publication, photo moderation, and editing the remaining profile sections are not implemented in this slice.
+
+### Owner profile drafts and saved-revision preview — local password pilot
+
+These authenticated routes use the member session cookie. Draft writes also require the double-submit CSRF token and matching origin. Owner responses are private and use `Cache-Control: private, no-store`.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/profiles/me` | List the signed-in owner's profile records and latest editable or submitted revision |
+| PATCH | `/api/v1/profiles/:profileId/draft` | Save supported fields only to the owner's editable draft; accepts optional positive integer `heightCm`, `preferredHeightMinCm`, and `preferredHeightMaxCm` without a product-specific upper bound; rejects a preferred maximum below the minimum |
+| GET | `/api/v1/profiles/:profileId/preview` | Return an allowlisted view of the owner's saved revision; does not use unsaved browser values, return protected fields, or change workflow state |
+| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved revision for admin review |
+
+The saved-revision preview is owner-only and is not the public profile endpoint. It omits exact date of birth, account email/mobile, personal and preferred height values, and partner preferences. See the privacy matrix for the projection boundary. Profile completion and submission continue to use exactly six required details; height and other supported optional fields do not block submission.
+
+### Local mock member profile preview — development only
+
+This endpoint is a local UI preview bridge, not part of the production member API contract. It stores the fictional Rahul sample's ten-section editor values in the dedicated `local_mock_profile_drafts` PostgreSQL table. It is enabled only when `NODE_ENV=development` and `LOCAL_MOCK_MEMBER_ENABLED=true`; the API guard also requires the configured `WEB_ORIGIN`, a loopback client address, and a loopback Host header. Disable it in every hosted environment.
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/v1/dev/mock-member/profile` | Read the singleton local mock profile draft; returns `fields: null` before its first save |
+| PUT | `/api/v1/dev/mock-member/profile` | Replace the saved mock profile field map after checking field names, string values, field lengths, and request size |
+
+The mock editor uses fictional values and does not create a `User`, `Profile`, or authenticated session. The Photo section remains filename preview only. This JSON persistence is scoped to the local mock; real member profile fields are stored through the typed authenticated draft API. Neither editor implements photo upload or matching/ranking changes.
 
 ## 6. Profile access and guardian endpoints
 
@@ -109,6 +149,36 @@ Illustrative endpoint group:
 
 Search must return only approved, published profiles that satisfy profile status and visibility rules. Apply pagination and validate filter inputs. Do not rely on frontend filtering to protect private data.
 
+### Public guest access — approved 15 December 2026
+
+`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
+
+Implemented guest-search query parameters are:
+
+| Parameter | Required | Validation / behavior |
+|---|---:|---|
+| `category` | Yes | `BRIDE` or `GROOM`; maps to `WOMAN` or `MAN`. There is no All option. |
+| `minAge` | No | Integer from 18 to 100, inclusive. |
+| `maxAge` | No | Integer from 18 to 100, inclusive; must be at least `minAge` when both are supplied. |
+| `city` | No | Non-empty, trimmed text up to 100 characters; case-insensitive exact match. Applied only when Location is public. |
+| `keyword` | No | Non-empty, trimmed text up to 100 characters; case-insensitive partial match against public profession or highest-qualification fields only. |
+| `page` | No | Positive integer; defaults to 1. |
+| `pageSize` | No | Integer from 1 to 100; defaults to 20. |
+
+Example: `GET /api/v1/profiles/search?category=BRIDE&minAge=24&maxAge=32&city=Bengaluru&keyword=engineer&page=1&pageSize=20`.
+
+The search response uses the standard envelope and includes `data` plus `meta.page`, `meta.pageSize`, `meta.totalItems`, and `meta.totalPages`. Each summary may contain `id`, `displayName`, calculated `age`, `gender`, `maritalStatus`, and only those optional `city`, `countryCode`, `highestQualification`, `profession`, `headline`, and `aboutMe` values whose sections are public. Exact date of birth and contact details are never returned. Photos are omitted until the photo model and public-preview controls are implemented.
+
+Bride is the initial UI selection. Profiles with `NON_BINARY`, `SELF_DESCRIBED`, or `PREFER_NOT_TO_SAY` gender do not match either selector; they remain accessible by a valid public profile URL if otherwise public. This is an MVP limitation to revisit before broader public launch.
+
+Public summary returns the same safe field projection without pagination. It returns `404` when a profile is not approved, published, public, or otherwise eligible; this avoids distinguishing private and nonexistent profile IDs.
+
+Apply a filter only against a corresponding field that is visible in the public projection; filtering must not disclose hidden values through result inclusion, counts, or error differences. Use pagination and the normal validation/error envelope.
+
+Current implementation note (19 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints do not expose creator/account data, workflow state, revision internals, DOB, or photos. They are read-only for both guest and pilot-member discovery.
+
+Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
+
 ## 9. Interests and shortlists
 
 Illustrative endpoint group:
@@ -123,6 +193,10 @@ Illustrative endpoint group:
 | POST | `/interests/:interestId/withdraw` | Withdraw sent interest |
 | POST | `/shortlists` | Add a profile to shortlist |
 | DELETE | `/shortlists/:profileId` | Remove a profile from shortlist |
+
+The implemented `member-shortlists` pilot adds `GET /shortlists` and `GET /shortlists/status?profileIds=<comma-separated UUIDs>` alongside POST and DELETE. All four operations require an authenticated member session. Writes require the existing origin and CSRF checks. A local fictional password-pilot account may use these operations while its own draft is incomplete; this exception remains loopback-only. Real-user eligibility for unverified contacts remains open. The [versioned pilot OpenAPI contract](openapi/password-pilot.yaml) defines request and response fields.
+
+`GET /shortlists?page=1&search=<term>` returns 10 entries per page (page size is fixed) with `profileId`, `createdAt`, `available`, and `summary`. The optional search is trimmed, capped at 100 characters, case-insensitive, and partially matches only public display name, city, or profession. Matching occurs over the caller's saved profiles before count and pagination. Search never tests a field hidden by its profile section visibility. The summary is the current permitted public projection; when the target loses public eligibility, `available` is `false` and `summary` is `null`, without name, photo, or reason. `meta` includes page, pageSize (always 10), totalItems, and totalPages. `GET /shortlists/status` accepts 1–20 UUIDs and returns only the caller's saved IDs. `POST /shortlists` accepts `{ "profileId": "<uuid>" }` and returns `{ "data": { "profileId": "<uuid>", "saved": true }, "meta": {} }`; DELETE has the same envelope with `saved: false`. Duplicate POST and repeated DELETE are idempotent. Saving an own, missing, or ineligible target fails without exposing restricted profile data.
 
 Prevent duplicate active interests for the same profile pair, including reverse-direction duplicates.
 
@@ -370,11 +444,32 @@ All routes below are relative to `/api/v1`.
 | POST | `/auth/register` |
 | POST | `/auth/login` |
 | POST | `/auth/logout` |
-| GET | `/auth/session` |
-| POST | `/auth/verify-otp` |
-| POST | `/auth/resend-otp` |
+| POST | `/auth/logout-all` |
+| POST | `/auth/otp/request` |
+| POST | `/auth/otp/verify` |
+| POST | `/auth/otp/resend` |
 
-MVP registration accepts full name, required email, optional mobile number, and user type (`BRIDE`, `GROOM`, `PARENT_GUARDIAN`). Email is the only OTP channel in MVP; mobile is optional and unverified.
+The **interim approved flow** starts registration with one identifier (email or mobile). New users continue with account details and a password; returning users log in with the same identifier and password. Register/login set an HttpOnly `wivah_session` cookie after successful password authentication. The exact DTO fields, password policy/hash configuration, mobile normalization, and generic duplicate response must be finalized in OpenAPI before implementation. Do not expose a public contact-existence lookup. Keep a neutral login prompt available throughout signup and avoid responses that confirm whether a contact belongs to an account.
+
+Email and mobile identifiers are stored as unverified until OTP verification is added. Do not use an unverified contact for password recovery. Password recovery while OTP is parked is still undecided. Passwords must be adaptively hashed, and registration/login attempts must be rate-limited.
+
+The local password pilot has a separate [OpenAPI contract](openapi/password-pilot.yaml) for capability detection, password registration and login, session inspection, CSRF, and logout. The password pilot is enabled through local development configuration. Successful signup stores an unverified email or mobile, a salted Argon2id password hash, a private first draft, and a server-side session. It performs no email or SMS delivery. The pilot session is restricted to reading and editing its own private draft, dashboard data, and session lifecycle operations.
+
+The local-only admin review pilot uses a separate contract in [local-admin-pilot.yaml](openapi/local-admin-pilot.yaml). Its `/admin` endpoints require an active admin-scoped session and loopback development access; all writes require same-origin CSRF. `GET /admin/profiles` returns paginated status rows, `GET /admin/profiles/{profileId}` returns a pending submitted revision, `GET /admin/profiles/{profileId}/decisions` returns admin-only decision history, and `POST /admin/profiles/{profileId}/decision` records a decision. The authenticated owner reads their latest status and feedback from `GET /profiles/{profileId}/review-status`. Signed-in member discovery uses `GET /member/profiles/search` and `GET /member/profiles/{profileId}/summary`, which can include approved `REGISTERED_USERS` profiles. The public guest endpoints remain unchanged and exclude those profiles.
+
+The existing email OTP verification route can still accept `signupProfile` during registration. It creates a private draft with the account when those fields are supplied. Access to legacy OTP test accounts remains separate from password signup.
+
+Future OTP must support both email and mobile/SMS with a channel-aware contract. Resend is selected for email. The SMS provider and OTP use cases are pending. Reconfirm the six-digit code, five-minute expiry, cooldown and rate limits before activation.
+
+### Provider webhooks
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/webhooks/resend` | Verify and process Resend email delivery events |
+
+The Resend webhook endpoint requires the raw request body and valid `svix-id`,
+`svix-timestamp`, and `svix-signature` headers. Event IDs are deduplicated in
+the database. Provider message IDs and delivery states remain internal.
 
 ### Users and profiles
 
@@ -432,6 +527,8 @@ Admin photo review endpoints require the `ADMIN` role, record the decision and r
 | POST | `/interests/:interestId/withdraw` |
 | POST | `/shortlists` |
 | DELETE | `/shortlists/:profileId` |
+| GET | `/shortlists` |
+| GET | `/shortlists/status` |
 
 ### Admin moderation
 
@@ -532,16 +629,16 @@ The privacy projection remains independently enforced. API DTO acceptance does n
 
 ## Approved privacy API decisions — 12 December 2026
 
-The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
+The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
 
-## Registration and OTP contact rule
+## Historical registration and OTP contact rule — superseded 2026-12-17
 
-MVP registration requests must contain a valid `email`; `mobileNumber` is optional. Send the verification/login OTP to the email address through Resend and verify it before account activation. Authentication is passwordless; no password is required. Mobile is unverified in MVP and must not be accepted as an OTP channel, login identifier or recovery route. SMS/mobile OTP is deferred to Phase 2.
+The former contract required email OTP and prohibited mobile login. The interim contract now accepts either email or mobile plus password, sends no OTP, and leaves contacts unverified. See the interim Authentication section under Endpoint naming baseline. Future OTP delivery must support both email and mobile/SMS; channel-specific DTOs and provider behavior remain to be specified before implementation.
 
 
-## Authentication API decisions — approved 2026-12-12
+## Authentication API decisions — interim password flow (2026-12-17)
 
-Authentication is passwordless email OTP in MVP, delivered through Resend. Registration/login requires email; mobile is optional and unverified. OTP challenge validity is 5 minutes; resend cooldown is 60 seconds; verification attempts are capped at five per challenge. Initial limits are five sends per contact per rolling hour and 20 per IP per rolling hour, plus risk-based throttling. Sessions allow multiple devices, idle-expire after 30 minutes and have a 7-day absolute maximum lifetime. Provide current-session logout and logout-all, plus session listing/revocation. Recovery supports a verified secondary contact or audited admin-assisted recovery. Suggested endpoints and security requirements are in `07-authentication/Authentication_Session_Specification_v1.0.md`; reconcile endpoint names with the OpenAPI contract before implementation.
+Registration and login use an email or normalized mobile identifier plus password; no OTP is sent in the interim. Require adaptive password hashing, generic authentication/duplicate responses, rate limiting, HttpOnly server-side sessions and CSRF protection. Contacts remain unverified and cannot be used for password recovery. Future OTP must support email and mobile/SMS. Resend remains selected for email; SMS provider and OTP use cases remain pending. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ## Approved decision — Admin role model (2026-12-12)
@@ -612,12 +709,11 @@ Implementation notes: the exact mathematical curve within each category, the fre
 This document is updated to include the approved Recommendation Behaviour v1.0 rules. See `../09-discovery/Recommendation_Behaviour_Specification_v1.0.md` for the authoritative operational specification.
 
 
-## Approved API decision — email-only OTP delivery (2026-12-13)
+## API decision history — email-only OTP (2026-12-13; superseded for interim flow on 2026-12-17)
 
-- OTP request DTOs require email for MVP; mobile number is optional profile/contact data only.
-- OTP request/verify/resend endpoints operate on email channel only in MVP.
-- Do not expose an SMS channel selector or mobile OTP endpoint in MVP.
+- The historical email-only OTP contract is superseded for the interim signup/login flow by identifier-plus-password authentication.
+- The future OTP requirement now includes both email and mobile/SMS; do not enable mobile delivery until an SMS provider and India DLT requirements are approved.
 - Delivery status and provider message identifiers are internal; public API responses must not expose provider secrets or unnecessary provider internals.
 - Resend webhook endpoint must verify the provider signature, deduplicate event IDs, tolerate out-of-order events and update internal delivery state.
 - Delivery failures must not activate accounts. Return a neutral retryable response without disclosing provider internals; apply existing OTP cooldown and rate limits.
-- Keep a provider adapter boundary for Phase 2 SMS, but do not expose or enable SMS until separately approved.
+- Keep an adapter per delivery channel so provider-specific work does not own OTP generation or validation.

@@ -1,0 +1,291 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  MaritalStatus,
+  ProfileGender,
+  ProfileRevisionStatus,
+  ProfileStatus,
+  ProfileVisibility,
+  Prisma,
+} from '@prisma/client';
+import { PrismaService } from '../database/prisma.service';
+import { parseAndValidateBirthDate } from './profile-birth-date';
+import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
+
+const draftInclude = {
+  adminDecisions: {
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: { decision: true, reason: true, createdAt: true },
+  },
+  revisions: {
+    where: { status: { in: [ProfileRevisionStatus.DRAFT, ProfileRevisionStatus.PENDING_APPROVAL, ProfileRevisionStatus.APPROVED, ProfileRevisionStatus.CHANGES_REQUESTED, ProfileRevisionStatus.REJECTED] } },
+    orderBy: { revisionNumber: 'desc' as const },
+    take: 1,
+  },
+};
+
+const completionFields = 6;
+
+@Injectable()
+export class ProfileDraftsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listForUser(userId: string, passwordPilot = false) {
+    const profiles = await this.prisma.profile.findMany({
+      where: {
+        createdByUserId: userId,
+        ...(passwordPilot ? {
+          visibility: { in: [ProfileVisibility.PRIVATE, ProfileVisibility.REGISTERED_USERS] },
+          status: { in: [ProfileStatus.DRAFT, ProfileStatus.PENDING_APPROVAL, ProfileStatus.APPROVED, ProfileStatus.CHANGES_REQUESTED, ProfileStatus.REJECTED] },
+        } : {}),
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: draftInclude,
+    });
+    const primaryProfileId = profiles[0]?.id ?? null;
+    profiles.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
+    return { data: profiles.map(toDraftResponse), meta: { primaryProfileId, passwordPilot } };
+  }
+
+  async getReviewStatus(userId: string, profileId: string) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { id: true, revisionNumber: true, status: true, submittedAt: true, reviewedAt: true } },
+        adminDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reason: true, createdAt: true } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    return { data: { ...profile, latestDecision: profile.adminDecisions[0] ?? null }, meta: {} };
+  }
+
+  async getMemberPreview(userId: string, profileId: string) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      select: {
+        id: true,
+        status: true,
+        visibility: true,
+        sectionVisibilities: { select: { section: true, visibility: true } },
+        revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: {
+          status: true,
+          displayName: true,
+          gender: true,
+          dateOfBirth: true,
+          maritalStatus: true,
+          city: true,
+          countryCode: true,
+          highestQualification: true,
+          profession: true,
+          headline: true,
+          aboutMe: true,
+        } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+
+    const revision = profile.revisions[0];
+    const visible = (section: string, fallback: boolean) => {
+      const override = profile.sectionVisibilities.find((entry) => entry.section === section);
+      return override ? override.visibility !== ProfileVisibility.PRIVATE : fallback;
+    };
+    const basicVisible = visible('BASIC_INFORMATION', true);
+    const locationVisible = visible('LOCATION', true);
+    const educationVisible = visible('EDUCATION', false);
+    const careerVisible = visible('CAREER', false);
+    const aboutVisible = visible('ABOUT_ME', true);
+    const age = revision?.dateOfBirth ? calculateAge(revision.dateOfBirth) : null;
+    return {
+      data: {
+        profileId: profile.id,
+        status: profile.status,
+        visibility: profile.visibility,
+        privateDraft: profile.status === ProfileStatus.DRAFT,
+        displayName: basicVisible ? revision?.displayName ?? null : null,
+        age: basicVisible ? age : null,
+        gender: basicVisible ? revision?.gender ?? null : null,
+        maritalStatus: basicVisible ? revision?.maritalStatus ?? null : null,
+        ...(locationVisible && revision?.city ? { city: revision.city } : {}),
+        ...(locationVisible && revision?.countryCode ? { countryCode: revision.countryCode.trim() } : {}),
+        ...(educationVisible && revision?.highestQualification ? { highestQualification: revision.highestQualification } : {}),
+        ...(careerVisible && revision?.profession ? { profession: revision.profession } : {}),
+        ...(aboutVisible && revision?.headline ? { headline: revision.headline } : {}),
+        ...(aboutVisible && revision?.aboutMe ? { aboutMe: revision.aboutMe } : {}),
+      },
+      meta: {},
+    };
+  }
+
+  async createForUser(userId: string) {
+    const profile = await this.prisma.profile.create({
+      data: {
+        createdByUserId: userId,
+        status: ProfileStatus.DRAFT,
+        visibility: ProfileVisibility.PRIVATE,
+        revisions: { create: { revisionNumber: 1, status: ProfileRevisionStatus.DRAFT } },
+      },
+      include: draftInclude,
+    });
+    return { data: toDraftResponse(profile), meta: {} };
+  }
+
+  async updateDraft(userId: string, profileId: string, dto: UpdateProfileDraftDto, passwordPilot = false) {
+    const profile = await this.prisma.profile.findFirst({
+      where: {
+        id: profileId,
+        createdByUserId: userId,
+      },
+      include: draftInclude,
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    if (profile.status !== ProfileStatus.DRAFT || profile.revisions.length === 0) {
+      throw new ConflictException('This profile does not have an editable draft');
+    }
+
+    const revision = profile.revisions[0];
+    const nextPreferredHeightMinCm = dto.preferredHeightMinCm === undefined ? revision.preferredHeightMinCm : dto.preferredHeightMinCm;
+    const nextPreferredHeightMaxCm = dto.preferredHeightMaxCm === undefined ? revision.preferredHeightMaxCm : dto.preferredHeightMaxCm;
+    if (nextPreferredHeightMinCm !== null && nextPreferredHeightMaxCm !== null && nextPreferredHeightMaxCm < nextPreferredHeightMinCm) {
+      throw new BadRequestException({ message: 'Preferred maximum height must be greater than or equal to the minimum height.', fields: ['preferredHeightMaxCm'] });
+    }
+    const update: Prisma.ProfileRevisionUpdateInput = {};
+    if (dto.displayName !== undefined) update.displayName = dto.displayName;
+    if (dto.gender !== undefined) update.gender = dto.gender;
+    if (dto.genderDescription !== undefined) update.genderDescription = dto.genderDescription;
+    if (dto.dateOfBirth !== undefined) {
+      update.dateOfBirth = dto.dateOfBirth ? parseAndValidateBirthDate(dto.dateOfBirth) : null;
+    }
+    if (dto.heightCm !== undefined) update.heightCm = dto.heightCm;
+    if (dto.preferredHeightMinCm !== undefined) update.preferredHeightMinCm = dto.preferredHeightMinCm;
+    if (dto.preferredHeightMaxCm !== undefined) update.preferredHeightMaxCm = dto.preferredHeightMaxCm;
+    if (dto.maritalStatus !== undefined) update.maritalStatus = dto.maritalStatus;
+    if (dto.maritalStatusDetails !== undefined) update.maritalStatusDetails = dto.maritalStatusDetails;
+    if (dto.headline !== undefined) update.headline = dto.headline;
+    if (dto.aboutMe !== undefined) update.aboutMe = dto.aboutMe;
+    if (dto.countryCode !== undefined) update.countryCode = dto.countryCode;
+    if (dto.state !== undefined) update.state = dto.state;
+    if (dto.city !== undefined) update.city = dto.city;
+    if (dto.highestQualification !== undefined) update.highestQualification = dto.highestQualification;
+    if (dto.profession !== undefined) update.profession = dto.profession;
+
+    const nextGender = dto.gender === undefined ? revision.gender : dto.gender;
+    if (nextGender !== ProfileGender.SELF_DESCRIBED) update.genderDescription = null;
+    const nextMaritalStatus = dto.maritalStatus === undefined ? revision.maritalStatus : dto.maritalStatus;
+    if (nextMaritalStatus !== MaritalStatus.OTHER) update.maritalStatusDetails = null;
+
+    const changed = await this.prisma.profileRevision.updateMany({
+      where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt },
+      data: update,
+    });
+    if (changed.count !== 1) {
+      throw new ConflictException('Your saved profile changed. Refresh it before saving again.');
+    }
+    const savedRevision = await this.prisma.profileRevision.findUniqueOrThrow({ where: { id: revision.id } });
+    return {
+      data: toDraftResponse({ ...profile, revisions: [savedRevision] }),
+      meta: {},
+    };
+  }
+
+  async submitDraft(userId: string, profileId: string, dto: SubmitProfileDto, passwordPilot = false) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      include: draftInclude,
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+    const revision = profile.revisions[0];
+    if (profile.status !== ProfileStatus.DRAFT || !revision || revision.status !== ProfileRevisionStatus.DRAFT) {
+      throw new ConflictException('This profile is no longer an editable draft. Refresh your profile.');
+    }
+    if (revision.id !== dto.revisionId || revision.updatedAt.toISOString() !== dto.revisionUpdatedAt) {
+      throw new ConflictException('Your saved profile changed. Refresh it and review the latest version.');
+    }
+    const missing: string[] = [];
+    if (!revision.displayName?.trim() || revision.displayName.trim().length < 2) missing.push('displayName');
+    if (!revision.gender || (revision.gender === ProfileGender.SELF_DESCRIBED && !revision.genderDescription?.trim())) missing.push('gender');
+    if (!revision.dateOfBirth) missing.push('dateOfBirth');
+    else {
+      try { parseAndValidateBirthDate(revision.dateOfBirth.toISOString().slice(0, 10)); }
+      catch { missing.push('dateOfBirth'); }
+    }
+    if (!revision.maritalStatus || (revision.maritalStatus === MaritalStatus.OTHER && !revision.maritalStatusDetails?.trim())) missing.push('maritalStatus');
+    if (!revision.countryCode?.trim()) missing.push('countryCode');
+    if (!revision.city?.trim()) missing.push('city');
+    if (missing.length) throw new ConflictException({ message: 'Complete the required profile fields before submitting.', fields: missing });
+
+    const submittedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const profileChange = await tx.profile.updateMany({ where: { id: profileId, createdByUserId: userId, status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE }, data: { status: ProfileStatus.PENDING_APPROVAL } });
+      const revisionChange = await tx.profileRevision.updateMany({ where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt }, data: { status: ProfileRevisionStatus.PENDING_APPROVAL, submittedAt } });
+      if (profileChange.count !== 1 || revisionChange.count !== 1) throw new ConflictException('Your saved profile changed. Refresh and try again.');
+    });
+    const updated = await this.prisma.profile.findUniqueOrThrow({ where: { id: profileId }, include: draftInclude });
+    return { data: toDraftResponse(updated), meta: {} };
+  }
+}
+
+function calculateAge(dateOfBirth: Date, today = new Date()) {
+  let age = today.getUTCFullYear() - dateOfBirth.getUTCFullYear();
+  const monthDifference = today.getUTCMonth() - dateOfBirth.getUTCMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && today.getUTCDate() < dateOfBirth.getUTCDate())) age -= 1;
+  return age;
+}
+
+function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof draftInclude }>) {
+  const revision = profile.revisions[0] ?? null;
+  const complete = revision ? [
+    Boolean(revision.displayName?.trim()),
+    revision.gender !== null && (revision.gender !== ProfileGender.SELF_DESCRIBED || Boolean(revision.genderDescription?.trim())),
+    revision.dateOfBirth !== null,
+    revision.maritalStatus !== null && (revision.maritalStatus !== MaritalStatus.OTHER || Boolean(revision.maritalStatusDetails?.trim())),
+    Boolean(revision.countryCode?.trim()),
+    Boolean(revision.city?.trim()),
+  ].filter(Boolean).length : 0;
+
+  return {
+    id: profile.id,
+    status: profile.status,
+    visibility: profile.visibility,
+    submittedAt: revision?.submittedAt?.toISOString() ?? null,
+    revision: revision ? {
+      id: revision.id,
+      revisionNumber: revision.revisionNumber,
+      updatedAt: revision.updatedAt.toISOString(),
+      status: revision.status,
+      displayName: revision.displayName,
+      gender: revision.gender,
+      genderDescription: revision.genderDescription,
+      dateOfBirth: revision.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+      heightCm: revision.heightCm,
+      preferredHeightMinCm: revision.preferredHeightMinCm,
+      preferredHeightMaxCm: revision.preferredHeightMaxCm,
+      maritalStatus: revision.maritalStatus,
+      maritalStatusDetails: revision.maritalStatusDetails,
+      headline: revision.headline,
+      aboutMe: revision.aboutMe,
+      countryCode: revision.countryCode?.trim() ?? null,
+      state: revision.state,
+      city: revision.city,
+      highestQualification: revision.highestQualification,
+      profession: revision.profession,
+    } : null,
+    completion: {
+      percent: Math.round((complete / completionFields) * 100),
+      completeRequiredFields: complete,
+      requiredFields: completionFields,
+    },
+    latestDecision: profile.adminDecisions[0] ? {
+      decision: profile.adminDecisions[0].decision,
+      reason: profile.adminDecisions[0].reason,
+      decidedAt: profile.adminDecisions[0].createdAt.toISOString(),
+    } : null,
+  };
+}

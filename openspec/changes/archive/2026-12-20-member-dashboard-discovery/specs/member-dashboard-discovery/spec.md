@@ -1,0 +1,94 @@
+# Spec Delta
+
+## Purpose
+
+Give signed-in Wivah members a useful home page for continuing their own profile and browsing eligible approved public profile summaries.
+
+## ADDED Requirements
+
+### Requirement: Member navigation connects the three destinations
+
+Signed-in members SHALL have consistent Dashboard, Discover Matches and My Profile navigation, with the current destination identified and account sign-out reachable. Deferred menu destinations SHALL be omitted from these member pages. The development demo SHALL remain isolated from signed-in account data.
+
+#### Scenario: Navigating the member area
+- **WHEN** the member follows any of the three sidebar links or returns from a profile summary
+- **THEN** the corresponding member page opens with the same navigation and account header, and the current destination is identifiable
+
+#### Scenario: Session no longer valid
+- **WHEN** a signed-out member opens a member page or the server session check fails with an authentication or authorization rejection while navigating, refreshing, searching or opening a summary
+- **THEN** the member is directed to sign in, with no private profile information exposed
+
+#### Scenario: Session service unavailable
+- **WHEN** the server session check fails due to a network or service error
+- **THEN** the member sees a retryable error without rendering private content or being treated as successfully authenticated
+
+### Requirement: Dashboard shows accurate profile progress
+
+The dashboard SHALL use the saved primary profile display name, completion count and status. It SHALL combine the required-field progress and missing-field guidance in one card with one primary profile action. Optional improvements SHALL be identified separately from required fields.
+
+#### Scenario: Newly registered member with incomplete draft
+- **WHEN** the member has saved display name, gender and date of birth but no marital status, country code or city
+- **THEN** the card shows 50%, 3 of 6 required fields completed, private draft status, and the three missing fields
+- **AND** Continue My Profile opens the member's own draft
+
+#### Scenario: Optional details and conditional requirements
+- **WHEN** a member leaves education, career or About Me blank, or chooses a gender or marital status requiring explanation
+- **THEN** optional omissions do not lower required-field completion, and missing conditional explanations prevent the associated required field from counting as complete
+
+#### Scenario: Saved profile becomes complete
+- **WHEN** the member saves all six required fields in an editable private draft and returns to the dashboard
+- **THEN** it displays 100% and 6 of 6 required fields completed, preserves the actual private draft status, and offers Explore Profiles as its primary next action
+- **AND** profile completion neither publishes nor submits the draft for approval
+
+#### Scenario: No profile or unavailable profile data
+- **WHEN** there is no saved primary profile, or the profile request fails
+- **THEN** the former offers My Profile with an appropriate empty state and draft creation only where already permitted, and the latter shows a retryable error without invented progress
+
+#### Scenario: The saved profile cannot be edited
+- **WHEN** an authorized member's returned profile or revision is noneditable
+- **THEN** the dashboard shows its actual status and a View My Profile action without offering an unavailable edit or review action
+- **AND** if the API returns no draft revision, the dashboard marks draft progress as unavailable and uses a generic greeting instead of a fabricated name or zero-completion claim
+
+### Requirement: Dashboard previews eligible public profiles
+
+The dashboard SHALL display up to three eligible results from the existing public search projection in an Explore approved profiles section. It SHALL label the section as public browsing and provide a View all profiles link to Discover Matches. Preview results SHALL use the current public category default without inferred partner preferences.
+
+#### Scenario: Open the preview
+- **WHEN** a member loads the dashboard with eligible public Bride results
+- **THEN** at most three results appear with permitted summary facts and View summary actions, the supporting text identifies the Bride category, and View all profiles opens Discover Matches with the same starting category
+
+#### Scenario: No public profiles or failed preview
+- **WHEN** the preview search returns no profiles or the request fails
+- **THEN** the preview displays a meaningful empty or retryable error state, and the member can still navigate to My Profile and Discover Matches
+
+### Requirement: Discover Matches supports deliberate public search
+
+Discover Matches SHALL support Bride or Groom, age range, city, broad profession or education, and pagination using the existing public search rules. Bride SHALL be the initial category. Members SHALL be able to open a public summary and return to their previous search filters and page.
+
+#### Scenario: Member changes search filters
+- **WHEN** the member selects Groom or Bride, applies supported filters, or changes result page
+- **THEN** only server-returned eligible results for those inputs are shown, with the correct pagination and appropriate loading or empty feedback
+
+#### Scenario: Member views a public summary
+- **WHEN** the member opens a result and then returns to Discover Matches
+- **THEN** the selected summary opens in the member journey and the previous filters and result page are retained on return
+
+#### Scenario: Search or summary becomes unavailable
+- **WHEN** an API request fails or the chosen profile is no longer eligible for public viewing
+- **THEN** a safe error or not-found state is displayed, with navigation back or retry available as appropriate
+
+### Requirement: Public browsing preserves privacy and pilot boundaries
+
+The dashboard preview and Discover Matches SHALL use the authorized public projection for approved, published, discovery-eligible profiles. They SHALL respect section privacy and approved photo visibility, label illustrative fixture portraits, and use a safe fallback otherwise. Pilot browsing SHALL be read-only and SHALL leave contact verification, publication and member interactions deferred.
+
+#### Scenario: Restricted profiles or fields
+- **WHEN** a candidate is private, registered-user-only, unpublished, unapproved, associated with an inactive creator account, or has a restricted field
+- **THEN** the public search and summary exclude the restricted profile or field as specified by the approved privacy rules, with no private information in the response or interface
+
+#### Scenario: Fixture and ordinary profiles
+- **WHEN** approved public results include a known fictional development fixture and an ordinary profile without an eligible public preview photo
+- **THEN** the fixture's illustrative portrait is visibly labeled AI sample image and the ordinary profile uses a neutral fallback
+
+#### Scenario: Pilot member browses while their own draft is incomplete
+- **WHEN** an eligible local test account opens the dashboard or Discover Matches
+- **THEN** public browsing works while their draft remains private, and the account cannot publish, shortlist, express interest or disclose contacts through this journey

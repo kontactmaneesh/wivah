@@ -1,0 +1,90 @@
+# Spec Delta
+
+## Purpose
+
+Help signed-in members complete a private profile in small, understandable sections and inspect the saved member-visible result before requesting human review.
+
+## ADDED Requirements
+
+### Requirement: My Profile has contextual section navigation
+The member's My Profile page SHALL group editable facts under Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Section navigation SHALL appear only in My Profile, identify the selected section, and preserve the member's in-progress entries while switching sections. The top-level member navigation SHALL remain available.
+
+#### Scenario: Move between profile sections
+- **WHEN** an authenticated owner opens My Profile and selects another section
+- **THEN** that section is shown with an identifiable selected state and the owner's unsaved entries remain in the editor
+
+#### Scenario: Leave My Profile
+- **WHEN** the member opens Dashboard, Discover Matches, or Shortlisted
+- **THEN** the profile section navigation is absent and only the selected top-level destination is shown
+
+#### Scenario: Narrow or keyboard navigation
+- **WHEN** the owner uses a narrow viewport, enlarged text, or a keyboard to change sections
+- **THEN** every section and field remains reachable without horizontal page scrolling or lost focus indication
+
+### Requirement: Required progress is distinct from optional detail
+The profile editor SHALL show completion of the six existing required facts and identify missing or invalid required information. Conditional gender and marital-status explanations SHALL retain their current validation. Optional physical, education, career, about-me, and partner-preference fields SHALL not reduce required-field progress or prevent submission when omitted.
+
+#### Scenario: New account opens My Profile
+- **WHEN** an owner has only display name, gender, and date of birth saved
+- **THEN** the editor shows 3 of 6 required details completed and identifies the remaining required facts without treating optional sections as incomplete blockers
+
+#### Scenario: Complete required details with empty optional sections
+- **WHEN** the owner saves all six required facts and leaves every optional section blank
+- **THEN** the editor shows 6 of 6 required details completed and offers the existing Review & submit action after the save
+
+#### Scenario: Conditional explanation is missing
+- **WHEN** a chosen gender or marital status requires an explanation that is blank
+- **THEN** the editor identifies that missing explanation and does not indicate submission readiness
+
+### Requirement: Owner can save optional physical and partner-height details
+The owner SHALL be able to save an optional height in Physical details and optional preferred minimum and maximum heights in Partner preferences. Supplied values SHALL be positive whole-centimetre integers; this change SHALL NOT impose an unapproved product-specific upper bound. When both preference bounds are supplied, the maximum SHALL be at least the minimum. Partner preferences SHALL remain owner-only and SHALL not change discovery ranking in this change.
+
+#### Scenario: Save and return
+- **WHEN** an owner saves valid optional height details and returns after refresh or sign-in
+- **THEN** the same values appear in their editable draft without changing its private status or required completion count
+
+#### Scenario: Skip optional height details
+- **WHEN** an owner leaves height and both preferred-height bounds blank
+- **THEN** draft saving and eligible submission remain available
+
+#### Scenario: Invalid preference values
+- **WHEN** a provided height is not a positive whole-centimetre integer, or the preferred maximum is less than the preferred minimum
+- **THEN** the save is rejected with field-associated feedback and the prior saved values remain unchanged
+
+#### Scenario: No product-specific height range is assumed
+- **WHEN** an owner supplies whole-centimetre height values and the preferred bounds are correctly ordered
+- **THEN** the values are not rejected because they fall outside the unapproved proposed 120–230 cm range
+
+#### Scenario: Another viewer requests private preferences
+- **WHEN** a guest or another member requests a profile summary or candidate detail
+- **THEN** the owner's preferred-height values are absent from that response
+
+### Requirement: Owner can preview the saved member-visible profile
+My Profile SHALL provide a separate preview of the latest saved revision using only fields permitted for a signed-in member view. The preview SHALL identify that a private draft is not yet discoverable, and it SHALL hide contact details, exact birth date, and partner preferences. It SHALL not submit or publish the profile.
+
+#### Scenario: Preview saved draft
+- **WHEN** an owner opens Preview as a member after saving a draft
+- **THEN** the preview shows the saved, allowed profile facts and a private-draft notice without changing profile status
+
+#### Scenario: Unsaved edits exist
+- **WHEN** the editor has unsaved changes and the owner requests a saved-state preview
+- **THEN** the interface asks the owner to save or discard those changes before showing the saved preview, without silently including unsaved values
+
+#### Scenario: Preview and submission review are distinct
+- **WHEN** the owner leaves Preview as a member and opens Review & submit
+- **THEN** the latter shows the saved owner review with the existing confirmation and privacy notice; the preview itself has not requested admin review
+
+#### Scenario: Preview unavailable
+- **WHEN** saved profile data or its permitted projection cannot be loaded
+- **THEN** the owner sees a retryable error rather than guessed values or private fields
+
+### Requirement: Profile lifecycle remains clear in the sectioned view
+The sectioned My Profile page SHALL display the server-returned draft or review status. Pending and approved revisions SHALL remain read-only under the current pilot; a successful submission SHALL not be described as publication.
+
+#### Scenario: Owner returns while pending
+- **WHEN** the owner returns after submitting a profile for review
+- **THEN** My Profile shows Pending review and the submitted revision without editable fields or Save draft
+
+#### Scenario: Owner returns after a decision
+- **WHEN** the owner returns after approval, changes requested, or rejection
+- **THEN** My Profile shows the server-returned decision status and available feedback without offering editing or resubmission that the current pilot does not support

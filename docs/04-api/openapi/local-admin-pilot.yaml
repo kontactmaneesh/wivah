@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: Wivah local administrator and member review pilot
+  version: 0.1.0
+  description: Loopback-only development contract. Password-only admin access is not approved for deployment.
+servers:
+  - url: http://127.0.0.1:3000/api/v1
+paths:
+  /admin/auth/login:
+    post:
+      summary: Sign in to the local admin pilot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 320 }
+                password: { type: string, maxLength: 128 }
+      responses:
+        '200': { description: Admin session cookie established }
+        '401': { description: Generic credential failure }
+        '403': { description: Pilot is disabled or request is not local }
+        '429': { description: Login rate limit exceeded }
+  /admin/auth/session:
+    get:
+      summary: Check the current admin session
+      responses:
+        '200': { description: Active admin session }
+        '401': { description: No active admin session }
+  /admin/auth/csrf:
+    get:
+      summary: Retrieve a CSRF token for an authenticated admin session
+      responses:
+        '200': { description: CSRF token for subsequent state-changing admin requests }
+        '401': { description: No active admin session }
+  /admin/auth/logout:
+    post:
+      summary: Revoke the current admin session
+      responses:
+        '204': { description: Session revoked }
+        '401': { description: No active admin session }
+        '403': { description: CSRF or local pilot check failed }
+  /admin/profiles:
+    get:
+      summary: List pending profiles or filter profile status
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [DRAFT, PENDING_APPROVAL, APPROVED, CHANGES_REQUESTED, REJECTED] }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200': { description: Paginated profile status rows; non-pending rows omit revision content }
+        '401': { description: Admin session required }
+  /admin/profiles/{profileId}:
+    get:
+      summary: Read a pending submitted revision for review
+      parameters:
+        - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Submitted revision and decision history }
+        '404': { description: Profile is not pending review }
+  /admin/profiles/{profileId}/decisions:
+    get:
+      summary: Read durable admin decision history
+      parameters:
+        - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Decision actor, revision, reason, and timestamp }
+        '401': { description: Admin session required }
+  /admin/profiles/{profileId}/decision:
+    post:
+      summary: Decide a pending submitted revision
+      parameters:
+        - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: X-CSRF-Token, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, revisionId]
+              properties:
+                decision: { type: string, enum: [APPROVED, CHANGES_REQUESTED, REJECTED] }
+                revisionId: { type: string, format: uuid }
+                reason: { type: string, maxLength: 1000, description: Required for CHANGES_REQUESTED and REJECTED }
+      responses:
+        '201': { description: Decision committed with publication changes atomically }
+        '403': { description: Self-review or CSRF failure }
+        '409': { description: Missing reason or stale pending revision }
+  /profiles/{profileId}/review-status:
+    get:
+      summary: Read review status and latest feedback for the authenticated profile owner
+      security: [{ memberSession: [] }]
+      parameters:
+        - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Owner's profile status, latest revision status, and latest admin feedback }
+        '404': { description: Profile is not owned by the authenticated member }
+        '401': { description: Member session required }
+  /member/profiles/search:
+    get:
+      summary: Search approved profiles visible to a signed-in member
+      security: [{ memberSession: [] }]
+      parameters:
+        - { in: query, name: category, required: true, schema: { type: string, enum: [BRIDE, GROOM] } }
+        - { in: query, name: minAge, schema: { type: integer, minimum: 18 } }
+        - { in: query, name: maxAge, schema: { type: integer, minimum: 18 } }
+        - { in: query, name: city, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: keyword, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1, maximum: 50, default: 8 } }
+      responses:
+        '200': { description: Public and registered-user-only safe summaries; excludes the viewer's own profile }
+        '401': { description: Member session required }
+  /member/profiles/{profileId}/summary:
+    get:
+      summary: Read a profile summary authorized for the signed-in member
+      security: [{ memberSession: [] }]
+      parameters:
+        - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Permitted profile fields only; never contact details or full birth date }
+        '404': { description: Profile is not visible to this member }
+components:
+  securitySchemes:
+    memberSession:
+      type: apiKey
+      in: cookie
+      name: wivah_session

@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum UserRoleName {
+  MEMBER
+  ADMIN
+}
+
+enum ProfileStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ProfileRevisionStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  REGISTERED_USERS
+  PRIVATE
+}
+
+enum ProfileSectionKey {
+  BASIC_INFORMATION
+  RELIGION_COMMUNITY
+  LOCATION
+  EDUCATION
+  CAREER
+  FAMILY_DETAILS
+  LIFESTYLE
+  PARTNER_PREFERENCES
+  ABOUT_ME
+  PHOTOS
+}
+
+enum ProfileGender {
+  WOMAN
+  MAN
+  NON_BINARY
+  SELF_DESCRIBED
+  PREFER_NOT_TO_SAY
+}
+
+enum MaritalStatus {
+  NEVER_MARRIED
+  DIVORCED
+  WIDOWED
+  SEPARATED
+  OTHER
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum SessionMethod {
+  EMAIL_OTP
+  PASSWORD_PILOT
+  ADMIN_PASSWORD_PILOT
+}
+
+enum PasswordAuthOperation {
+  REGISTER
+  LOGIN
+  ADMIN_LOGIN
+}
+
+enum AdminProfileDecisionType {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum OtpPurpose {
+  REGISTRATION
+  LOGIN
+  RECOVERY
+}
+
+enum OtpChallengeStatus {
+  ACTIVE
+  CONSUMED
+  REVOKED
+  LOCKED
+}
+
+enum EmailProvider {
+  RESEND
+}
+
+enum EmailDeliveryStatus {
+  QUEUED
+  ACCEPTED
+  DELIVERED
+  BOUNCED
+  FAILED
+  UNKNOWN
+  SENDING
+  SUPPRESSED
+}
+
+model User {
+  id              String         @id @default(uuid()) @db.Uuid
+  email           String?        @unique @db.VarChar(320)
+  emailVerifiedAt DateTime?
+  mobileNumber    String?        @unique @db.VarChar(16)
+  mobileVerifiedAt DateTime?
+  passwordHash    String?        @db.VarChar(255)
+  status          UserStatus     @default(PENDING_VERIFICATION)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  roles           UserRole[]
+  sessions        Session[]
+  otpChallenges   OtpChallenge[]
+  profilesCreated Profile[]
+  shortlists      Shortlist[]
+  adminDecisions  AdminProfileDecision[] @relation("AdminDecisionActor")
+
+  @@map("users")
+}
+
+model Profile {
+  id                  String                     @id @default(uuid()) @db.Uuid
+  createdByUserId     String                     @db.Uuid
+  status              ProfileStatus              @default(DRAFT)
+  visibility          ProfileVisibility          @default(PRIVATE)
+  publishedRevisionId String?                    @unique @db.Uuid
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  createdBy           User                       @relation(fields: [createdByUserId], references: [id], onDelete: Restrict)
+  revisions           ProfileRevision[]          @relation("ProfileRevisions")
+  publishedRevision   ProfileRevision?           @relation("ProfilePublishedRevision", fields: [id, publishedRevisionId], references: [profileId, id], onDelete: NoAction, onUpdate: NoAction)
+  sectionVisibilities ProfileSectionVisibility[]
+  shortlists          Shortlist[]
+  adminDecisions      AdminProfileDecision[]
+
+  @@unique([id, publishedRevisionId])
+  @@index([createdByUserId])
+  @@index([status, visibility])
+  @@map("profiles")
+}
+
+model Shortlist {
+  userId    String   @db.Uuid
+  profileId String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@id([userId, profileId])
+  @@index([userId, createdAt])
+  @@map("shortlists")
+}
+
+model ProfileRevision {
+  id                   String                @id @default(uuid()) @db.Uuid
+  profileId            String                @db.Uuid
+  revisionNumber       Int
+  status               ProfileRevisionStatus @default(DRAFT)
+  displayName          String?               @db.VarChar(80)
+  gender               ProfileGender?
+  genderDescription    String?               @db.VarChar(100)
+  dateOfBirth          DateTime?             @db.Date
+  heightCm             Int?
+  preferredHeightMinCm Int?
+  preferredHeightMaxCm Int?
+  maritalStatus        MaritalStatus?
+  maritalStatusDetails String?               @db.VarChar(100)
+  headline             String?               @db.VarChar(120)
+  aboutMe              String?               @db.VarChar(1000)
+  countryCode          String?               @db.Char(2)
+  state                String?               @db.VarChar(100)
+  city                 String?               @db.VarChar(100)
+  highestQualification String?               @db.VarChar(150)
+  profession           String?               @db.VarChar(120)
+  submittedAt          DateTime?
+  reviewedAt           DateTime?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  profile              Profile               @relation("ProfileRevisions", fields: [profileId], references: [id], onDelete: Cascade)
+  publishedBy          Profile?              @relation("ProfilePublishedRevision")
+  adminDecisions       AdminProfileDecision[]
+
+  @@unique([profileId, revisionNumber])
+  @@unique([profileId, id])
+  @@index([profileId, status])
+  @@index([status, submittedAt])
+  @@index([gender, city])
+  @@index([dateOfBirth])
+  @@index([profession])
+  @@index([highestQualification])
+  @@map("profile_revisions")
+}
+
+model ProfileSectionVisibility {
+  id         String            @id @default(uuid()) @db.Uuid
+  profileId  String            @db.Uuid
+  section    ProfileSectionKey
+  visibility ProfileVisibility
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  profile    Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, section])
+  @@index([profileId, visibility])
+  @@map("profile_section_visibilities")
+}
+
+model AdminProfileDecision {
+  id          String                @id @default(uuid()) @db.Uuid
+  profileId   String                @db.Uuid
+  revisionId  String                @db.Uuid
+  actorUserId String                @db.Uuid
+  decision    AdminProfileDecisionType
+  reason      String?               @db.VarChar(1000)
+  createdAt   DateTime              @default(now())
+  profile     Profile               @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  revision    ProfileRevision       @relation(fields: [profileId, revisionId], references: [profileId, id], onDelete: Restrict)
+  actor       User                  @relation("AdminDecisionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([profileId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([decision, createdAt])
+  @@map("admin_profile_decisions")
+}
+
+// This singleton stores fictional local preview data only. Its API route is
+// disabled unless the API runs in development with LOCAL_MOCK_MEMBER_ENABLED.
+model LocalMockProfileDraft {
+  id        String   @id @db.VarChar(32)
+  fields    Json     @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("local_mock_profile_drafts")
+}
+
+model UserRole {
+  userId    String       @db.Uuid
+  role      UserRoleName
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model Session {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  secretHash        String        @unique @db.VarChar(128)
+  status            SessionStatus @default(ACTIVE)
+  method            SessionMethod @default(EMAIL_OTP)
+  userAgent         String?       @db.VarChar(512)
+  ipAddress         String?       @db.VarChar(64)
+  lastSeenAt        DateTime      @default(now())
+  idleExpiresAt     DateTime
+  absoluteExpiresAt DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([idleExpiresAt])
+  @@index([absoluteExpiresAt])
+  @@map("sessions")
+}
+
+model PasswordAuthAttempt {
+  id            BigInt                @id @default(autoincrement())
+  operation     PasswordAuthOperation
+  identifierKey String                @db.Char(64)
+  ipKey         String                @db.Char(64)
+  createdAt     DateTime              @default(now())
+
+  @@index([operation, identifierKey, createdAt])
+  @@index([operation, ipKey, createdAt])
+  @@index([createdAt])
+  @@map("password_auth_attempts")
+}
+
+model OtpChallenge {
+  id            String             @id @default(uuid()) @db.Uuid
+  userId        String?            @db.Uuid
+  email         String             @db.VarChar(320)
+  purpose       OtpPurpose
+  status        OtpChallengeStatus @default(ACTIVE)
+  verifierHash  String             @db.Char(64)
+  expiresAt     DateTime
+  attemptCount  Int                @default(0)
+  maxAttempts   Int                @default(5)
+  requestIp     String?            @db.VarChar(45)
+  consumedAt    DateTime?
+  revokedAt     DateTime?
+  lockedAt      DateTime?
+  createdAt     DateTime           @default(now())
+  user          User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  emailDelivery EmailDelivery?
+
+  @@index([email, createdAt])
+  @@index([requestIp, createdAt])
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("otp_challenges")
+}
+
+model EmailDelivery {
+  id                String              @id @default(uuid()) @db.Uuid
+  challengeId       String              @unique @db.Uuid
+  provider          EmailProvider       @default(RESEND)
+  status            EmailDeliveryStatus @default(QUEUED)
+  idempotencyKey    String              @unique @db.VarChar(128)
+  providerMessageId String?             @unique @db.VarChar(255)
+  encryptedPayload  Bytes?              @db.ByteA
+  payloadKeyVersion Int?
+  attemptCount      Int                 @default(0)
+  nextAttemptAt     DateTime?
+  lastErrorCategory String?             @db.VarChar(100)
+  queuedAt          DateTime            @default(now())
+  acceptedAt        DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  challenge         OtpChallenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  webhookEvents     EmailWebhookEvent[]
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@map("email_deliveries")
+}
+
+model EmailWebhookEvent {
+  id                String         @id @default(uuid()) @db.Uuid
+  provider          EmailProvider  @default(RESEND)
+  providerEventId   String         @unique @db.VarChar(255)
+  deliveryId        String?        @db.Uuid
+  providerMessageId String?        @db.VarChar(255)
+  eventType         String         @db.VarChar(64)
+  receivedAt        DateTime       @default(now())
+  processedAt       DateTime?
+  delivery          EmailDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryId, receivedAt])
+  @@index([providerMessageId])
+  @@map("email_webhook_events")
+}

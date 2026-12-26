@@ -4,23 +4,43 @@
   "private": true,
   "scripts": {
     "build": "nest build",
+    "pretest:password-pilot": "npm run db:generate && npm run build",
+    "test:password-pilot": "node --env-file=.env --test test/password-pilot.test.mjs",
+    "test:shortlists": "npm run build && node --env-file=.env --test test/shortlists.test.mjs",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main"
+    "start:prod": "node dist/main",
+    "db:generate": "prisma generate",
+    "db:validate": "prisma validate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "node prisma/seed.mjs",
+    "db:provision-admin": "node prisma/provision-admin.mjs",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.2.12",
     "@nestjs/platform-express": "^11.2.12",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "argon2": "0.45.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "dotenv": "^17.4.2",
+    "libphonenumber-js": "1.13.19",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
+    "resend": "^6.45.0",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.24",
     "@nestjs/schematics": "^11.1.0",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "typescript": "^5.9.3"
   }
 }

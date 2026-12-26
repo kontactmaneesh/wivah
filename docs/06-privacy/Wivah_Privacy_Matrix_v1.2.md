@@ -1,7 +1,7 @@
 # Wivah — Privacy Matrix
 
-**Version:** 1.0  
-**Status:** APPROVED for the Wivah MVP on 12 December 2026  
+**Version:** 1.2
+**Status:** APPROVED for the Wivah MVP; guest-experience updates approved 15 December 2026
 **Scope:** Profile visibility, viewer-specific projections, photo previews and moderation access.
 
 This matrix is authoritative for MVP privacy behaviour. The backend enforces it across discovery, profile cards, profile details, recommendations, shared links, photo delivery and exports. A shared URL never bypasses authorization.
@@ -14,6 +14,10 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 4. Public photo preview is allowed only when the owner explicitly enables it **per photo**, and only after that photo is approved. Originals remain private.
 5. Public education/career preview is limited to highest qualification, broad profession/occupation and industry, when the relevant section is public. Institution name, graduation year, employer name, income and detailed work location are not public.
 6. Moderators see calculated age and an age-eligibility result, not exact date of birth in the standard moderation interface. Any exceptional operational access to DOB must be separately authorized, purpose-limited and audited; it is not part of ordinary moderation.
+7. Anonymous guests may browse/search and open only approved, published profiles with `PUBLIC` visibility, using exactly the public projection defined here. Guest filtering is limited to city, age range and broad profession/education values that are themselves visible in that projection.
+8. The UI may label moderation-approved profiles **Approved**. Do not claim identity verification; government identity-document verification is outside the MVP.
+9. The MVP guest-search selector has only Bride and Groom options (Bride selected initially), mapped to `WOMAN` and `MAN` profiles. Other supported gender values are not returned by either guest-search option; public profile URLs continue to use the normal public projection. Revisit this guest-search limitation before broader public launch.
+10. A signed-in owner may open a saved-revision member preview of their own draft. It is private, uncached (`Cache-Control: private, no-store`), and uses a dedicated server-side allowlist. It does not expose exact date of birth, account contact details, height, partner preferences, or unsaved browser edits, and opening it does not change profile or revision status.
 
 ## 2. Field and section access matrix
 
@@ -31,6 +35,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 | Family details | No | Only with owner opt-in for registered users | Yes | Only if needed for moderation |
 | Lifestyle | No | Only with owner opt-in for registered users | Yes | Only if needed for moderation |
 | Partner preferences | No | No by default; not part of discovery projection | Yes | Restricted, only if needed |
+| Owner saved-revision preview | Not available | Not available for another member | Allowlisted member-view fields from the owner's saved revision only | Not available |
 | Headline / About Me | Approved content if section/profile is public | Subject to section/profile access | Yes | Yes, as needed |
 | Photos | Approved photo only when public preview is enabled for that photo | Approved photos when profile/section access permits | Yes | Moderation access to submitted image |
 | Phone / email | No | No by default | Owner manages own account details | Restricted operational access only when necessary and audited |
@@ -78,6 +83,7 @@ The owner may choose a profile preset (`PUBLIC`, `REGISTERED_USERS`, `PRIVATE`) 
 8. Exact DOB is not displayed to standard moderators. The moderation interface receives calculated age and age-eligibility outcome only.
 9. Owner visibility changes must take effect across search, caches, shared links and photo delivery. Cache keys and invalidation must account for viewer and visibility context.
 10. Never serialize persistence entities directly. Use viewer-specific response DTOs/projections.
+11. Guest search and public profile detail are anonymous read-only capabilities. Require authentication for shortlist and interest actions. Messaging and contact exchange are not available in the MVP.
 
 ## 6. Implementation notes
 

@@ -1,37 +1,37 @@
 # Wivah — Authentication and Session Specification v1.0
 
-**Status:** Approved MVP decisions, with implementation security limits specified below.
+**Status:** Interim no-OTP/password decisions approved on 2026-12-17. Future email and mobile OTP requirements are retained but are not enabled by the interim flow.
 
-## 1. Registration and contact verification
+## 1. Interim registration and contact handling
 
-- MVP registration requires a valid email address.
-- MVP login and account verification use email OTP only, delivered through Resend.
-- Email must be verified before the account becomes `ACTIVE`.
-- Mobile number is optional profile/contact information and is not an authentication channel in MVP.
-- Mobile OTP verification and SMS delivery are deferred to Phase 2.
-- A mobile number stored in MVP must be marked unverified and must not be used for login, account recovery or consent-based contact exchange.
-- Email values must be unique. Mobile values, when supplied, must be normalised and unique where present.
-- Passwords are not part of the MVP authentication flow.
+- The first registration step accepts exactly one identifier: a valid email address or a mobile number.
+- A new user continues to account setup and creates a password. Existing users use the same identifier and password to log in.
+- The account may be used after password-based registration/login, but supplied email and mobile contacts remain explicitly **unverified** until the future OTP flow verifies ownership.
+- Normalize email for uniqueness and mobile numbers to E.164 before uniqueness checks. Either identifier may be added later; each supplied identifier is unique across accounts.
+- Never use an unverified contact for password recovery, sensitive notifications that imply ownership, or consent-based contact exchange.
+- Do not provide a public contact-existence lookup. Always show a neutral “If you already have an account, log in” prompt. Duplicate registration and login failures must use generic responses and be rate-limited.
+- Passwords are hashed with a modern adaptive password-hashing algorithm. Do not store plaintext or reversible passwords. The exact algorithm/settings and password policy must be approved before implementation.
+- OTP is not required or sent in this interim signup/login flow.
 
-## 2. Passwordless login
+## 2. Future email/mobile OTP requirement (parked)
 
-- Login is passwordless: user enters a registered email address or mobile number and requests an OTP.
-- OTP verification creates an authenticated server-side session.
-- Do not reveal whether an unrecognised contact exists. Use a neutral response such as: “If this contact is registered, an OTP will be sent.”
-- Login and registration OTP challenges must be purpose-bound; an OTP issued for one purpose cannot be used for another.
+- The product must support OTP delivery to **email and mobile/SMS** in a future milestone. OTP is parked for the interim flow, not removed from the product plan.
+- Resend is the selected email provider. The SMS provider is not selected; India DLT requirements, sender configuration, price/limits, delivery receipts, retries and failure behavior remain open.
+- Provider adapters must keep OTP generation, challenge validation, rate limits and sessions in Wivah; providers only deliver generated codes.
+- OTP purpose and requirement remain open: decide whether it verifies signup contacts, contact changes, password recovery, login, or some combination, and whether users select one channel or can use both.
+- Retain these proposed defaults for review before re-enabling OTP: six digits, five-minute expiry, 60-second resend cooldown, five attempts per challenge, five sends per contact per rolling hour, and 20 sends per IP per rolling hour.
 
-## 3. Approved OTP and session decisions
+## 3. Session decisions and future OTP defaults
 
 | Setting | Approved value |
 |---|---:|
-| MVP OTP channel | Email only (Resend) |
-| Mobile OTP/SMS | Deferred to Phase 2 |
-| OTP length | 6 digits |
-| OTP validity | 5 minutes |
-| Resend cooldown | 60 seconds |
-| Maximum verification attempts per challenge | 5 |
-| Maximum OTP sends per contact | 5 per rolling hour |
-| Maximum OTP sends per IP | 20 per rolling hour, subject to risk controls |
+| Interim authentication | Identifier (email or mobile) + password; no OTP |
+| Future OTP channels | Email and mobile/SMS; OTP use cases and requirements pending |
+| Future email delivery provider | Resend selected |
+| Future SMS delivery provider | Not selected |
+| Proposed future OTP length / validity | 6 digits / 5 minutes |
+| Proposed future resend cooldown | 60 seconds |
+| Proposed future attempts / sends | 5 attempts/challenge; 5 sends/contact/hour; 20 sends/IP/hour |
 | Session idle timeout | 30 minutes |
 | Maximum session lifetime | 7 days |
 | Concurrent devices | Multiple devices allowed |
@@ -61,19 +61,23 @@ Rate limits are initial production defaults and should be configurable. Apply ad
 - `POST /auth/logout` revokes the current session. `POST /auth/logout-all` revokes every active session for the user.
 - Provide a session listing/revocation capability so users can review and terminate other sessions.
 - Protect cookie-authenticated state-changing requests against CSRF; validate Origin/Referer where appropriate and use a CSRF token strategy.
+- The current browser API uses a random double-submit token: authenticated `GET /auth/csrf` sets a readable `wivah_csrf` cookie and returns its value; state-changing API calls send the same value in `X-CSRF-Token`. The API also requires the request Origin (or Referer origin) to match `WEB_ORIGIN`.
 
-## 6. Account recovery and contact changes
+## 6. Password recovery and contact changes
 
-- In MVP, account recovery uses the verified email address; an unverified mobile number must never be used for recovery.
-- If the user cannot access the verified email, provide an admin-assisted recovery process with documented evidence checks, restricted permissions, reason capture and immutable audit events.
-- Admin-assisted recovery must not allow an administrator to silently replace a contact method. Notify existing verified channels where possible and apply a security hold/review period before sensitive actions.
-- Adding/changing an email or mobile number requires OTP verification of the new contact. Where the existing contact is accessible, require re-authentication or confirmation through it as an additional safeguard.
-- Recovery and contact-change flows must revoke or rotate sessions as appropriate and notify verified contact channels where possible.
+- Interim recovery is **not yet approved**. Do not send reset links/codes to unverified contacts. Decide an interim support process before enabling real accounts.
+- Future recovery may use OTP delivered to a verified email or mobile contact; channel policy and admin-assisted fallback must be approved first.
+- Adding/changing a contact requires re-authentication with the account password. The new contact remains unverified until the future OTP flow verifies it.
+- Contact replacement and recovery must be audited, must not silently replace a contact, and must revoke/rotate sessions as appropriate. Notify already-verified contacts where possible after verification capability exists.
 
-## 7. Suggested API operations
+## 7. API operations
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| POST | `/api/v1/auth/register` | Create an account from an email or mobile identifier and password; use a generic duplicate response |
+| POST | `/api/v1/auth/login` | Verify identifier and password and issue a server-side session |
+| POST | `/api/v1/auth/logout` | Revoke the current session |
+| POST | `/api/v1/auth/logout-all` | Revoke all sessions |
 | POST | `/api/v1/auth/otp/request` | Request registration/login/recovery OTP with explicit purpose |
 | POST | `/api/v1/auth/otp/verify` | Verify OTP and complete the relevant flow |
 | POST | `/api/v1/auth/otp/resend` | Resend subject to cooldown and limits |
@@ -86,7 +90,7 @@ Rate limits are initial production defaults and should be configurable. Apply ad
 | POST | `/api/v1/auth/recovery/request` | Start recovery using a verified alternate contact |
 | POST | `/api/v1/auth/recovery/admin-request` | Submit an admin-assisted recovery request |
 
-Exact DTO schemas, response codes, delivery-provider integration and admin evidence procedures must be detailed in OpenAPI and operational runbooks before implementation.
+The password-based register/login operations are the interim implementation target. OTP routes represent the parked future requirement; before enabling them, define channel-aware DTOs for email/SMS, response codes, provider integration and operational runbooks in OpenAPI.
 
 ## 8. Database implications
 
@@ -108,17 +112,18 @@ Never persist plaintext OTPs or raw session secrets. Define retention and deleti
 
 ## 10. Decision history
 
-- 2026-12-12: Initially approved either-email-or-mobile registration and verification; this channel decision was superseded on 2026-12-13 by email-only MVP authentication.
-- 2026-12-13: Approved email-only OTP authentication for MVP using Resend. Mobile is optional and unverified; SMS/mobile OTP is deferred to Phase 2.
-- 2026-12-12: Security defaults specified: six-digit OTP, 60-second resend cooldown, five attempts per challenge, five sends/contact/hour, 20 sends/IP/hour, 30-minute idle timeout.
+- 2026-12-12: Initially approved either-email-or-mobile registration and verification.
+- 2026-12-13: Superseded that choice with email-only passwordless OTP; Resend selected, mobile/SMS deferred.
+- 2026-12-17: Superseded OTP as the interim registration/login mechanism. Use email-or-mobile plus password, leave contacts unverified and park OTP. Future OTP must support both email and mobile; SMS provider and OTP use cases remain open.
+- Previously proposed OTP/security defaults (six-digit code, 60-second cooldown, five attempts, five sends/contact/hour, 20 sends/IP/hour) are retained for reassessment before the future OTP milestone.
 
 
-## 11. MVP delivery provider and failure handling — approved 2026-12-13
+## 11. Planned provider handling for the future OTP milestone
 
 ### Provider
-- Resend is the selected MVP email delivery provider.
-- Do not integrate an SMS provider in MVP. MSG91 was evaluated as a candidate but is not approved or required for MVP.
-- Keep delivery behind a provider adapter/interface so Phase 2 can add an SMS provider without moving OTP generation or verification into the provider.
+- Resend is the selected email delivery provider for future OTP delivery.
+- An SMS provider is not selected. MSG91 has not been approved; compare providers and verify India DLT requirements before selection.
+- Implement both providers behind an adapter/interface. OTP generation and verification stay in Wivah.
 
 ### Email delivery lifecycle
 - Persist the OTP challenge and an email-delivery/outbox record before attempting delivery.
@@ -139,7 +144,6 @@ Never persist plaintext OTPs or raw session secrets. Define retention and deleti
 - Monitor delivery failure/bounce rates, queue age, webhook verification failures and provider API errors.
 - Provider secrets must be rotatable without code changes.
 
-### Mobile handling in MVP
-- Mobile is optional and marked unverified. Do not use it as a login, recovery or verified contact route.
-- Do not send SMS in MVP, including fallback SMS.
-- Phase 2 must separately approve an SMS provider, India DLT registration/template requirements, pricing and failure handling before enabling mobile OTP.
+### Mobile/SMS handling
+- Mobile identifiers are allowed in the interim password flow, but remain unverified until OTP verification is implemented.
+- Do not send SMS until the provider, India DLT registration/template requirements, pricing, rate limits and delivery/failure behavior are approved.

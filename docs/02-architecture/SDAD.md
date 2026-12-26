@@ -1,6 +1,6 @@
 # Wivah — System Design & Architecture Document (SDAD)
 
-**Document version:** 1.8  
+**Document version:** 2.0
 **Product:** Wivah  
 **Status:** Updated working baseline; verify against original PDF before production architecture PDF
 
@@ -198,7 +198,13 @@ wivah/
 - Separate background processing where warranted.
 - Formal disaster recovery and capacity planning.
 
-## 15. Frontend performance
+## 15. Public and member frontend
+
+The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. The shared member shell contains `/dashboard`, `/member/discover`, `/member/discover/:profileId`, and `/member/profiles`. Member discovery uses the same read-only public projection as guest browsing; the frontend session gate does not expand API visibility. Frontend route guards are for navigation only; the API enforces access and privacy. The landing and member pages follow the Wivah design system: primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration in the separate authentication experience; OTP is parked for the current flow and reserved for a future email/mobile verification milestone.
+
+Shared typography, semantic color and control tokens, focus, reflow, and accessibility rules are maintained in [`UI_Design_System.md`](UI_Design_System.md). Frontend changes must follow that guide; its current all-route migration and verification status is tracked in `docs/IMPLEMENTATION_STATUS.md`.
+
+## 16. Frontend performance
 
 - Route-level lazy loading and code splitting.
 - TanStack Query for server state.
@@ -208,11 +214,11 @@ wivah/
 - Avoid unnecessary re-renders.
 - Measure Core Web Vitals.
 
-## 16. Testing and operations
+## 17. Testing and operations
 
 Use unit, integration and end-to-end tests. Load test login, search, profile viewing, uploads, submissions and admin review using representative data. Measure p95/p99 latency, error rate, throughput, CPU, memory and database connections. Test database and email-provider failure scenarios.
 
-## 17. Key trade-offs
+## 18. Key trade-offs
 
 - Modular monolith reduces deployment complexity while retaining module boundaries.
 - PostgreSQL supports transactional approval workflows and initial search needs.
@@ -317,16 +323,16 @@ The application must use the approved profile enums, optionality and data rules 
 
 ## Approved privacy architecture decisions — 12 December 2026
 
-The approved MVP privacy matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.0.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
+The approved MVP privacy matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
 
-## Authentication decision — contact verification
+## Authentication decision — interim password flow (2026-12-17)
 
-For MVP, the Auth module supports email OTP only through Resend. A verified email is required before account activation. Mobile number is optional and unverified; SMS OTP is deferred to Phase 2. OTP lifecycle, session and email delivery failure rules are specified in `../07-authentication/Authentication_Session_Specification_v1.0.md`.
+The interim Auth module accepts email or mobile plus password for registration and login; it does not send or require OTP. Supplied contacts remain unverified. Do not expose a contact-existence lookup or use unverified contacts for recovery. Future OTP delivery must support email and mobile/SMS; Resend is selected for email and an SMS provider remains unselected. Detailed requirements and open decisions are in `../07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
-## Authentication architecture decisions — approved 2026-12-12
+## Authentication architecture decisions — current interim flow
 
-The Auth module implements passwordless email OTP login through Resend in MVP. Mobile OTP is deferred to Phase 2. OTP challenges are purpose-bound, short-lived (5 minutes), protected at rest as a verifier rather than plaintext, single-use and rate-limited. Server-side sessions use opaque identifiers in secure HttpOnly cookies, rotate after authentication, permit multiple devices, enforce a 30-minute idle timeout and 7-day absolute lifetime, and support individual or global revocation. Recovery supports a verified secondary contact or an audited admin-assisted process. Apply CSRF protection and risk-based throttling. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+The interim Auth module verifies email/mobile plus password and creates a server-side session. Passwords use a modern adaptive hash; rate-limit signup and login, return generic errors, and protect cookie-authenticated requests with CSRF/Origin checks. Keep email/mobile contact verification states separate from account/session authentication. OTP code and email outbox components remain a future capability; future delivery must support email and SMS through provider adapters. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ## Approved decision — Admin role model (2026-12-12)
@@ -401,7 +407,7 @@ Implement reference data as an internal domain/module in the modular monolith. W
 
 ## Approved decision — MVP notification delivery architecture (2026-12-13)
 
-Use Resend for email OTP delivery in MVP. Do not integrate an SMS provider in MVP. Keep an internal delivery adapter and persistent outbox so provider-specific APIs, webhooks and retry policies remain outside core OTP generation/verification. NestJS generates and verifies OTPs; Resend only delivers email. Provider acceptance is not treated as delivery confirmation. Mobile OTP/SMS is a Phase 2 capability requiring a separate provider and compliance decision.
+For the future OTP milestone, Resend is selected for email delivery and an SMS provider remains to be selected. Use channel-specific provider adapters and a persistent outbox so providers do not own OTP generation/verification. Provider acceptance is not delivery confirmation. Approve SMS provider, India DLT compliance, limits and failure handling before enabling mobile OTP.
 
 
 ### MVP photo processing and moderation
