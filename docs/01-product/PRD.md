@@ -361,7 +361,7 @@ Suspension and restoration are controlled administrative actions with a recorded
 MVP upload limits:
 - Allowed formats: JPEG, PNG and WebP.
 - Maximum file size: 5 MB per image.
-- Maximum photos: 10 per profile.
+- Maximum photos: 5 per profile.
 - Private Cloudflare R2 storage.
 - Short-lived signed upload and read URLs.
 - Photo metadata associated with a profile revision.

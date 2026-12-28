@@ -119,7 +119,7 @@
 ## 2026-12-13 — MVP photo operations (APPROVED)
 
 - Keep photo operations MVP-simple: private R2 storage, PostgreSQL metadata and existing PostgreSQL-backed jobs; no AI moderation or separate queue infrastructure.
-- Approved upload limits remain JPEG/PNG/WebP, 5 MB per image and 10 photos per profile.
+- Approved upload limits remain JPEG/PNG/WebP, 5 MB per image and 10 photos per profile (superseded on 2026-12-28).
 - Separate processing states (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`, `EXPIRED`) from moderation states (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `REMOVED`).
 - Processing generates a resized display image and thumbnail; retry processing up to three times.
 - Single `ADMIN` role manually approves or rejects using the six-point checklist; rejection requires a reason and all decisions are audited.
@@ -183,3 +183,12 @@
 - Rejected profiles remain non-resubmittable in this slice. Editing or withdrawing a pending submission is also out of scope. No profile schema migration is planned because existing revision numbering and decision relations support this flow; PostgreSQL behavior still needs verification.
 
 2026-12-28 — Only Self-described requires gender description. Preserve prior reviewer feedback and explain applicability separately.
+
+## 2026-12-28 — Photo visibility and search (interim)
+
+- Keep otherwise eligible profiles in search when the viewer cannot see any photos. Show initials in that case. Public discovery still requires at least one approved photo. Guest previews require explicit consent for each approved photo.
+- **Revisit during photo privacy design:** Should members have a “Hide all photos from signed-in members” control while remaining searchable? Until decided, use the existing access rules for eligible signed-in members.
+
+## 2026-12-28 — Profile photo limit (APPROVED)
+
+- Each profile may have up to 5 photos in total, including the primary photo. Each JPEG, PNG or WebP image may be up to 5 MB.

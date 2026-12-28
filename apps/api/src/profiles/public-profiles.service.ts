@@ -34,6 +34,7 @@ const publicProfileSelect = {
   },
   publishedRevision: {
     select: {
+      photos: { where: { processing: 'READY', moderation: 'APPROVED' }, select: { id: true, guest: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }] },
       displayName: true,
       gender: true,
       dateOfBirth: true,
@@ -53,6 +54,7 @@ type PublicProfileRecord = Prisma.ProfileGetPayload<{
 }>;
 
 export interface PublicProfileSummary {
+  photoIds?: string[];
   id: string;
   visibility: ProfileVisibility;
   displayName: string;
@@ -126,10 +128,12 @@ export class PublicProfilesService {
         ...(viewerUserId ? { createdByUserId: { not: viewerUserId } } : {}),
         id: profileId,
         createdBy: { is: { status: UserStatus.ACTIVE } },
+        ...(!memberView ? { publishedRevision: { is: { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } } } : {}),
         status: ProfileStatus.APPROVED,
         visibility: { in: visibility },
         publishedRevision: {
           is: {
+            ...(!memberView ? { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } : {}),
             status: ProfileRevisionStatus.APPROVED,
             displayName: { not: null },
             gender: { not: null },
@@ -171,6 +175,7 @@ export class PublicProfilesService {
       {
         publishedRevision: {
           is: {
+            ...(!memberView ? { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } : {}),
             status: ProfileRevisionStatus.APPROVED,
             displayName: { not: null },
             gender: query.category === GuestProfileCategory.BRIDE ? ProfileGender.WOMAN : ProfileGender.MAN,
@@ -241,6 +246,10 @@ export class PublicProfilesService {
       if (revision.aboutMe) summary.aboutMe = revision.aboutMe;
     }
 
+    const photoPolicy = profile.sectionVisibilities.find(entry => entry.section === ProfileSectionKey.PHOTOS);
+    if (!photoPolicy || isSectionVisible(profile, ProfileSectionKey.PHOTOS, memberView)) {
+      summary.photoIds = revision.photos.filter(photo => memberView || photo.guest).map(photo => photo.id);
+    }
     return summary;
   }
 }

@@ -411,7 +411,7 @@ Access types remain `OWNER`, `GUARDIAN`, `EDITOR` and `VIEWER`. Enforce access r
 
 ## 18. Photo metadata and lifecycle
 
-`profile_photos` should include, at minimum, profile/revision association, private R2 object key, media type, file size, display order, moderation/processing state and timestamps. MVP accepted formats are JPEG, PNG and WebP; maximum 5 MB per image and 10 photos per profile. Users may reorder photos. Only photos cleared for the approved published revision may be displayed. Abandoned temporary uploads must be eligible for scheduled cleanup after a configured retention period.
+`profile_photos` should include, at minimum, profile/revision association, private R2 object key, media type, file size, display order, moderation/processing state and timestamps. MVP accepted formats are JPEG, PNG and WebP; maximum 5 MB per image and 5 photos per profile. Users may reorder photos. Only photos cleared for the approved published revision may be displayed. Abandoned temporary uploads must be eligible for scheduled cleanup after a configured retention period.
 
 ## 19. Interest integrity
 

@@ -4,9 +4,8 @@ import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { PublicHeader } from './components/PublicHeader';
-import { getPublicProfileSummary, PublicProfilesApiError } from './api/publicProfilesApi';
+import { getPublicProfileSummary, getPermittedPhotoUrl, PublicProfilesApiError } from './api/publicProfilesApi';
 import type { PublicProfileSummary } from './landing.types';
-import { getIllustrativePortrait } from './illustrativePortraits';
 import { profileInitials } from './profileInitials';
 
 function genderLabel(gender: PublicProfileSummary['gender']) {
@@ -53,6 +52,7 @@ export function PublicProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<'not-found' | 'unavailable' | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,6 +79,8 @@ export function PublicProfilePage() {
     return () => controller.abort();
   }, [profileId, retryCount]);
 
+  useEffect(() => { const controller = new AbortController(); setPhotoUrl(''); const id = profile?.photoIds?.[0]; if (profileId && id) void getPermittedPhotoUrl(profileId,id,'guest',controller.signal).then(setPhotoUrl).catch(() => {}); return () => controller.abort(); }, [profileId,profile?.photoIds?.[0]]);
+
   if (isLoading) {
     return <PublicProfileMessage title="Loading profile summary" message="Fetching the public details for this profile." role="status" action={<span className="loading-indicator" aria-hidden="true" />} />;
   }
@@ -99,7 +101,6 @@ export function PublicProfilePage() {
   }
 
   const location = [profile.city, profile.countryCode].filter(Boolean).join(', ');
-  const portrait = getIllustrativePortrait(profile.id);
   const facts = [
     { label: 'Gender', value: genderLabel(profile.gender) },
     ...(profile.maritalStatus ? [{ label: 'Marital status', value: maritalStatusLabel(profile.maritalStatus) }] : []),
@@ -114,12 +115,12 @@ export function PublicProfilePage() {
         <Link className="detail-back-link" to="/#browse"><span aria-hidden="true">←</span> Back to public profiles</Link>
         <article className="detail-card">
           <div className="detail-profile-placeholder">
-            {portrait ? (
-              <img className="detail-profile-image" src={portrait} alt="AI-generated illustrative portrait for demo use; not the profile owner." />
+            {photoUrl ? (
+              <img className="detail-profile-image" src={photoUrl} alt={`Approved photo of ${profile.displayName}`} />
             ) : (
               <span aria-hidden="true">{profileInitials(profile.displayName)}</span>
             )}
-            {portrait ? <small className="ai-sample-label">AI sample image · not the member’s photo</small> : <small>Public profile summary</small>}
+            <small>Public profile summary</small>
           </div>
           <div className="detail-content">
             <span className="detail-kicker">Public profile summary</span>

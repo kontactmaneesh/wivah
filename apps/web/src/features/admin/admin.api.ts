@@ -2,6 +2,7 @@ const API = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1'
 export type AdminProfile = { id: string; status: string; visibility: string; updatedAt: string; isResubmission: boolean; createdBy: { id: string; email: string | null }; revisions: Array<{ id: string; revisionNumber: number; status: string; submittedAt: string | null; displayName: string | null; city: string | null; gender: string | null }> };
 export type AdminDecision = { id: string; decision: string; reason: string | null; createdAt: string; actorUserId: string; revisionId: string; revision: { id: string; revisionNumber: number } };
 export type AdminDetail = { id: string; status: string; createdByUserId: string; createdBy: { email: string | null }; isResubmission: boolean; previousDecision: AdminDecision | null; revisions: Array<Record<string, unknown> & { id: string; revisionNumber: number; status: string }>; adminDecisions: AdminDecision[] };
+export type AdminPhoto = { id: string; revision: { displayName: string | null } };
 export class AdminApiError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
 async function request<T>(path: string, init: RequestInit = {}, csrfProtected = true): Promise<T> {
@@ -21,7 +22,9 @@ async function request<T>(path: string, init: RequestInit = {}, csrfProtected = 
     const payload = await response.json().catch(() => ({})) as { message?: string };
     throw new AdminApiError(response.status, payload.message || 'Admin request failed. Try again.');
   }
-  return (response.status === 204 ? undefined : response.json()) as Promise<T>;
+  if (response.status === 204 || response.headers.get('content-length') === '0') return undefined as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 export const adminApi = {
   login: (email: string, password: string) => request('/admin/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }, false),
@@ -30,4 +33,7 @@ export const adminApi = {
   profiles: (status: string | null, page: number) => request<{ data: AdminProfile[]; meta: { page: number; pageSize: number; totalItems: number; totalPages: number } }>(`/admin/profiles?page=${page}&pageSize=20${status ? `&status=${encodeURIComponent(status)}` : ''}`),
   detail: (id: string) => request<{ data: AdminDetail }>(`/admin/profiles/${encodeURIComponent(id)}`),
   decide: (id: string, revisionId: string, decision: string, reason?: string) => request(`/admin/profiles/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify({ revisionId, decision, ...(reason ? { reason } : {}) }) }),
+  photos: () => request<AdminPhoto[]>('/admin/photos'),
+  photo: (id: string) => request<{url:string}>(`/admin/photos/${encodeURIComponent(id)}`),
+  decidePhoto: (id: string, decision: string, reason?: string) => request<void>(`/admin/photos/${encodeURIComponent(id)}`, {method:'POST',body:JSON.stringify({decision,...(reason ? {reason} : {})})}),
 };

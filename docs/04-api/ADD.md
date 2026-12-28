@@ -49,7 +49,7 @@ Exact request/response fields and verification mechanism remain to be confirmed.
 
 ## 4. User endpoints
 
-Illustrative endpoint group:
+Implemented endpoint group (under the configured `/api/v1` prefix):
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -134,13 +134,18 @@ Illustrative endpoint group:
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/profiles/:profileId/photos/upload-url` | Request short-lived signed upload URL |
-| POST | `/profiles/:profileId/photos/confirm` | Confirm upload and persist metadata |
-| DELETE | `/profiles/:profileId/photos/:photoId` |
-| POST | `/admin/photos/:photoId/approve` |
-| POST | `/admin/photos/:photoId/reject` | Remove photo where permitted |
+| GET | `/photos/mine/:profileId` | List the owner's photos |
+| POST | `/photos/mine/:profileId` | Reserve a slot; returns the photo ID and short-lived upload URL (or `null` for local development) |
+| POST | `/photos/:photoId/confirm` | Confirm uploaded bytes (multipart `photo` only for local development) |
+| POST | `/photos/mine/:profileId/:photoId` | Manage photo with `action`: `remove`, `guest`, `private`, `primary` or `earlier` |
+| GET | `/photos/owner/:photoId` | Get an owner's private thumbnail URL |
+| GET | `/photos/member/:profileId/:photoId/:size` | Get an authorized member derivative URL (`thumb` or `display`) |
+| GET | `/public/photos/:profileId/:photoId/:size` | Get a permitted guest derivative URL (`thumb` or `display`) |
+| GET | `/admin/photos` | List pending photos excluding the admin's own profiles |
+| GET | `/admin/photos/:photoId` | Get a pending photo's private display URL |
+| POST | `/admin/photos/:photoId` | Decide with `decision` (`APPROVED` or `REJECTED`) and required `reason` on rejection |
 
-The browser uploads bytes directly to the private R2 bucket using the signed URL. The backend validates permissions and stores metadata. Read URLs must be short-lived and issued only after access checks.
+The browser uploads bytes directly to the private R2 bucket using the signed URL. The backend validates permissions and stores metadata. Read URLs must be short-lived and issued only after access checks. R2 uses `R2_ACCOUNT_ID`, `R2_BUCKET`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the API environment; use bucket-scoped credentials and never configure these in the web app. Local development uses the API's private filesystem adapter when R2 is not configured.
 
 ## 8. Search and discovery
 
@@ -508,14 +513,18 @@ Only the profile owner or another explicitly authorised actor may grant or revok
 
 | Method | Path |
 |---|---|
-| POST | `/profiles/:profileId/photos/upload-url` |
-| POST | `/profiles/:profileId/photos/confirm` |
-| PATCH | `/profiles/:profileId/photos/order` |
-| DELETE | `/profiles/:profileId/photos/:photoId` |
-| POST | `/admin/photos/:photoId/approve` |
-| POST | `/admin/photos/:photoId/reject` |
+| GET | `/photos/mine/:profileId` |
+| POST | `/photos/mine/:profileId` |
+| POST | `/photos/:photoId/confirm` |
+| POST | `/photos/mine/:profileId/:photoId` |
+| GET | `/photos/owner/:photoId` |
+| GET | `/photos/member/:profileId/:photoId/:size` |
+| GET | `/public/photos/:profileId/:photoId/:size` |
+| GET | `/admin/photos` |
+| GET | `/admin/photos/:photoId` |
+| POST | `/admin/photos/:photoId` |
 
-MVP policy: JPEG, PNG and WebP; maximum 5 MB per image; maximum 10 photos per profile. Upload and read URLs are short-lived. The bucket remains private. Photo metadata is associated with a profile revision and separate processing/moderation states. The server verifies actual file content and upload ownership; clients cannot set object keys or lifecycle states. Incomplete uploads expire after 24 hours and are removed by a daily cleanup job. Processing and moderation behaviour is specified in `../11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`.
+MVP policy: JPEG, PNG and WebP; maximum 5 MB per image; maximum 5 photos per profile. Upload and read URLs are short-lived. The bucket remains private. Photo metadata is associated with a profile revision and separate processing/moderation states. The server verifies actual file content and upload ownership; clients cannot set object keys or lifecycle states. Confirmation and durable job enqueue commit together. The PostgreSQL `photo_jobs` table atomically claims work using leases and claim tokens, retries processing up to three failures, and schedules 24-hour incomplete-upload expiration with per-object deletion retries. Processing and moderation behaviour is specified in `../11-photo-operations/Photo_Operations_MVP_Specification_v1.0.md`.
 
 Admin photo review endpoints require the `ADMIN` role, record the decision and reviewer in the audit trail, and require a reason for rejection. The approve/reject actions are idempotent only when repeated with the same final decision; conflicting decisions must be rejected or explicitly handled by the service.
 

@@ -17,6 +17,7 @@ export interface PublicProfileSummary {
   profession?: string;
   headline?: string;
   aboutMe?: string;
+  photoIds?: string[];
 }
 
 export interface GuestSearchFilters {

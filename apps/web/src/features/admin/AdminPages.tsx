@@ -30,12 +30,28 @@ function AdminFrame({ children, authenticated = false }: { children: React.React
           <Link to={authenticated ? '/admin/reviews' : '/admin/login'} className="font-serif text-section-title font-semibold text-primary">
             Wivah · Admin review
           </Link>
-          {authenticated && <button className="button button-outline" onClick={() => void adminApi.logout().finally(() => { window.location.href = '/admin/login'; })}>Sign out</button>}
+          {authenticated && <div className="flex gap-2"><Link className="button button-outline" to="/admin/photos">Photo queue</Link><button className="button button-outline" onClick={() => void adminApi.logout().finally(() => { window.location.href = '/admin/login'; })}>Sign out</button></div>}
         </header>
         {children}
       </div>
     </main>
   );
+}
+
+export function AdminPhotoReviewPage() {
+  const [items, setItems] = useState<Array<{id:string;revision:{displayName:string|null}}>>([]);
+  const [urls, setUrls] = useState<Record<string,string>>({});
+  const [reasons, setReasons] = useState<Record<string,string>>({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [loading, setLoading] = useState(true);
+  async function refresh() { const rows = await adminApi.photos(); setItems(rows); const entries = await Promise.all(rows.map(async (row) => [row.id,(await adminApi.photo(row.id)).url] as const)); setUrls(Object.fromEntries(entries)); }
+  useEffect(() => { let active = true; void adminApi.session().then(() => refresh()).catch((cause:unknown) => { if (active) { setError(cause instanceof Error ? cause.message : 'Could not load photo queue.'); if (cause instanceof AdminApiError && cause.status === 401) window.location.replace('/admin/login'); } }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, []);
+  async function decide(id:string, decision:'APPROVED'|'REJECTED') { setBusy(id); setError(''); try { await adminApi.decidePhoto(id,decision,reasons[id]); await refresh(); } catch(cause) { setError(cause instanceof Error ? cause.message : 'Could not save photo decision. Refresh the queue.'); } finally { setBusy(''); } }
+  return <AdminFrame authenticated><header className="mb-6"><p className="eyebrow">Image moderation</p><h1 className="mt-2 font-serif text-page-title font-semibold">Photo review queue</h1><p className="mt-2 text-body text-muted">Review photos from other profiles. Rejection requires feedback for the owner.</p></header>
+    {error && <FeedbackMessage tone="error" className="mb-4">{error}</FeedbackMessage>}
+    {loading ? <p role="status">Loading photo queue…</p> : !items.length ? <p role="status" className="rounded-xl border border-outline bg-surface p-6">No photos are waiting for review.</p> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((item) => <article key={item.id} className="rounded-xl border border-outline bg-surface p-4"><img className="aspect-square w-full rounded-lg object-cover" src={urls[item.id]} alt={`Photo submitted by ${item.revision.displayName || 'a member'}`} /><h2 className="mt-3 font-semibold">{item.revision.displayName || 'Member photo'}</h2><label className="mt-3 block text-sm">Rejection feedback<textarea className="form-input mt-1 w-full" value={reasons[item.id] ?? ''} maxLength={500} rows={3} onChange={(event) => setReasons({...reasons,[item.id]:event.target.value})} /></label><div className="mt-3 flex gap-2"><ActionButton disabled={busy===item.id} onClick={() => void decide(item.id,'APPROVED')}>Approve</ActionButton><ActionButton variant="outline" disabled={busy===item.id || !reasons[item.id]?.trim()} onClick={() => void decide(item.id,'REJECTED')}>Reject</ActionButton></div></article>)}</div>}
+  </AdminFrame>;
 }
 
 function reviewValue(revision: AdminDetail['revisions'][number] | undefined, key: string) {

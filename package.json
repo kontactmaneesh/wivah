@@ -14,7 +14,8 @@
     "dev": "concurrently -n web,api -c cyan,green \"npm run dev --workspace=@wivah/web\" \"npm run start:dev --workspace=@wivah/api\"",
     "build": "npm run build --workspaces --if-present",
     "dev:web": "npm run dev --workspace=@wivah/web",
-    "dev:api": "npm run start:dev --workspace=@wivah/api"
+    "dev:api": "npm run start:dev --workspace=@wivah/api",
+    "test:photos:e2e": "npm run build && node --env-file=apps/api/.env ./node_modules/@playwright/test/cli.js test --config apps/web/playwright.config.ts"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

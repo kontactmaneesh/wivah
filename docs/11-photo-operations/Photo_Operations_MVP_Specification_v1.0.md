@@ -12,7 +12,7 @@ Keep photo operations secure, low-cost and manageable within the existing NestJS
 
 - Formats: JPEG, PNG and WebP.
 - Maximum file size: 5 MB per photo.
-- Maximum photos: 10 per profile.
+- Maximum photos: 5 per profile.
 - Validate actual file content, not only the extension or browser MIME type.
 - Generate object keys server-side; never accept arbitrary client object keys.
 - Keep the R2 bucket private and use short-lived signed upload/read URLs.
@@ -112,3 +112,7 @@ This 24-hour rule applies only to incomplete uploads. It does not define retenti
 | Version | Date | Change | Status |
 |---|---|---|---|
 | 1.0 | 2026-12-13 | Established the simplified MVP photo upload, processing, manual moderation and incomplete-upload cleanup baseline. | Approved |
+
+## 11. Local implementation and validation status
+
+Photo processing and cleanup use the PostgreSQL `photo_jobs` table with atomic claims, expiring leases, token-guarded results, bounded retries and persistent daily scheduling. A restarted API instance reclaims due jobs and expired leases. Local validation on 28 December 2026: API and web builds, Prisma generation and schema validation passed; photo processing and signed URL TTL checks passed (3/3); web UI checks passed (10/10); and isolated PostgreSQL photo integration passed for migration backfill, duplicate confirmation, five-way reservation races, owner isolation, cancellation, processing through READY, stale-lease recovery, three failed attempts, removal during processing, independent deletion retry, missing-source cleanup, review conflicts, self-review prevention, rejection feedback and consent revocation. The integration suite also verifies that an approved primary stays visible to another member while a replacement awaits review, pending replacements are not delivered, and removing the last approved photo excludes the profile from public discovery. Desktop Chromium and iPhone 13 mobile-emulation Playwright journeys passed (2/2) using synthetic JPEG portraits and disposable accounts in a uniquely named temporary PostgreSQL database, dropped during teardown. They checked loading, invalid-format feedback, upload failure/retry, cancellation with reservation release, private preview, guest consent, pending status announcement, admin approval/rejection, rejection feedback, keyboard primary selection, removal, rendering every permitted member-detail photo, and horizontal overflow. Playwright and Chromium are configured locally. The signed URL test uses synthetic credentials and the browser flow uses the local private storage adapter; neither contacts R2. **Pending: live Cloudflare R2 smoke test.** No external R2 credentials or permissions were available in this local environment. Strict OpenSpec validation and `git diff --check` passed. These automated DOM and keyboard checks do not replace manual screen-reader review or establish full WCAG conformance.

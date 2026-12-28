@@ -7,6 +7,7 @@ import type { MemberProfileDraft } from './profile.types';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 import { useMemberContext } from '../dashboard/MemberLayout';
+import { ProfilePhotos } from './ProfilePhotos';
 
 export function ProfileManagementPage() {
   const { updateProfile } = useMemberContext();
@@ -130,7 +131,7 @@ export function ProfileManagementPage() {
                     </button>
                   ))}
                 </nav>
-                {selectedProfile && <ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} onStartCorrections={() => makeCorrections(selectedProfile.id)} />}
+                {selectedProfile && <div><ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} onStartCorrections={() => makeCorrections(selectedProfile.id)} /><ProfilePhotos profileId={selectedProfile.id} /></div>}
               </div>
             )}
           </>

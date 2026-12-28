@@ -10,7 +10,7 @@ import { MemberDashboardPage } from './features/dashboard/MemberDashboardPage';
 import { MemberDiscoverPage } from './features/landing/MemberDiscoverPage';
 import { MemberPublicProfilePage } from './features/landing/MemberPublicProfilePage';
 import { ShortlistedPage } from './features/shortlists/ShortlistedPage';
-import { AdminLoginPage, AdminReviewPage } from './features/admin/AdminPages';
+import { AdminLoginPage, AdminReviewPage, AdminPhotoReviewPage } from './features/admin/AdminPages';
 
 export default function App() {
   return (
@@ -35,6 +35,7 @@ export default function App() {
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin/reviews" element={<AdminReviewPage />} />
         <Route path="/admin/reviews/:profileId" element={<AdminReviewPage />} />
+        <Route path="/admin/photos" element={<AdminPhotoReviewPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

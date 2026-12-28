@@ -71,3 +71,11 @@ export async function getMemberProfileSummary(profileId: string, signal: AbortSi
   const result = await response.json() as { data: PublicProfileSummary };
   return result.data;
 }
+
+export async function getPermittedPhotoUrl(profileId:string, photoId:string, viewer:'guest'|'member', signal?:AbortSignal) {
+  const base = API_BASE_URL;
+  const path = viewer === 'member' ? `/photos/member/${profileId}/${photoId}/display` : `/public/photos/${profileId}/${photoId}/display`;
+  const response = await fetch(`${base}${path}`, {credentials:viewer==='member'?'include':'omit',headers:{Accept:'application/json'},signal});
+  if (!response.ok) throw new PublicProfilesApiError(response.status);
+  return (await response.json() as {url:string}).url;
+}
