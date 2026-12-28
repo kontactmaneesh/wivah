@@ -93,12 +93,16 @@ These authenticated routes use the member session cookie. Draft writes also requ
 
 | Method | Path | Behavior |
 |---|---|---|
-| GET | `/api/v1/profiles/me` | List the signed-in owner's profile records and latest editable or submitted revision |
-| PATCH | `/api/v1/profiles/:profileId/draft` | Save supported fields only to the owner's editable draft; accepts optional positive integer `heightCm`, `preferredHeightMinCm`, and `preferredHeightMaxCm` without a product-specific upper bound; rejects a preferred maximum below the minimum |
+| GET | `/api/v1/profiles/me` | List the signed-in owner's profile records and latest revision across draft, pending, approved, changes-requested, or rejected states; includes the latest decision and correction-draft metadata |
+| GET | `/api/v1/profiles/:profileId/review-status` | Return the owner's current profile/revision status and latest admin decision with its reason and timestamp |
+| POST | `/api/v1/profiles/:profileId/corrections` | For an owned `CHANGES_REQUESTED` profile, create the next private draft revision from the reviewed revision. Repeat starts return the existing correction draft; other states return HTTP 409 |
+| PATCH | `/api/v1/profiles/:profileId/draft` | Save supported fields only to the owner's editable draft, including a correction draft; accepts optional positive integer `heightCm`, `preferredHeightMinCm`, and `preferredHeightMaxCm` without a product-specific upper bound; rejects a preferred maximum below the minimum |
 | GET | `/api/v1/profiles/:profileId/preview` | Return an allowlisted view of the owner's saved revision; does not use unsaved browser values, return protected fields, or change workflow state |
-| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved revision for admin review |
+| POST | `/api/v1/profiles/:profileId/submit` | Submit the current saved draft revision, including a correction revision, for admin review |
 
 The saved-revision preview is owner-only and is not the public profile endpoint. It omits exact date of birth, account email/mobile, personal and preferred height values, and partner preferences. See the privacy matrix for the projection boundary. Profile completion and submission continue to use exactly six required details; height and other supported optional fields do not block submission.
+
+For a changes-requested profile, **Make corrections** creates the next private revision without changing the reviewed revision or its admin decision. The owner can save and preview that draft, then resubmit it through the normal saved-revision and eligibility checks. A successful resubmission becomes private and read-only while pending. Rejected-profile retry and editing/withdrawing a pending submission are outside this slice. The admin queue identifies resubmissions and shows the prior reviewed revision and reason. See the [correction/resubmission decision](../DECISION_LOG.md#2026-12-26--member-corrections-and-resubmission-approved).
 
 ### Local mock member profile preview — development only
 

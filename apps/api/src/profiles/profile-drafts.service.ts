@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AdminProfileDecisionType,
   MaritalStatus,
   ProfileGender,
   ProfileRevisionStatus,
@@ -20,7 +21,7 @@ const draftInclude = {
   adminDecisions: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
-    select: { decision: true, reason: true, createdAt: true },
+    select: { decision: true, reason: true, createdAt: true, revisionId: true },
   },
   revisions: {
     where: { status: { in: [ProfileRevisionStatus.DRAFT, ProfileRevisionStatus.PENDING_APPROVAL, ProfileRevisionStatus.APPROVED, ProfileRevisionStatus.CHANGES_REQUESTED, ProfileRevisionStatus.REJECTED] } },
@@ -60,7 +61,7 @@ export class ProfileDraftsService {
         status: true,
         visibility: true,
         revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { id: true, revisionNumber: true, status: true, submittedAt: true, reviewedAt: true } },
-        adminDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reason: true, createdAt: true } },
+        adminDecisions: { orderBy: { createdAt: 'desc' }, take: 1, select: { decision: true, reason: true, createdAt: true, revisionId: true } },
       },
     });
     if (!profile) throw new NotFoundException('Profile not found');
@@ -135,6 +136,88 @@ export class ProfileDraftsService {
       include: draftInclude,
     });
     return { data: toDraftResponse(profile), meta: {} };
+  }
+
+  async startCorrections(userId: string, profileId: string) {
+    const profile = await this.prisma.profile.findFirst({
+      where: { id: profileId, createdByUserId: userId },
+      include: draftInclude,
+    });
+    if (!profile) throw new NotFoundException('Profile not found');
+
+    const latestDecision = profile.adminDecisions[0];
+    const latestRevision = profile.revisions[0];
+    const isExistingCorrection = profile.status === ProfileStatus.DRAFT
+      && latestRevision?.status === ProfileRevisionStatus.DRAFT
+      && latestDecision?.decision === AdminProfileDecisionType.CHANGES_REQUESTED
+      && latestDecision.revisionId !== latestRevision.id;
+    if (isExistingCorrection) return { data: toDraftResponse(profile), meta: {} };
+
+    if (profile.status !== ProfileStatus.CHANGES_REQUESTED
+      || profile.visibility !== ProfileVisibility.PRIVATE
+      || profile.publishedRevisionId !== null
+      || !latestRevision
+      || latestRevision.status !== ProfileRevisionStatus.CHANGES_REQUESTED
+      || latestDecision?.decision !== AdminProfileDecisionType.CHANGES_REQUESTED
+      || latestDecision.revisionId !== latestRevision.id) {
+      throw new ConflictException('This profile is not awaiting corrections. Refresh your profile and try again.');
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const transitioned = await tx.profile.updateMany({
+          where: {
+            id: profileId,
+            createdByUserId: userId,
+            status: ProfileStatus.CHANGES_REQUESTED,
+            visibility: ProfileVisibility.PRIVATE,
+            publishedRevisionId: null,
+          },
+          data: { status: ProfileStatus.DRAFT },
+        });
+        if (transitioned.count !== 1) throw new ConflictException('This profile changed while corrections were starting. Refresh and try again.');
+
+        await tx.profileRevision.create({
+          data: {
+            profileId,
+            revisionNumber: latestRevision.revisionNumber + 1,
+            status: ProfileRevisionStatus.DRAFT,
+            displayName: latestRevision.displayName,
+            gender: latestRevision.gender,
+            genderDescription: latestRevision.genderDescription,
+            dateOfBirth: latestRevision.dateOfBirth,
+            heightCm: latestRevision.heightCm,
+            preferredHeightMinCm: latestRevision.preferredHeightMinCm,
+            preferredHeightMaxCm: latestRevision.preferredHeightMaxCm,
+            maritalStatus: latestRevision.maritalStatus,
+            maritalStatusDetails: latestRevision.maritalStatusDetails,
+            headline: latestRevision.headline,
+            aboutMe: latestRevision.aboutMe,
+            countryCode: latestRevision.countryCode,
+            state: latestRevision.state,
+            city: latestRevision.city,
+            highestQualification: latestRevision.highestQualification,
+            profession: latestRevision.profession,
+          },
+        });
+      });
+    } catch (error) {
+      // A second click racing the first returns the correction draft instead
+      // of creating another revision or replacing the member's edits.
+      if (error instanceof ConflictException) {
+        const current = await this.prisma.profile.findFirst({ where: { id: profileId, createdByUserId: userId }, include: draftInclude });
+        const revision = current?.revisions[0];
+        const decision = current?.adminDecisions[0];
+        if (current?.status === ProfileStatus.DRAFT && revision?.status === ProfileRevisionStatus.DRAFT
+          && decision?.decision === AdminProfileDecisionType.CHANGES_REQUESTED && decision.revisionId !== revision.id) {
+          return { data: toDraftResponse(current), meta: {} };
+        }
+      }
+      throw error;
+    }
+
+    const updated = await this.prisma.profile.findUniqueOrThrow({ where: { id: profileId }, include: draftInclude });
+    return { data: toDraftResponse(updated), meta: {} };
   }
 
   async updateDraft(userId: string, profileId: string, dto: UpdateProfileDraftDto, passwordPilot = false) {
@@ -285,7 +368,13 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
     latestDecision: profile.adminDecisions[0] ? {
       decision: profile.adminDecisions[0].decision,
       reason: profile.adminDecisions[0].reason,
+      revisionId: profile.adminDecisions[0].revisionId,
       decidedAt: profile.adminDecisions[0].createdAt.toISOString(),
     } : null,
+    correctionOfRevisionId: profile.status === ProfileStatus.DRAFT
+      && profile.adminDecisions[0]?.decision === AdminProfileDecisionType.CHANGES_REQUESTED
+      && profile.adminDecisions[0].revisionId !== revision?.id
+      ? profile.adminDecisions[0].revisionId
+      : null,
   };
 }

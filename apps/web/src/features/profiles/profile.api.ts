@@ -50,6 +50,13 @@ export async function submitProfileDraft(profile: MemberProfileDraft): Promise<M
   return result.data;
 }
 
+export async function startProfileCorrections(profileId: string): Promise<MemberProfileDraft> {
+  const result = await profileRequest<{ data: MemberProfileDraft }>(`/profiles/${encodeURIComponent(profileId)}/corrections`, {
+    method: 'POST',
+  });
+  return result.data;
+}
+
 async function profileRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {

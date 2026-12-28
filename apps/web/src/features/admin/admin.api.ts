@@ -1,6 +1,7 @@
 const API = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
-export type AdminProfile = { id: string; status: string; visibility: string; updatedAt: string; createdBy: { id: string; email: string | null }; revisions: Array<{ id: string; revisionNumber: number; submittedAt: string | null; displayName: string | null; city: string | null; gender: string | null }> };
-export type AdminDetail = { id: string; status: string; createdByUserId: string; createdBy: { email: string | null }; revisions: Array<Record<string, unknown> & { id: string; revisionNumber: number }>; adminDecisions: Array<{ decision: string; reason: string | null; createdAt: string; actorUserId: string }> };
+export type AdminProfile = { id: string; status: string; visibility: string; updatedAt: string; isResubmission: boolean; createdBy: { id: string; email: string | null }; revisions: Array<{ id: string; revisionNumber: number; status: string; submittedAt: string | null; displayName: string | null; city: string | null; gender: string | null }> };
+export type AdminDecision = { id: string; decision: string; reason: string | null; createdAt: string; actorUserId: string; revisionId: string; revision: { id: string; revisionNumber: number } };
+export type AdminDetail = { id: string; status: string; createdByUserId: string; createdBy: { email: string | null }; isResubmission: boolean; previousDecision: AdminDecision | null; revisions: Array<Record<string, unknown> & { id: string; revisionNumber: number; status: string }>; adminDecisions: AdminDecision[] };
 export class AdminApiError extends Error { constructor(readonly status: number, message: string) { super(message); } }
 
 async function request<T>(path: string, init: RequestInit = {}, csrfProtected = true): Promise<T> {

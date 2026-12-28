@@ -154,7 +154,7 @@
 - The local MVP admin password minimum is 5 characters (maximum 128). The interactive provisioning command can replace the hash for the same active admin email to recover from a mismatched local password; it still refuses a second admin and is unavailable outside local development.
 - See [`Local_Admin_Pilot_Setup.md`](08-admin/Local_Admin_Pilot_Setup.md) and the [`local-admin-profile-review` OpenSpec change](../openspec/changes/local-admin-profile-review/proposal.md).
 
-## 2026-12-25 — Member correction and resubmission deferred
+## 2026-12-25 — Member correction and resubmission deferred (superseded 2026-12-26)
 
 - Keep the proposed journey for a later change: after an admin requests changes with a reason, the member can review that feedback, edit a new draft revision, preview it, and resubmit it for review. Preserve the previously reviewed revision and its decision history.
 - The product owner chose to prioritize the bride/groom member profile and discovery experience first. Do not implement this resubmission journey in the current member-profile improvement work.
@@ -167,3 +167,19 @@
 - Add only personal height and preferred minimum/maximum height. Store positive whole-centimetre integers; when both preferred bounds exist, maximum must be at least minimum. Do not enforce a product-specific height range until one is approved. Preferences remain private and do not affect match ranking or eligibility.
 - Provide a separate **Preview as a member** view based on the owner’s latest saved revision. Do not include unsaved edits, exact birth date, account contact details, or height/preferences. Preview is owner-only, private/no-store, and never submits or publishes a profile. Keep it separate from **Review & submit**.
 - Keep pending/approved/changes-requested/rejected revisions read-only in this pilot. Profile photos, photo uploads, matching/ranking changes, and correction/resubmission remain separate work.
+
+## 2026-12-26 — Sequence for remaining MVP work (PLANNING PRIORITY)
+
+- The product owner wants the remaining work recorded and handled one feature at a time: (1) member corrections and resubmission, (2) real profile photos, (3) express interest, (4) preference-based recommendations, (5) guardian access and notifications, and (6) launch readiness.
+- For each feature, first review requirements, design the flow and UI where applicable, agree on open decisions, then implement and verify before moving to the next. Track details and status in `IMPLEMENTATION_STATUS.md`.
+- This sequencing does not approve unresolved behavior. OTP remains parked for now; contact exchange and messaging remain outside the agreed MVP scope.
+
+## 2026-12-26 — Member corrections and resubmission (APPROVED)
+
+- When an admin selects **Changes requested**, the member can review the latest feedback and explicitly choose **Make corrections**. Starting corrections creates one new private draft revision from the reviewed revision; it does not alter the reviewed revision or its decision history.
+- The member edits and previews the correction draft with the existing My Profile editor, then uses **Review corrections** and **Resubmit for review**. A successful resubmission moves the new revision to `PENDING_APPROVAL`, keeps the profile private, and makes that revision read-only until the next admin decision.
+- Starting the correction action again after a correction draft exists returns that same draft, preserving member edits. Only the owner can see the feedback and correction draft.
+- The admin queue labels a corrected submission as a resubmission. Admin review shows the immediately previous reviewed revision and its change-request reason alongside current and previous facts. Existing approval, another change request, and rejection decisions apply to the current pending revision and retain earlier decisions.
+- Rejected profiles remain non-resubmittable in this slice. Editing or withdrawing a pending submission is also out of scope. No profile schema migration is planned because existing revision numbering and decision relations support this flow; PostgreSQL behavior still needs verification.
+
+2026-12-28 — Only Self-described requires gender description. Preserve prior reviewer feedback and explain applicability separately.

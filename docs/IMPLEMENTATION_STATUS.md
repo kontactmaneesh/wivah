@@ -1,18 +1,43 @@
 # Implementation Status
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
 
-## Implemented locally — contextual member profile editor and saved preview
+## Planned MVP implementation sequence
+
+Work through the items below one at a time. For each item, review the relevant product and privacy requirements, agree on the member/admin journey and UI where needed, create and review an OpenSpec proposal, implement it, verify it, then update this tracker before starting the next item. The order is a planning priority, not approval of unresolved behavior. Do not mark an item complete based on a mockup or an OpenSpec proposal alone.
+
+| Order | Feature | Current state and work to plan | Status |
+| --- | --- | --- | --- |
+| 1 | Member corrections and resubmission | The approved `CHANGES_REQUESTED` correction journey is implemented locally across the owner API, My Profile editor, and admin review queue. All five grouped OpenSpec workstreams are complete. Rejected-profile retry and pending edits/withdrawal remain out of scope. | Implemented and locally verified — uncommitted |
+| 2 | Real profile photos | Sample portraits exist, but member upload, private storage and delivery, processing, moderation, owner visibility controls, and approved-photo discovery eligibility remain to implement. Follow the approved photo-operations and privacy specs. | Pending |
+| 3 | Express interest | Private shortlisting works. Sending, accepting, rejecting, and withdrawing interest, with duplicate prevention and privacy checks, remain to implement. | Pending |
+| 4 | Preference-based recommendations | Manual discovery works; live preference scoring, explanations, exclusions, refresh, and dashboard recommendations from member data remain to implement under the approved recommendation spec. | Pending |
+| 5 | Guardian access and notifications | Guardian requests, recorded consent/grants/revocation, and event notifications for review and interest activity remain to implement. Treat these as separate designs and implementation slices within this milestone. | Pending |
+| 6 | Launch readiness | Real email/mobile contact verification and OTP delivery remain parked; production admin MFA, retention/deletion, reference-data readiness, backups/recovery, hosting, and remaining end-to-end/accessibility checks need decisions and implementation before a public launch. | Pending — OTP parked |
+
+Contact exchange and messaging remain outside the agreed MVP unless the product owner changes that decision. Admin profile review itself is implemented in the local pilot; this list tracks the gaps that remain.
+
+## Implemented locally — member profile corrections and resubmission
+
+- Added owner-only `POST /api/v1/profiles/:profileId/corrections`. It creates a new private draft revision copied from the `CHANGES_REQUESTED` revision, preserves the reviewed revision and decision, and returns the existing correction draft on repeat start requests. Other profile states do not enter the correction flow.
+- My Profile displays the prior change-request reason and decision date, offers **Make corrections**, and reuses the existing editor, saved-revision preview, and submission checks. A correction draft is identified separately; the member reviews it and confirms **Resubmit for review**. Resubmission returns to private, read-only `PENDING_APPROVAL`.
+- The admin queue marks resubmissions. Admin detail includes the immediately prior reviewed revision and feedback, plus a current-versus-previous field comparison. Existing decision controls continue to decide only the current pending revision.
+- Updated the decision log, [member correction journey](05-profile-specification/Member_Corrections_Journey.md), local admin setup guide, API guide, and both member/admin OpenAPI contracts. No Prisma migration was added: the existing profile revision number uniqueness and profile/revision decision relations support this transition.
+- Verification rerun on 2026-12-28: strict OpenSpec validation, API and web production builds, Prisma validation, all **10/10** web UI tests, both changed OpenAPI YAML parses, and `git diff --check` passed. The isolated PostgreSQL integration suite passed **8/8**. It covered prior revision/decision preservation, repeat and concurrent correction starts, owner and session boundaries, saved correction read-back after sign-in, invalid/stale resubmission, private pending and member discovery exclusion, new admin queue submission time, member denial from the admin queue, and approval/change request/rejection of the current revision while retaining history. The test database was dropped after the run; local development records were unchanged.
+- OpenSpec checklist is grouped into five workstreams: backend lifecycle, member correction journey, admin review, docs/automated checks, and manual browser/accessibility acceptance. All five are complete; changes are local and uncommitted.
+- Manual browser/accessibility acceptance on 2026-12-28: walked the member correction, resubmission, admin review, and member-after-decision journey at desktop and narrow mobile widths. Confirmed correction feedback and decision date, correction draft editing and saved read-back after refresh, review of the saved revision, explicit resubmission, read-only pending state, admin resubmission identification and prior-versus-current comparison, and the final approval/read-back. Discovery excluded private/pending profiles and showed the approved summary to another signed-in member after approval; guest search remained restricted to public visibility. At 390px, the member discovery page had no horizontal overflow; the mobile navigation opened with Dashboard, Discover Matches, Shortlisted, and My Profile visible. Keyboard Tab focus showed a 3px solid primary-color outline. Profile completion and decision feedback use polite live/status semantics, and loading, empty, error, and action feedback states expose status or alert roles. No clipped or unreachable controls were observed. This was a DOM/keyboard browser review, not a VoiceOver announcement session or full WCAG audit.
+
+## Completed and pushed — contextual member profile editor and saved preview (`a26ebd5`)
 
 - My Profile now has six contextual panels: Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Panel selection is local to this editor; the dashboard, discovery, and shortlist pages retain only the top-level member navigation. Form state is owned above the panel switch so switching panels retains edits.
 - The editor keeps six required facts. Signup’s display name, gender, and date of birth form the 3/6 baseline; conditional explanations remain required where applicable. Personal height and preferred minimum/maximum height are optional positive whole centimetres. No product-specific height range has been approved. Preferred bounds must be ordered when both are entered. Height and partner preferences do not affect completion, submission eligibility, or matching.
 - Added nullable height-preference columns and an additive Prisma migration. Draft save/read-back supports all three height values. Added owner-only `GET /api/v1/profiles/:profileId/preview` with `private, no-store` and a server-side member-view allowlist. The UI previews the saved revision only, offers Save/Discard/Cancel when local edits are unsaved, and keeps preview distinct from Review & submit. Exact birth date, account contacts, and all height/preference values are excluded.
 - Existing Save draft, saved-revision Review & submit, pending/decision feedback, and read-only review states remain available. No photo-upload or matching/ranking behavior was added. Decisions and the unapproved height range are recorded in [`DECISION_LOG.md`](DECISION_LOG.md).
 - Verification completed: web UI tests (**10/10**), web production build, API production build, Prisma validation, PostgreSQL password-pilot suite (**8/8**), shortlist regression (**1/1**), OpenAPI YAML parse, and `git diff --check`. In an isolated local Chrome session, verified dirty-preview Cancel preserves edits, Discard removes unsaved edits from preview, Save and preview shows the saved revision, a simulated preview failure offers a working retry, preview keeps the draft `DRAFT` and `PRIVATE`, Review & submit is separate, confirmed submission moves to pending review, and that state remains read-only after refresh. The API suite covers saved-revision submission and approval/rejection privacy.
-- Responsive and keyboard checks: no horizontal overflow at 1440px or 320px; no horizontal overflow at 200% text with increased line, letter, and word spacing. Keyboard navigation reached the profile-section controls, and Enter activated a section. The accessibility tree exposes page landmarks, named profile-section navigation and input labels; feedback messages use alert/status semantics. The user completed the manual VoiceOver review and supplied a screenshot showing VoiceOver focused on the “Education & career” section button and announcing its Control-Option-Space activation hint. OpenSpec checklist: **14/14 tasks complete**. This screenshot records the observed screen-reader spot check; it is not a comprehensive WCAG conformance claim. The synthetic browser-test account and its profile were removed after verification. This implementation remains local and uncommitted.
+- Responsive and keyboard checks: no horizontal overflow at 1440px or 320px; no horizontal overflow at 200% text with increased line, letter, and word spacing. Keyboard navigation reached the profile-section controls, and Enter activated a section. The accessibility tree exposes page landmarks, named profile-section navigation and input labels; feedback messages use alert/status semantics. The user completed the manual VoiceOver review and supplied a screenshot showing VoiceOver focused on the “Education & career” section button and announcing its Control-Option-Space activation hint. OpenSpec checklist: **14/14 tasks complete**. This screenshot records the observed screen-reader spot check; it is not a comprehensive WCAG conformance claim. The synthetic browser-test account and its profile were removed after verification. This implementation was pushed to `dev` in `a26ebd5`.
 
 ## Completed and pushed — local admin profile review pilot (`ac04e85`)
 
@@ -157,10 +182,12 @@ Use this page to keep the implementation state clear. **Pushed** means the work 
 
 ## Next steps
 
-1. Finish the remaining local admin verification: keyboard/mobile review and the full two-member journey, including a negative decision, guest exclusion, and audit read-back. Confirm provisioning credential hygiene without exposing the password.
-2. Decide separately whether members may withdraw or edit pending submissions and how resubmission works. Keep photo moderation as a separate milestone.
-3. Production admin MFA and any hosted admin access require a separate approved design.
+1. Complete the browser and accessibility review for the locally implemented member correction and resubmission journey; update its OpenSpec checklist only for checks that pass.
+2. Continue through items 2–6 one at a time after verification. Photo moderation is its own milestone; OTP remains parked until its turn is agreed.
+3. Include the outstanding local admin checks in the launch-readiness review: provisioning credential hygiene, keyboard/mobile behavior, full two-member negative-decision journey, guest exclusion, and audit read-back. Production admin MFA and hosted access require a separate approved design.
 
 ## Tracking rule
 
 Update this page when a milestone is completed. Move work to **Completed and pushed** only after its commit has reached the shared branch. Keep local implementation and verification status separate so nobody mistakes unpushed work for shared work.
+
+Member corrections · 2026-12-28 — Admin review and comparisons show Not applicable for Man and Woman gender details. Member guidance explains when the field applies. Browser verification pending.

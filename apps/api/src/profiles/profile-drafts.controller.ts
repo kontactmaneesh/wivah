@@ -68,4 +68,14 @@ export class ProfileDraftsController {
   ) {
     return this.drafts.submitDraft(request.authenticatedUserId, profileId, body, request.sessionMethod === SessionMethod.PASSWORD_PILOT);
   }
+
+  @Post(':profileId/corrections')
+  @Header('Cache-Control', 'private, no-store')
+  @AllowPasswordPilot()
+  startCorrections(
+    @Req() request: AuthenticatedRequest,
+    @Param('profileId', new ParseUUIDPipe()) profileId: string,
+  ) {
+    return this.drafts.startCorrections(request.authenticatedUserId, profileId);
+  }
 }

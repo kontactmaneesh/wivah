@@ -31,17 +31,70 @@ export class AdminService {
     const [items, totalItems] = await this.prisma.$transaction([
       this.prisma.profile.findMany({ where, orderBy: { updatedAt: 'desc' }, skip: (query.page - 1) * query.pageSize, take: query.pageSize,
         select: { id: true, status: true, visibility: true, updatedAt: true, createdBy: { select: { id: true, email: true } },
-          revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { id: true, revisionNumber: true, status: true, submittedAt: true, displayName: true, city: true, gender: true } } } }),
+          revisions: { orderBy: { revisionNumber: 'desc' }, take: 2, select: { id: true, revisionNumber: true, status: true, submittedAt: true, displayName: true, city: true, gender: true } } } }),
       this.prisma.profile.count({ where }),
     ]);
-    return { data: items, meta: { page: query.page, pageSize: query.pageSize, totalItems, totalPages: Math.ceil(totalItems / query.pageSize) } };
+    const data = items.map((item) => ({
+      ...item,
+      isResubmission: item.revisions[0]?.status === ProfileRevisionStatus.PENDING_APPROVAL
+        && item.revisions[1]?.status === ProfileRevisionStatus.CHANGES_REQUESTED,
+      revisions: item.revisions.slice(0, 1),
+    }));
+    return { data, meta: { page: query.page, pageSize: query.pageSize, totalItems, totalPages: Math.ceil(totalItems / query.pageSize) } };
   }
 
   async detail(profileId: string) {
     const profile = await this.prisma.profile.findFirst({ where: { id: profileId, status: ProfileStatus.PENDING_APPROVAL },
-      select: { id: true, status: true, createdByUserId: true, createdBy: { select: { email: true } }, revisions: { where: { status: ProfileRevisionStatus.PENDING_APPROVAL }, orderBy: { revisionNumber: 'desc' }, take: 1 }, adminDecisions: { orderBy: { createdAt: 'desc' } } } });
+      select: {
+        id: true,
+        status: true,
+        createdByUserId: true,
+        createdBy: { select: { email: true } },
+        revisions: {
+          orderBy: { revisionNumber: 'desc' },
+          take: 2,
+          select: {
+            id: true,
+            revisionNumber: true,
+            status: true,
+            submittedAt: true,
+            reviewedAt: true,
+            displayName: true,
+            gender: true,
+            genderDescription: true,
+            dateOfBirth: true,
+            heightCm: true,
+            maritalStatus: true,
+            maritalStatusDetails: true,
+            city: true,
+            state: true,
+            countryCode: true,
+            highestQualification: true,
+            profession: true,
+            headline: true,
+            aboutMe: true,
+          },
+        },
+        adminDecisions: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            decision: true,
+            reason: true,
+            createdAt: true,
+            actorUserId: true,
+            revisionId: true,
+            revision: { select: { id: true, revisionNumber: true } },
+          },
+        },
+      } });
     if (!profile) throw new NotFoundException('Pending profile not found');
-    return { data: profile, meta: {} };
+    const previousRevision = profile.revisions[1];
+    const previousDecision = previousRevision
+      ? profile.adminDecisions.find((decision) => decision.revisionId === previousRevision.id && decision.decision === AdminProfileDecisionType.CHANGES_REQUESTED) ?? null
+      : null;
+    const isResubmission = profile.revisions[0]?.status === ProfileRevisionStatus.PENDING_APPROVAL && previousDecision !== null;
+    return { data: { ...profile, isResubmission, previousDecision: isResubmission ? previousDecision : null }, meta: {} };
   }
 
   async decisionHistory(profileId: string) {

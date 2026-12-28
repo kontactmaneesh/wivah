@@ -78,14 +78,17 @@ export function ProfileDraftForm({
   profile,
   onSave,
   onSubmit,
+  onStartCorrections,
 }: {
   profile: MemberProfileDraft;
   onSave: (fields: ProfileDraftFields) => Promise<MemberProfileDraft>;
   onSubmit: (profile: MemberProfileDraft) => Promise<MemberProfileDraft>;
+  onStartCorrections: () => Promise<void>;
 }) {
   const [fields, setFields] = useState<ProfileDraftFields>(() => fieldsFromProfile(profile));
   const [isSaving, setIsSaving] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isStartingCorrections, setIsStartingCorrections] = useState(false);
   const [showReview, setShowReview] = useState(false);
   const [activeSection, setActiveSection] = useState('basic');
   const [preview, setPreview] = useState<MemberProfilePreview | null>(null);
@@ -103,6 +106,7 @@ export function ProfileDraftForm({
   const previewChoicesWasOpenRef = useRef(false);
   const previewWasOpenRef = useRef(false);
   const isEditable = profile.status === 'DRAFT' && profile.revision?.status === 'DRAFT';
+  const isCorrectionDraft = isEditable && Boolean(profile.correctionOfRevisionId);
 
   useEffect(() => {
     setFields(fieldsFromProfile(profile));
@@ -177,6 +181,10 @@ export function ProfileDraftForm({
     }
   }
 
+  const genderGuidance = fields.gender && fields.gender !== 'SELF_DESCRIBED' &&
+    /gender\s+(details|description)/i.test(profile.latestDecision?.reason ?? '') && (
+      <span className="block mt-2 text-secondary">Gender details apply only when you select Self-described. Your current selection is complete.</span>
+    );
   const inputClass = 'ui-field-control focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 disabled:bg-[var(--color-surface-soft)]';
   const completion = profileCompletion(fields);
   const requiredFields = requiredProfileFields(fields);
@@ -262,7 +270,9 @@ export function ProfileDraftForm({
       const submitted = await onSubmit(profile);
       setFields(fieldsFromProfile(submitted));
       setShowReview(false);
-      setFeedback('Your profile was submitted for review. It is now read-only while the review is pending.');
+      setFeedback(isCorrectionDraft
+        ? 'Your corrections were resubmitted for review. This revision is now read-only while the review is pending.'
+        : 'Your profile was submitted for review. It is now read-only while the review is pending.');
     } catch (submitError) {
       if (submitError instanceof ProfileApiError) setFieldErrors(submitError.fieldErrors);
       setError(submitError instanceof Error ? submitError.message : 'Could not submit your profile. Please try again.');
@@ -272,13 +282,28 @@ export function ProfileDraftForm({
     }
   }
 
+  async function beginCorrections() {
+    setError('');
+    setFeedback('');
+    setIsStartingCorrections(true);
+    try {
+      await onStartCorrections();
+      setActiveSection('basic');
+      setFeedback('A private correction draft is ready. Update the requested details, save, then review and resubmit.');
+    } catch (correctionError) {
+      setError(correctionError instanceof Error ? correctionError.message : 'Could not start a correction draft. Refresh and try again.');
+    } finally {
+      setIsStartingCorrections(false);
+    }
+  }
+
   return (
     <form className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-7" onSubmit={submit}>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary">Private draft · Revision {profile.revision?.revisionNumber ?? 1}</span>
+          <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary" role="status" aria-atomic="true">{isCorrectionDraft ? 'Correction draft' : profile.status === 'DRAFT' ? 'Private draft' : profile.status === 'PENDING_APPROVAL' ? 'Pending review' : profile.status === 'CHANGES_REQUESTED' ? 'Changes requested' : profile.status === 'APPROVED' ? 'Approved profile' : 'Rejected profile'} · Revision {profile.revision?.revisionNumber ?? 1}</span>
           <h2 className="mt-2 font-serif text-section-title font-semibold text-ink">Profile details</h2>
-          <p className="mt-1 text-body text-muted">Save what you know now. You can complete the optional details later.</p>
+          <p className="mt-1 text-body text-muted">{isEditable ? 'Save what you know now. You can complete the optional details later.' : 'Review the saved details and current review status.'}</p>
         </div>
         <div className="min-w-28 rounded-xl bg-surface-soft px-4 py-3 text-center">
           <strong className="block text-2xl text-primary">{completion.completed}/{completion.required}</strong>
@@ -287,11 +312,22 @@ export function ProfileDraftForm({
         </div>
       </div>
 
-      {!isEditable && <FeedbackMessage tone={profile.status === 'PENDING_APPROVAL' ? 'info' : profile.status === 'CHANGES_REQUESTED' || profile.status === 'REJECTED' ? 'error' : 'success'} className="mb-4">{profile.status === 'PENDING_APPROVAL' ? `Submitted for review${profile.submittedAt ? ` on ${new Date(profile.submittedAt).toLocaleString()}` : ''}. This saved revision is read-only while it is pending.` : profile.status === 'APPROVED' ? 'Approved. Your permitted profile summary is visible to signed-in members.' : profile.status === 'CHANGES_REQUESTED' ? `Changes requested${profile.latestDecision?.reason ? `: ${profile.latestDecision.reason}` : '.'} The submitted revision is read-only; resubmission is not available in this pilot.` : profile.status === 'REJECTED' ? `Not approved${profile.latestDecision?.reason ? `: ${profile.latestDecision.reason}` : '.'} The submitted revision is read-only; resubmission is not available in this pilot.` : 'This profile does not have an editable draft.'}</FeedbackMessage>}
+      {!isEditable && profile.status !== 'CHANGES_REQUESTED' && <FeedbackMessage tone={profile.status === 'PENDING_APPROVAL' ? 'info' : profile.status === 'REJECTED' ? 'error' : 'success'} className="mb-4">{profile.status === 'PENDING_APPROVAL' ? `Submitted for review${profile.submittedAt ? ` on ${new Date(profile.submittedAt).toLocaleString()}` : ''}. This saved revision is read-only while it is pending.` : profile.status === 'APPROVED' ? 'Approved. Your permitted profile summary is visible to signed-in members.' : profile.status === 'REJECTED' ? `Not approved${profile.latestDecision?.reason ? `: ${profile.latestDecision.reason}` : '.'} Rejected profiles cannot be resubmitted in this pilot.` : 'This profile does not have an editable draft.'}</FeedbackMessage>}
+
+      {profile.status === 'CHANGES_REQUESTED' && <section className="mb-5 rounded-xl border border-champagne bg-surface-soft p-4" aria-labelledby="profile-corrections-title">
+        <h3 id="profile-corrections-title" className="font-semibold text-ink">Changes requested</h3>
+        <p className="mt-1 text-secondary leading-relaxed text-muted" role="status" aria-atomic="true">{profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}</p>
+        {genderGuidance}
+        {profile.latestDecision?.decidedAt && <p className="mt-2 text-caption text-muted">Decision received {new Date(profile.latestDecision.decidedAt).toLocaleString()} · Revision {profile.revision?.revisionNumber ?? '—'}</p>}
+        <p className="mt-3 text-secondary text-muted">Your submitted revision stays unchanged. Start a private copy to make corrections; it will go through review again.</p>
+        <ActionButton className="mt-4" type="button" disabled={isStartingCorrections} busy={isStartingCorrections} onClick={() => void beginCorrections()}>{isStartingCorrections ? 'Preparing draft…' : 'Make corrections'}</ActionButton>
+      </section>}
+
+      {isCorrectionDraft && <FeedbackMessage tone="info" className="mb-5">Previous review feedback: {profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}{profile.latestDecision?.decidedAt ? ` · ${new Date(profile.latestDecision.decidedAt).toLocaleString()}` : ''}. This is a new private revision; your previously reviewed revision and decision remain unchanged.{genderGuidance}</FeedbackMessage>}
 
       <div className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <nav aria-label="Profile sections" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-        {sections.map((section) => <button key={section.id} type="button" aria-current={activeSection === section.id ? 'step' : undefined} onClick={() => setActiveSection(section.id)} className={`shrink-0 rounded-xl border px-4 py-3 text-left text-secondary focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${activeSection === section.id ? 'border-primary bg-primary text-white' : 'border-outline bg-surface text-ink hover:bg-surface-soft'}`}>
+      <nav aria-label="Profile sections" className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3 lg:flex lg:flex-col">
+        {sections.map((section) => <button key={section.id} type="button" aria-current={activeSection === section.id ? 'step' : undefined} onClick={() => setActiveSection(section.id)} className={`min-w-0 rounded-xl border px-4 py-3 text-left text-secondary focus-visible:outline-3 focus-visible:outline-[var(--color-focus)] focus-visible:outline-offset-2 ${activeSection === section.id ? 'border-primary bg-primary text-white' : 'border-outline bg-surface text-ink hover:bg-surface-soft'}`}>
           <span className="block font-semibold">{section.title}</span>
           {section.fields.length > 0 && <span className={`mt-1 block text-caption ${activeSection === section.id ? 'text-white/80' : 'text-muted'}`}>{section.fields.filter((label) => !requiredProfileFields(fields).find((item) => item.label === label)?.complete).length ? 'Required details to complete' : 'Required details complete'}</span>}
         </button>)}
@@ -309,7 +345,7 @@ export function ProfileDraftForm({
       <fieldset disabled={!isEditable || isSaving} className="grid gap-4 sm:grid-cols-2">
       {activeSection === 'basic' && <>
         <ProfileField id={fieldId('display-name')} label="Display name" required error={fieldErrors.displayName}>{(a11y) => <input {...a11y} className={inputClass} autoComplete="name" maxLength={80} minLength={2} value={fields.displayName ?? ''} onChange={(event) => setField('displayName', event.target.value || null)} placeholder="Name shown on your profile" />}</ProfileField>
-        <ProfileField id={fieldId('gender')} label="Gender" required error={fieldErrors.gender}>{(a11y) => <select {...a11y} className={inputClass} value={fields.gender ?? ''} onChange={(event) => setField('gender', (event.target.value || null) as ProfileDraftFields['gender'])}>
+        <ProfileField id={fieldId('gender')} label="Gender" required help="Only Self-described requires additional gender details." error={fieldErrors.gender}>{(a11y) => <select {...a11y} className={inputClass} value={fields.gender ?? ''} onChange={(event) => setField('gender', (event.target.value || null) as ProfileDraftFields['gender'])}>
             <option value="">Select gender</option>{genderOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>}</ProfileField>
         {fields.gender === 'SELF_DESCRIBED' && <ProfileField id={fieldId('gender-description')} label="Gender description" required help="A short description is required when you select Self-described." error={fieldErrors.genderDescription}>{(a11y) => <input {...a11y} className={inputClass} maxLength={100} value={fields.genderDescription ?? ''} onChange={(event) => setField('genderDescription', event.target.value || null)} />}</ProfileField>}
@@ -346,7 +382,7 @@ export function ProfileDraftForm({
       {error && <FeedbackMessage tone="error" className="mt-4">{error}</FeedbackMessage>}
       {feedback && <FeedbackMessage tone="success" className="mt-4">{feedback}</FeedbackMessage>}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
-        <p className="max-w-xl text-secondary leading-relaxed text-muted">{isEditable ? 'Your draft is private. Saving it does not submit it for approval or make it visible to other members.' : 'This submitted revision cannot be edited while it is under review.'}</p>
+        <p className="max-w-xl text-secondary leading-relaxed text-muted">{isEditable ? 'Your draft is private. Saving it does not submit it for approval or make it visible to other members.' : profile.status === 'CHANGES_REQUESTED' ? 'The reviewed revision is unchanged. Start a private correction draft to make updates.' : 'This submitted revision cannot be edited while it is under review.'}</p>
         <div className="flex flex-wrap gap-3">
           <ActionButton ref={previewTriggerRef} className="px-5 py-3" type="button" variant="outline" onClick={openPreview} disabled={isSaving || isSubmitting}>Preview as a member</ActionButton>
           {isEditable && <>
@@ -354,7 +390,7 @@ export function ProfileDraftForm({
             {isSaving ? 'Saving…' : 'Save draft'}
           </ActionButton>
           <ActionButton ref={reviewTriggerRef} className="px-5 py-3 disabled:cursor-not-allowed disabled:opacity-50" type="button" variant="outline" aria-describedby="profile-submit-help" disabled={!canSubmit || hasUnsavedChanges || isSaving || isSubmitting} onClick={() => setShowReview(true)}>
-            Review &amp; submit
+            {isCorrectionDraft ? 'Review corrections' : 'Review & submit'}
           </ActionButton>
           </>}
         </div>
@@ -381,7 +417,7 @@ export function ProfileDraftForm({
         </section>
       </div>}
 
-      {isEditable && <p id="profile-submit-help" className="mt-3 text-caption text-muted" role="status">{hasUnsavedChanges ? 'Save your latest changes before reviewing and submitting this profile.' : !canSubmit ? 'Complete all required fields before you can review and submit this profile.' : 'Review the saved profile before you submit it for approval.'}</p>}
+      {isEditable && <p id="profile-submit-help" className="mt-3 text-caption text-muted" role="status">{hasUnsavedChanges ? 'Save your latest changes before reviewing and submitting this profile.' : !canSubmit ? 'Complete all required fields before you can review and submit this profile.' : isCorrectionDraft ? 'Review your saved corrections before resubmitting this profile for approval.' : 'Review the saved profile before you submit it for approval.'}</p>}
 
       {showReview && <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSubmitting) setShowReview(false); }}>
         <section
@@ -407,9 +443,10 @@ export function ProfileDraftForm({
             }
           }}
         >
-          <span className="text-label font-semibold uppercase tracking-[0.12em] text-champagne-strong">Review submission</span>
-          <h2 id="profile-review-title" className="mt-2 font-serif text-section-title font-semibold text-ink">Check your profile before submitting</h2>
+          <span className="text-label font-semibold uppercase tracking-[0.12em] text-champagne-strong">{isCorrectionDraft ? 'Review corrections' : 'Review submission'}</span>
+          <h2 id="profile-review-title" className="mt-2 font-serif text-section-title font-semibold text-ink">{isCorrectionDraft ? 'Check your corrections before resubmitting' : 'Check your profile before submitting'}</h2>
           <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
+          {isCorrectionDraft && <FeedbackMessage tone="info" className="mt-4">Previous review feedback: {profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}{genderGuidance}</FeedbackMessage>}
           <dl className="mt-6 grid gap-4 border-y border-outline py-5 sm:grid-cols-2">
             <div><dt className="text-caption text-muted">Display name</dt><dd className="mt-1 font-medium">{savedFields.displayName}</dd></div>
             <div><dt className="text-caption text-muted">Gender</dt><dd className="mt-1 font-medium">{savedFields.gender === 'SELF_DESCRIBED' ? savedFields.genderDescription : savedFields.gender?.replaceAll('_', ' ')}</dd></div>
@@ -423,7 +460,7 @@ export function ProfileDraftForm({
           <p className="mt-4 rounded-xl border border-outline bg-surface-soft p-4 text-secondary leading-relaxed text-muted">Your date of birth remains private. Approval and public visibility are separate steps; this action only submits the profile for review.</p>
           <div className="mt-6 flex flex-wrap justify-end gap-3">
             <ActionButton ref={cancelReviewRef} type="button" variant="outline" disabled={isSubmitting} onClick={() => setShowReview(false)}>Back to edit</ActionButton>
-            <ActionButton type="button" disabled={isSubmitting} busy={isSubmitting} onClick={confirmSubmission}>{isSubmitting ? 'Submitting…' : 'Confirm submission'}</ActionButton>
+            <ActionButton type="button" disabled={isSubmitting} busy={isSubmitting} onClick={confirmSubmission}>{isSubmitting ? 'Submitting…' : isCorrectionDraft ? 'Resubmit for review' : 'Confirm submission'}</ActionButton>
           </div>
         </section>
       </div>}
