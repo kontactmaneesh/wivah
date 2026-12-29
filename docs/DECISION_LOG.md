@@ -1,4 +1,18 @@
 
+## 2026-12-29 — Express interest pilot limits (APPROVED)
+
+- Only active profile owners may send or respond to interests for their own approved, mutually visible profiles.
+- Limit each sender to three new interests in any rolling 24-hour period. Enforce this server-side across devices.
+- After withdrawing an interest, the sender must wait 72 hours before sending again to that same profile. The recipient may initiate during the wait, and the original sender may respond.
+- Interest acceptance does not reveal phone numbers or email addresses. Phone sharing remains an open MVP decision.
+
+## 2026-12-29 — Phone number sharing after mutual interest (OPEN)
+
+- Revisit during Express interest planning. Should the MVP let members share phone numbers after an interest is accepted?
+- Until a new decision is approved, sending or accepting an interest keeps both members’ phone numbers private.
+- If sharing is included, decide when a number becomes visible, who can see it (including guardians), whether each owner must explicitly consent, and how withdrawal of consent affects future access.
+- Record the outcome here and update the product, privacy and API specifications before enabling disclosure.
+
 ## 2026-12-15 — Public landing page and guest discovery (APPROVED)
 
 - The landing page and guest browsing/search are available without registration.

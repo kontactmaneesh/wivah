@@ -27,6 +27,7 @@ const ABOUT_ME = ProfileSectionKey.ABOUT_ME;
 
 const publicProfileSelect = {
   id: true,
+  profileCode: true,
   visibility: true,
   createdBy: { select: { status: true } },
   sectionVisibilities: {
@@ -56,6 +57,7 @@ type PublicProfileRecord = Prisma.ProfileGetPayload<{
 export interface PublicProfileSummary {
   photoIds?: string[];
   id: string;
+  profileCode: string;
   visibility: ProfileVisibility;
   displayName: string;
   age: number;
@@ -224,6 +226,7 @@ export class PublicProfilesService {
 
     const summary: PublicProfileSummary = {
       id: profile.id,
+      profileCode: profile.profileCode,
       visibility: profile.visibility,
       displayName: revision.displayName,
       age: calculateAge(revision.dateOfBirth),

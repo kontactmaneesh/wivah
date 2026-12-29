@@ -6,6 +6,7 @@ export type PublicMaritalStatus = 'NEVER_MARRIED' | 'DIVORCED' | 'WIDOWED' | 'SE
 
 export interface PublicProfileSummary {
   id: string;
+  profileCode: string;
   visibility?: 'PUBLIC' | 'REGISTERED_USERS';
   displayName: string;
   age: number;

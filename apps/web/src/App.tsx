@@ -10,6 +10,7 @@ import { MemberDashboardPage } from './features/dashboard/MemberDashboardPage';
 import { MemberDiscoverPage } from './features/landing/MemberDiscoverPage';
 import { MemberPublicProfilePage } from './features/landing/MemberPublicProfilePage';
 import { ShortlistedPage } from './features/shortlists/ShortlistedPage';
+import { InterestsPage } from './features/interests/InterestsPage';
 import { AdminLoginPage, AdminReviewPage, AdminPhotoReviewPage } from './features/admin/AdminPages';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/member/discover" element={<MemberDiscoverPage />} />
           <Route path="/member/discover/:profileId" element={<MemberPublicProfilePage />} />
           <Route path="/member/shortlisted" element={<ShortlistedPage />} />
+          <Route path="/member/interests" element={<InterestsPage />} />
           <Route path="/member/profiles" element={<ProfileManagementPage />} />
         </Route>
         <Route
