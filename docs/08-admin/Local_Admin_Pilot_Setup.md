@@ -31,7 +31,8 @@ The local admin pilot is a development-only moderation workflow. It is password-
 - Open a submission to inspect its immutable submitted revision.
 - Approval publishes that exact revision to signed-in members only.
 - Requesting changes or rejecting requires a reason; the profile remains undiscoverable and the owner sees the reason in My Profile.
+- If the owner resubmits after a changes request, the pending queue labels it **Resubmission**. Review detail shows the immediately previous reviewed revision and its feedback next to the current revision. The next decision applies to the current pending revision; earlier decisions remain in history.
 - Admin decisions are retained in the local database. Draft content is not available through the review detail route.
 - Member search uses `/api/v1/member/profiles/search` and member summaries use `/api/v1/member/profiles/{profileId}/summary`. Guest routes remain `PUBLIC` only.
 
-This pilot has no MFA, self-service recovery, resubmission flow, photo moderation, or guest publication. Do not treat it as production-ready authentication.
+This pilot has no MFA, self-service recovery, rejected-profile retry, photo moderation, or guest publication. The isolated PostgreSQL integration suite passed its correction and resubmission cases on 2026-12-27: the new submission time appeared in the pending queue, member access to the admin queue was denied, approval published the current correction to signed-in members, and another changes request or rejection retained earlier decision history. Browser and accessibility review are tracked separately in the implementation status. Do not treat this pilot as production-ready authentication.

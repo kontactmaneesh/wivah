@@ -8,6 +8,7 @@ import { ProfilesModule } from './profiles/profiles.module';
 import { LocalMockProfileModule } from './local-mock-profile/local-mock-profile.module';
 import { ShortlistsModule } from './shortlists/shortlists.module';
 import { AdminModule } from './admin/admin.module';
+import { InterestsModule } from './interests/interests.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { AdminModule } from './admin/admin.module';
     LocalMockProfileModule,
     ShortlistsModule,
     AdminModule,
+    InterestsModule,
     HealthModule,
   ],
 })

@@ -45,7 +45,7 @@ paths:
         '403': { description: CSRF or local pilot check failed }
   /admin/profiles:
     get:
-      summary: List pending profiles or filter profile status
+      summary: List pending profiles or filter profile status, marking corrected resubmissions
       parameters:
         - in: query
           name: status
@@ -57,15 +57,15 @@ paths:
           name: pageSize
           schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
       responses:
-        '200': { description: Paginated profile status rows; non-pending rows omit revision content }
+        '200': { description: Paginated profile rows include isResubmission; a pending row is a resubmission when its immediately prior revision was CHANGES_REQUESTED; non-pending rows omit revision content }
         '401': { description: Admin session required }
   /admin/profiles/{profileId}:
     get:
-      summary: Read a pending submitted revision for review
+      summary: Read a pending submitted revision and its prior review context when it is a resubmission
       parameters:
         - { in: path, name: profileId, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Submitted revision and decision history }
+        '200': { description: Current submitted revision and decision history; resubmissions include immediately previous reviewed revision and previousDecision feedback. Revision comparison is limited to submitted reviewable facts and excludes partner preference fields. }
         '404': { description: Profile is not pending review }
   /admin/profiles/{profileId}/decisions:
     get:

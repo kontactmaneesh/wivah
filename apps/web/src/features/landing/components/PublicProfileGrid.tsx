@@ -43,7 +43,7 @@ export function PublicProfileGrid({ profiles, meta, isLoading, error, onRetry, o
           <ActionButton variant="outline" type="button" onClick={onRetry}>Try again</ActionButton>
         </div>
       ) : profiles.length > 0 ? (
-        <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} to={summaryPath?.(profile.id)} actionLabel={memberMode ? 'View summary' : undefined} shortlist={shortlist?.(profile)} />)}</div>
+        <div className="public-profile-grid">{profiles.map((profile) => <PublicProfileCard key={profile.id} profile={profile} viewer={memberMode ? 'member' : 'guest'} to={summaryPath?.(profile.id)} actionLabel={memberMode ? 'View summary' : undefined} shortlist={shortlist?.(profile)} />)}</div>
       ) : (
         <div className="public-empty-state" role="status"><Icon name="search" size={22} /><strong>No public profiles match those filters</strong><span>Try a different city, age group, or profession or education keyword.</span></div>
       )}

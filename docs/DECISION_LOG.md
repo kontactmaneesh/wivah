@@ -1,4 +1,18 @@
 
+## 2026-12-29 — Express interest pilot limits (APPROVED)
+
+- Only active profile owners may send or respond to interests for their own approved, mutually visible profiles.
+- Limit each sender to three new interests in any rolling 24-hour period. Enforce this server-side across devices.
+- After withdrawing an interest, the sender must wait 72 hours before sending again to that same profile. The recipient may initiate during the wait, and the original sender may respond.
+- Interest acceptance does not reveal phone numbers or email addresses. Phone sharing remains an open MVP decision.
+
+## 2026-12-29 — Phone number sharing after mutual interest (OPEN)
+
+- Revisit during Express interest planning. Should the MVP let members share phone numbers after an interest is accepted?
+- Until a new decision is approved, sending or accepting an interest keeps both members’ phone numbers private.
+- If sharing is included, decide when a number becomes visible, who can see it (including guardians), whether each owner must explicitly consent, and how withdrawal of consent affects future access.
+- Record the outcome here and update the product, privacy and API specifications before enabling disclosure.
+
 ## 2026-12-15 — Public landing page and guest discovery (APPROVED)
 
 - The landing page and guest browsing/search are available without registration.
@@ -119,7 +133,7 @@
 ## 2026-12-13 — MVP photo operations (APPROVED)
 
 - Keep photo operations MVP-simple: private R2 storage, PostgreSQL metadata and existing PostgreSQL-backed jobs; no AI moderation or separate queue infrastructure.
-- Approved upload limits remain JPEG/PNG/WebP, 5 MB per image and 10 photos per profile.
+- Approved upload limits remain JPEG/PNG/WebP, 5 MB per image and 10 photos per profile (superseded on 2026-12-28).
 - Separate processing states (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`, `EXPIRED`) from moderation states (`PENDING_REVIEW`, `APPROVED`, `REJECTED`, `REMOVED`).
 - Processing generates a resized display image and thumbnail; retry processing up to three times.
 - Single `ADMIN` role manually approves or rejects using the six-point checklist; rejection requires a reason and all decisions are audited.
@@ -154,7 +168,7 @@
 - The local MVP admin password minimum is 5 characters (maximum 128). The interactive provisioning command can replace the hash for the same active admin email to recover from a mismatched local password; it still refuses a second admin and is unavailable outside local development.
 - See [`Local_Admin_Pilot_Setup.md`](08-admin/Local_Admin_Pilot_Setup.md) and the [`local-admin-profile-review` OpenSpec change](../openspec/changes/local-admin-profile-review/proposal.md).
 
-## 2026-12-25 — Member correction and resubmission deferred
+## 2026-12-25 — Member correction and resubmission deferred (superseded 2026-12-26)
 
 - Keep the proposed journey for a later change: after an admin requests changes with a reason, the member can review that feedback, edit a new draft revision, preview it, and resubmit it for review. Preserve the previously reviewed revision and its decision history.
 - The product owner chose to prioritize the bride/groom member profile and discovery experience first. Do not implement this resubmission journey in the current member-profile improvement work.
@@ -167,3 +181,28 @@
 - Add only personal height and preferred minimum/maximum height. Store positive whole-centimetre integers; when both preferred bounds exist, maximum must be at least minimum. Do not enforce a product-specific height range until one is approved. Preferences remain private and do not affect match ranking or eligibility.
 - Provide a separate **Preview as a member** view based on the owner’s latest saved revision. Do not include unsaved edits, exact birth date, account contact details, or height/preferences. Preview is owner-only, private/no-store, and never submits or publishes a profile. Keep it separate from **Review & submit**.
 - Keep pending/approved/changes-requested/rejected revisions read-only in this pilot. Profile photos, photo uploads, matching/ranking changes, and correction/resubmission remain separate work.
+
+## 2026-12-26 — Sequence for remaining MVP work (PLANNING PRIORITY)
+
+- The product owner wants the remaining work recorded and handled one feature at a time: (1) member corrections and resubmission, (2) real profile photos, (3) express interest, (4) preference-based recommendations, (5) guardian access and notifications, and (6) launch readiness.
+- For each feature, first review requirements, design the flow and UI where applicable, agree on open decisions, then implement and verify before moving to the next. Track details and status in `IMPLEMENTATION_STATUS.md`.
+- This sequencing does not approve unresolved behavior. OTP remains parked for now; contact exchange and messaging remain outside the agreed MVP scope.
+
+## 2026-12-26 — Member corrections and resubmission (APPROVED)
+
+- When an admin selects **Changes requested**, the member can review the latest feedback and explicitly choose **Make corrections**. Starting corrections creates one new private draft revision from the reviewed revision; it does not alter the reviewed revision or its decision history.
+- The member edits and previews the correction draft with the existing My Profile editor, then uses **Review corrections** and **Resubmit for review**. A successful resubmission moves the new revision to `PENDING_APPROVAL`, keeps the profile private, and makes that revision read-only until the next admin decision.
+- Starting the correction action again after a correction draft exists returns that same draft, preserving member edits. Only the owner can see the feedback and correction draft.
+- The admin queue labels a corrected submission as a resubmission. Admin review shows the immediately previous reviewed revision and its change-request reason alongside current and previous facts. Existing approval, another change request, and rejection decisions apply to the current pending revision and retain earlier decisions.
+- Rejected profiles remain non-resubmittable in this slice. Editing or withdrawing a pending submission is also out of scope. No profile schema migration is planned because existing revision numbering and decision relations support this flow; PostgreSQL behavior still needs verification.
+
+2026-12-28 — Only Self-described requires gender description. Preserve prior reviewer feedback and explain applicability separately.
+
+## 2026-12-28 — Photo visibility and search (interim)
+
+- Keep otherwise eligible profiles in search when the viewer cannot see any photos. Show initials in that case. Public discovery still requires at least one approved photo. Guest previews require explicit consent for each approved photo.
+- **Revisit during photo privacy design:** Should members have a “Hide all photos from signed-in members” control while remaining searchable? Until decided, use the existing access rules for eligible signed-in members.
+
+## 2026-12-28 — Profile photo limit (APPROVED)
+
+- Each profile may have up to 5 photos in total, including the primary photo. Each JPEG, PNG or WebP image may be up to 5 MB.

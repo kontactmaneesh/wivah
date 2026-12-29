@@ -48,5 +48,6 @@ export interface MemberProfileDraft {
     completeRequiredFields: number;
     requiredFields: number;
   };
-  latestDecision: { decision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED'; reason: string | null; decidedAt: string } | null;
+  latestDecision: { decision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REJECTED'; reason: string | null; revisionId: string; decidedAt: string } | null;
+  correctionOfRevisionId: string | null;
 }

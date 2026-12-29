@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft, submitProfileDraft } from './profile.api';
+import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft, startProfileCorrections, submitProfileDraft } from './profile.api';
 import { ProfileDraftForm } from './ProfileDraftForm';
 import type { MemberProfileDraft } from './profile.types';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 import { useMemberContext } from '../dashboard/MemberLayout';
+import { ProfilePhotos } from './ProfilePhotos';
 
 export function ProfileManagementPage() {
   const { updateProfile } = useMemberContext();
@@ -66,6 +67,13 @@ export function ProfileManagementPage() {
     return submitted;
   }
 
+  async function makeCorrections(profileId: string) {
+    setError('');
+    const correction = await startProfileCorrections(profileId);
+    setProfiles((current) => current.map((profile) => profile.id === profileId ? correction : profile));
+    updateProfile(correction);
+  }
+
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId) ?? null;
 
   return (
@@ -123,7 +131,7 @@ export function ProfileManagementPage() {
                     </button>
                   ))}
                 </nav>
-                {selectedProfile && <ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} />}
+                {selectedProfile && <div><ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} onStartCorrections={() => makeCorrections(selectedProfile.id)} /><ProfilePhotos profileId={selectedProfile.id} /></div>}
               </div>
             )}
           </>

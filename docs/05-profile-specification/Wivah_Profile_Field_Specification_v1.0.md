@@ -160,7 +160,7 @@ Photo bytes are stored in private Cloudflare R2. PostgreSQL stores metadata only
 | Processing status | `processingStatus` | enum | System-managed | `UPLOADING`, `PROCESSING`, `READY`, `FAILED`, `EXPIRED` |
 | Is primary | `isPrimary` | boolean | Required | At most one primary approved photo per published revision |
 
-MVP limits: JPEG, PNG and WebP; 5 MB per photo; maximum 10 photos per profile. Validate actual file content, not only the filename or browser-provided MIME type. Do not expose an image until its moderation and publication rules are satisfied.
+MVP limits: JPEG, PNG and WebP; 5 MB per photo; maximum 5 photos per profile. Validate actual file content, not only the filename or browser-provided MIME type. Do not expose an image until its moderation and publication rules are satisfied.
 
 ## 13. Cross-field and submission validation
 

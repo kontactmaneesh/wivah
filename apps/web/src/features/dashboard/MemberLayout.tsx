@@ -6,6 +6,7 @@ import { Icon } from './components/Icon';
 import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
 import { ShortlistProvider } from '../shortlists/ShortlistContext';
+import { getInterests } from '../landing/api/interestsApi';
 
 type MemberContextValue = { profile: MemberProfileDraft | null; refreshProfile: () => void; updateProfile: (profile: MemberProfileDraft) => void; passwordPilot: boolean };
 const MemberContext = createContext<MemberContextValue | null>(null);
@@ -27,6 +28,7 @@ export function MemberLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
+  const [pendingInterestCount, setPendingInterestCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,6 +62,18 @@ export function MemberLayout() {
     return () => controller.abort();
   }, [location.pathname, navigate, profileAttempt]);
 
+  useEffect(() => {
+    if (gate !== 'ready') return;
+    const controller = new AbortController();
+    const refreshCount = () => {
+      void getInterests('received', controller.signal).then((result) => setPendingInterestCount(result.meta.pendingReceivedCount)).catch(() => {});
+    };
+    refreshCount();
+    window.addEventListener('wivah:interests-updated', refreshCount);
+    const timer = window.setInterval(refreshCount, 60_000);
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('wivah:interests-updated', refreshCount); };
+  }, [gate, location.pathname]);
+
   async function handleSignOut(allDevices: boolean) {
     setSigningOut(true);
     try { await signOut(allDevices); setProfile(null); navigate('/login', { replace: true }); }
@@ -88,6 +102,7 @@ export function MemberLayout() {
             <NavLink to="/dashboard" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="grid" size={19} /><span>Dashboard</span></NavLink>
             <NavLink to="/member/discover" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="search" size={19} /><span>Discover Matches</span></NavLink>
             <NavLink to="/member/shortlisted" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Shortlisted</span></NavLink>
+            <NavLink to="/member/interests" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Interests</span>{pendingInterestCount > 0 && <span className="nav-count" aria-label={`${pendingInterestCount} pending received interests`}>{pendingInterestCount}</span>}</NavLink>
             <NavLink to="/member/profiles" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>My Profile</span></NavLink>
           </nav>
         </aside>

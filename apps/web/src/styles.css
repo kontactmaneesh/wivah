@@ -557,6 +557,28 @@
 .ai-sample-label { position: absolute; right: 9px; bottom: 9px; z-index: 1; padding: 5px 7px; border: 1px solid rgba(230, 221, 211, 0.9); border-radius: 999px; color: var(--color-muted); background: rgba(255, 253, 250, 0.95); font-size: var(--text-secondary); line-height: 1.2; }
 .public-profile-card-body { display: flex; min-height: 148px; flex-direction: column; padding: 12px; }
 .public-profile-card h3 { margin: 0; color: var(--color-ink); font-size: var(--text-card-title); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.profile-code { margin: 4px 0 0; color: var(--color-muted); font-size: var(--text-secondary); }
+.interest-current-status { margin: 0; color: var(--color-primary); font-weight: 600; }
+.interest-confirm-dialog { position: fixed; inset: 50% auto auto 50%; width: min(560px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: 0; overflow-y: auto; border: 1px solid var(--color-outline); border-radius: 18px; padding: clamp(22px, 4vw, 34px); color: var(--color-ink); background: var(--color-surface); box-shadow: 0 24px 70px rgba(43, 26, 33, 0.25); transform: translate(-50%, -50%); }
+.interest-confirm-dialog::backdrop { background: rgba(36, 24, 29, 0.56); }
+.interest-confirm-dialog h2 { margin: 0 0 16px; color: var(--color-ink); font-family: var(--font-serif); font-size: var(--text-section-title); }
+.interest-confirm-dialog h3 { margin: 22px 0 6px; font-size: var(--text-label); }
+.interest-confirm-dialog p { color: var(--color-muted); }
+.interest-confirm-dialog .detail-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.interests-page { max-width: 980px; margin: 0 auto; }
+.interest-tabs { display: flex; gap: 8px; margin: 20px 0; border-bottom: 1px solid var(--color-outline); }
+.interest-tabs a { display: inline-flex; min-height: 48px; align-items: center; gap: 8px; padding: 0 16px; color: var(--color-muted); text-decoration: none; }
+.interest-tabs a[aria-current='page'] { border-bottom: 3px solid var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.interest-count { display: inline-grid; min-width: 22px; height: 22px; place-items: center; border-radius: 999px; color: white; background: var(--color-primary); font-size: 12px; }
+.interest-list { display: grid; gap: 14px; }
+.interest-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: center; padding: 20px; border: 1px solid var(--color-outline); border-radius: 14px; background: var(--color-surface); }
+.interest-card h2 { margin: 0; font-size: var(--text-card-title); }
+.interest-card p { margin: 4px 0; color: var(--color-muted); }
+.interest-card .interest-date, .interest-card .interest-status, .interest-card .interest-cooldown, .interest-card .interest-actions { grid-column: 1 / -1; }
+.interest-card .interest-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.interest-card .interest-status { color: var(--color-primary); font-weight: 600; }
+.interest-card .interest-cooldown { font-weight: 600; }
+@media (max-width: 580px) { .interest-card { grid-template-columns: 1fr; } .interest-card > .button { justify-self: start; } }
 .public-profile-city { margin: 4px 0 0; color: var(--color-muted); font-size: var(--text-secondary); }
 .public-profile-facts { display: grid; gap: 6px; margin: 9px 0 10px; padding: 9px 0; border-top: 1px solid #eee6dd; color: var(--color-muted); font-size: var(--text-secondary); }
 .public-profile-facts span { overflow-wrap: anywhere; }
@@ -598,6 +620,9 @@
 .detail-profile-placeholder { position: relative; display: flex; min-height: 520px; flex-direction: column; align-items: center; justify-content: center; gap: 12px; overflow: hidden; color: var(--color-primary); background: radial-gradient(circle at 70% 30%, rgba(255, 253, 250, 0.9), transparent 42%), linear-gradient(145deg, #f4e8d5, #e6d8c7); }
 .detail-profile-placeholder > span { display: grid; width: 150px; height: 150px; place-items: center; border: 1px solid rgba(112, 40, 63, 0.18); border-radius: 50%; color: var(--color-primary); background: rgba(255, 253, 250, 0.8); font-family: var(--font-serif); font-size: 48px; box-shadow: 0 8px 28px rgba(71, 49, 38, 0.08); }
 .detail-profile-image { display: block; width: 100%; height: 100%; min-height: 520px; object-fit: cover; object-position: center 35%; }
+.detail-profile-gallery { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; padding: 12px; }
+.detail-profile-gallery > .detail-profile-image { grid-column: 1 / -1; height: 420px; min-height: 320px; border-radius: 10px; }
+.detail-profile-gallery-photo { width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; }
 .detail-profile-placeholder > .ai-sample-label { right: 14px; bottom: 14px; }
 .detail-profile-placeholder small { color: var(--color-muted); font-size: var(--text-secondary); }
 .detail-content { padding: clamp(25px, 4vw, 48px); }
@@ -769,7 +794,7 @@
 .member-summary-content { min-width: 0; }
 .member-summary-content .detail-back-link { margin-bottom: 14px; }
 .member-summary-content .detail-card { width: 100%; min-width: 0; }
-.member-summary-content .detail-actions, .member-summary-content .detail-login-link { display: none; }
+.member-summary-content .detail-login-link { display: none; }
 .member-summary-content .member-summary-search-link { display: inline-flex; min-height: 44px; align-items: center; margin-top: 15px; color: var(--color-primary); font-size: var(--text-label); }
 .member-summary-shortlist .member-summary-search-link { margin-top: 0; }
 @media (max-width: 980px) { .member-shortlisted-content .public-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

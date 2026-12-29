@@ -18,6 +18,7 @@ import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
 import { parseAndValidateBirthDate } from '../profiles/profile-birth-date';
+import { createProfileCode } from '../profiles/profile-code';
 import { OtpCryptoService } from './otp-crypto.service';
 import type { VerifyOtpDto } from './otp.dto';
 import { createSession, normalizeIp } from './session-data';
@@ -177,7 +178,7 @@ export class AuthService {
 
       if (signupRevision) {
         await tx.profile.create({
-          data: { createdByUserId: user.id, revisions: { create: signupRevision } },
+          data: { profileCode: createProfileCode(), createdByUserId: user.id, revisions: { create: signupRevision } },
         });
       }
 

@@ -27,6 +27,7 @@ const ABOUT_ME = ProfileSectionKey.ABOUT_ME;
 
 const publicProfileSelect = {
   id: true,
+  profileCode: true,
   visibility: true,
   createdBy: { select: { status: true } },
   sectionVisibilities: {
@@ -34,6 +35,7 @@ const publicProfileSelect = {
   },
   publishedRevision: {
     select: {
+      photos: { where: { processing: 'READY', moderation: 'APPROVED' }, select: { id: true, guest: true }, orderBy: [{ position: 'asc' }, { id: 'asc' }] },
       displayName: true,
       gender: true,
       dateOfBirth: true,
@@ -53,7 +55,9 @@ type PublicProfileRecord = Prisma.ProfileGetPayload<{
 }>;
 
 export interface PublicProfileSummary {
+  photoIds?: string[];
   id: string;
+  profileCode: string;
   visibility: ProfileVisibility;
   displayName: string;
   age: number;
@@ -126,10 +130,12 @@ export class PublicProfilesService {
         ...(viewerUserId ? { createdByUserId: { not: viewerUserId } } : {}),
         id: profileId,
         createdBy: { is: { status: UserStatus.ACTIVE } },
+        ...(!memberView ? { publishedRevision: { is: { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } } } : {}),
         status: ProfileStatus.APPROVED,
         visibility: { in: visibility },
         publishedRevision: {
           is: {
+            ...(!memberView ? { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } : {}),
             status: ProfileRevisionStatus.APPROVED,
             displayName: { not: null },
             gender: { not: null },
@@ -171,6 +177,7 @@ export class PublicProfilesService {
       {
         publishedRevision: {
           is: {
+            ...(!memberView ? { photos: { some: { processing: 'READY', moderation: 'APPROVED' } } } : {}),
             status: ProfileRevisionStatus.APPROVED,
             displayName: { not: null },
             gender: query.category === GuestProfileCategory.BRIDE ? ProfileGender.WOMAN : ProfileGender.MAN,
@@ -219,6 +226,7 @@ export class PublicProfilesService {
 
     const summary: PublicProfileSummary = {
       id: profile.id,
+      profileCode: profile.profileCode,
       visibility: profile.visibility,
       displayName: revision.displayName,
       age: calculateAge(revision.dateOfBirth),
@@ -241,6 +249,10 @@ export class PublicProfilesService {
       if (revision.aboutMe) summary.aboutMe = revision.aboutMe;
     }
 
+    const photoPolicy = profile.sectionVisibilities.find(entry => entry.section === ProfileSectionKey.PHOTOS);
+    if (!photoPolicy || isSectionVisible(profile, ProfileSectionKey.PHOTOS, memberView)) {
+      summary.photoIds = revision.photos.filter(photo => memberView || photo.guest).map(photo => photo.id);
+    }
     return summary;
   }
 }
