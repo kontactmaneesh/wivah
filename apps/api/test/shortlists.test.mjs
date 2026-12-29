@@ -6,11 +6,16 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createRequire } from 'node:module';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import pg from 'pg';
 import sharp from 'sharp';
 import argon2 from 'argon2';
+
+const require = createRequire(import.meta.url);
+const { interestResendAvailableAt, isInterestCooldownActive } = require('../dist/src/interests/interest-cooldown.js');
+const COOLDOWN_MS = 72 * 60 * 60_000;
 
 const webOrigin = 'http://127.0.0.1:5173';
 const password = 'Example passphrase — blue river';
@@ -91,10 +96,149 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
       assert.equal(csrfResult.status, 200);
       const csrfCookie = csrfResult.cookies.find((item) => item.startsWith('wivah_csrf='))?.split(';')[0];
       assert.ok(csrfCookie);
+      return { email, cookie: `${session}; ${csrfCookie}`, csrf: csrfResult.body.data.csrfToken };
+    }
+    async function loginAgain(email) {
+      const result = await call('/auth/login', { method: 'POST', body: { email, password } });
+      assert.equal(result.status, 200, JSON.stringify(result.body));
+      const session = result.cookies.find((item) => item.startsWith('wivah_session='))?.split(';')[0];
+      assert.ok(session);
+      const csrfResult = await call('/auth/csrf', { cookie: session });
+      assert.equal(csrfResult.status, 200);
+      const csrfCookie = csrfResult.cookies.find((item) => item.startsWith('wivah_csrf='))?.split(';')[0];
+      assert.ok(csrfCookie);
       return { cookie: `${session}; ${csrfCookie}`, csrf: csrfResult.body.data.csrfToken };
     }
     const first = await account();
     const second = await account();
+    const secondOtherDevice = await loginAgain(second.email);
+    const interestSender = await account();
+    const interestRecipient = await account();
+    async function approveTestProfile(accountDetails) {
+      const mine = await call('/profiles/me', { cookie: accountDetails.cookie });
+      const profileId = mine.body.meta.primaryProfileId;
+      const revision = (await db.query('SELECT id FROM profile_revisions WHERE "profileId"=$1 ORDER BY "revisionNumber" DESC LIMIT 1', [profileId])).rows[0].id;
+      await db.query('UPDATE profile_revisions SET status=\'APPROVED\' WHERE id=$1', [revision]);
+      await db.query('UPDATE profiles SET status=\'APPROVED\', visibility=\'REGISTERED_USERS\', "publishedRevisionId"=$2 WHERE id=$1', [profileId, revision]);
+      return profileId;
+    }
+    const senderProfileId = await approveTestProfile(interestSender);
+    const recipientProfileId = await approveTestProfile(interestRecipient);
+    const senderPreview = await call(`/interests/preview/${recipientProfileId}`, { cookie: interestSender.cookie });
+    assert.equal(senderPreview.status, 200);
+    assert.equal(senderPreview.body.data.action, 'SEND');
+    assert.ok(senderPreview.body.data.profile.profileCode.startsWith('WV-'));
+    assert.equal(senderPreview.body.data.senderPreview.id, senderProfileId);
+    assert.equal('email' in senderPreview.body.data.profile, false);
+    assert.equal('mobileNumber' in senderPreview.body.data.profile, false);
+    assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId }, cookie: interestSender.cookie })).status, 403, 'interest writes require CSRF');
+    const interestWrites = await Promise.all([1, 2].map(() => call('/interests', { method: 'POST', body: { recipientProfileId }, cookie: interestSender.cookie, csrf: interestSender.csrf })));
+    assert.equal(interestWrites.filter((result) => result.status === 201).length, 1, 'concurrent duplicate sends create one request');
+    assert.equal(interestWrites.filter((result) => result.status === 409).length, 1);
+    const interestId = interestWrites.find((result) => result.status === 201).body.data.id;
+    const receivedInterests = await call('/interests/received', { cookie: interestRecipient.cookie });
+    assert.equal(receivedInterests.status, 200);
+    assert.equal(receivedInterests.body.meta.pendingReceivedCount, 1);
+    assert.equal(receivedInterests.body.data[0].summary.id, senderProfileId);
+    assert.equal((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0].status, 'PENDING');
+    assert.equal((await call(`/interests/${interestId}/accept`, { method: 'POST', cookie: interestSender.cookie, csrf: interestSender.csrf })).status, 404, 'senders cannot accept their own interest');
+    assert.equal((await call(`/interests/${interestId}/accept`, { method: 'POST', cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200);
+    assert.equal((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0].status, 'ACCEPTED');
+    assert.equal((await call('/interests/received', { cookie: interestRecipient.cookie })).body.meta.pendingReceivedCount, 0);
+    const firstProfileId = await approveTestProfile(first);
+    const secondProfileId = await approveTestProfile(second);
+    assert.equal((await call('/interests/sent', { cookie: first.cookie })).body.meta.totalItems, 0, 'interest lists are scoped to the signed-in account');
+    const declinedSend = await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf });
+    assert.equal(declinedSend.status, 201);
+    assert.equal((await call(`/interests/${declinedSend.body.data.id}/reject`, { method: 'POST', cookie: second.cookie, csrf: second.csrf })).status, 200);
+    assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf })).status, 409, 'the declined sender cannot immediately retry');
+    const reverseSend = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: second.cookie, csrf: second.csrf });
+    assert.equal(reverseSend.status, 201, 'the declining member can initiate in the reverse direction');
+    const reverseId = reverseSend.body.data.id;
+    assert.equal((await call(`/interests/${reverseId}/withdraw`, { method: 'POST', cookie: second.cookie, csrf: second.csrf })).status, 200);
+    const firstWithdrawal = (await db.query('SELECT status, (EXTRACT(EPOCH FROM "withdrawnAt") * 1000)::bigint AS "withdrawnAtMs" FROM interests WHERE id=$1', [reverseId])).rows[0];
+    assert.equal(firstWithdrawal.status, 'WITHDRAWN');
+    assert.ok(firstWithdrawal.withdrawnAtMs !== null);
+    assert.ok(Math.abs(Date.now() - Number(firstWithdrawal.withdrawnAtMs)) < 5000, `withdrawal time is persisted from the database clock (delta ${Date.now() - Number(firstWithdrawal.withdrawnAtMs)} ms)`);
+    const duplicateWithdrawal = await call(`/interests/${reverseId}/withdraw`, { method: 'POST', cookie: second.cookie, csrf: second.csrf });
+    assert.equal(duplicateWithdrawal.status, 404, 'a duplicate withdrawal cannot change the original deadline');
+    const retainedWithdrawalMs = Number((await db.query('SELECT (EXTRACT(EPOCH FROM "withdrawnAt") * 1000)::bigint AS ms FROM interests WHERE id=$1', [reverseId])).rows[0].ms);
+    assert.equal(retainedWithdrawalMs, Number(firstWithdrawal.withdrawnAtMs));
+    const cooldownRetry = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: second.cookie, csrf: second.csrf });
+    assert.equal(cooldownRetry.status, 409);
+    assert.equal(cooldownRetry.body.code, 'INTEREST_COOLDOWN');
+    assert.ok(cooldownRetry.body.resendAvailableAt);
+    const crossDeviceRetry = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: secondOtherDevice.cookie, csrf: secondOtherDevice.csrf });
+    assert.equal(crossDeviceRetry.status, 409, 'the cooldown applies to a second session for the same account');
+    assert.equal(crossDeviceRetry.body.code, 'INTEREST_COOLDOWN');
+    assert.equal(crossDeviceRetry.body.resendAvailableAt, cooldownRetry.body.resendAvailableAt, 'every session sees the original UTC deadline');
+
+    const unrelatedRecipient = await account();
+    const unrelatedProfileId = await approveTestProfile(unrelatedRecipient);
+    const unrelatedPairSend = await call('/interests', { method: 'POST', body: { recipientProfileId: unrelatedProfileId }, cookie: second.cookie, csrf: second.csrf });
+    assert.equal(unrelatedPairSend.status, 201, 'a withdrawal cooldown does not block another profile pair');
+
+    const incomingDuringWait = await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf });
+    assert.equal(incomingDuringWait.status, 201, 'the recipient can initiate during the original sender cooldown');
+    const respondPreview = await call(`/interests/preview/${firstProfileId}`, { cookie: second.cookie });
+    assert.equal(respondPreview.status, 200);
+    assert.equal(respondPreview.body.data.action, 'RESPOND', 'an incoming interest takes priority over cooldown');
+    assert.equal((await call(`/interests/${incomingDuringWait.body.data.id}/accept`, { method: 'POST', cookie: second.cookie, csrf: second.csrf })).status, 200);
+
+    const exactWithdrawal = new Date('2026-12-29T10:30:00.000Z');
+    const exactDeadline = interestResendAvailableAt(exactWithdrawal);
+    assert.equal(exactDeadline.toISOString(), '2027-01-01T10:30:00.000Z');
+    assert.equal(isInterestCooldownActive(exactWithdrawal, new Date(exactDeadline.getTime() - 1)), true, 'one millisecond before expiry remains blocked');
+    assert.equal(isInterestCooldownActive(exactWithdrawal, exactDeadline), false, 'exact expiry is allowed');
+    assert.equal(isInterestCooldownActive(exactWithdrawal, new Date(exactDeadline.getTime() + 1)), false, 'one millisecond after expiry is allowed');
+
+    const boundarySender = await account();
+    const boundaryRecipient = await account();
+    const boundarySenderProfileId = await approveTestProfile(boundarySender);
+    const boundaryRecipientProfileId = await approveTestProfile(boundaryRecipient);
+    const boundarySend = await call('/interests', { method: 'POST', body: { recipientProfileId: boundaryRecipientProfileId }, cookie: boundarySender.cookie, csrf: boundarySender.csrf });
+    assert.equal(boundarySend.status, 201);
+    const boundaryId = boundarySend.body.data.id;
+    assert.equal((await call(`/interests/${boundaryId}/withdraw`, { method: 'POST', cookie: boundarySender.cookie, csrf: boundarySender.csrf })).status, 200);
+    const nearExpiryDeadline = new Date(Date.now() + 2500);
+    const boundaryWithdrawnAtUtc = new Date(nearExpiryDeadline.getTime() - COOLDOWN_MS).toISOString().replace('Z', '');
+    await db.query('UPDATE interests SET "withdrawnAt"=$2::timestamp WHERE id=$1', [boundaryId, boundaryWithdrawnAtUtc]);
+    const justBeforeExpiry = await call('/interests', { method: 'POST', body: { recipientProfileId: boundaryRecipientProfileId }, cookie: boundarySender.cookie, csrf: boundarySender.csrf });
+    assert.equal(justBeforeExpiry.status, 409, 'a send just before the 72-hour deadline is rejected');
+    assert.equal(justBeforeExpiry.body.resendAvailableAt, nearExpiryDeadline.toISOString());
+    await sleep(Math.max(0, nearExpiryDeadline.getTime() - Date.now() + 75));
+    const atOrAfterExpiry = await call('/interests', { method: 'POST', body: { recipientProfileId: boundaryRecipientProfileId }, cookie: boundarySender.cookie, csrf: boundarySender.csrf });
+    assert.equal(atOrAfterExpiry.status, 201, 'a send at or after the deadline is allowed');
+    const raceRecipient = await account();
+    const raceRecipientProfileId = await approveTestProfile(raceRecipient);
+    const beforeConflict = await call('/interests', { method: 'POST', body: { recipientProfileId: raceRecipientProfileId }, cookie: first.cookie, csrf: first.csrf });
+    assert.equal(beforeConflict.status, 201);
+    const raceId = beforeConflict.body.data.id;
+    const responseRace = await Promise.all([
+      call(`/interests/${raceId}/accept`, { method: 'POST', cookie: raceRecipient.cookie, csrf: raceRecipient.csrf }),
+      call(`/interests/${raceId}/withdraw`, { method: 'POST', cookie: first.cookie, csrf: first.csrf }),
+    ]);
+    assert.equal(responseRace.filter((result) => result.status === 200).length, 1, 'only one concurrent pending transition succeeds');
+
+    const seededTargets = (await db.query('SELECT id FROM profiles WHERE id NOT IN ($1,$2) AND status=\'APPROVED\' AND visibility IN (\'PUBLIC\',\'REGISTERED_USERS\') LIMIT 3', [senderProfileId, recipientProfileId])).rows.map((row) => row.id);
+    assert.equal(seededTargets.length, 3);
+    for (const targetId of seededTargets.slice(0, 2)) {
+      assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId: targetId }, cookie: interestSender.cookie, csrf: interestSender.csrf })).status, 201);
+    }
+    const limitResult = await call('/interests', { method: 'POST', body: { recipientProfileId: seededTargets[2] }, cookie: interestSender.cookie, csrf: interestSender.csrf });
+    assert.equal(limitResult.status, 409, 'three interests in 24 hours exhaust the pilot limit');
+    assert.equal(limitResult.body.code, 'INTEREST_DAILY_LIMIT');
+    assert.ok(limitResult.body.resendAvailableAt);
+
+    const visibilitySender = await account();
+    const visibilitySenderProfileId = await approveTestProfile(visibilitySender);
+    const visibilitySend = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: visibilitySender.cookie, csrf: visibilitySender.csrf });
+    assert.equal(visibilitySend.status, 201);
+    await db.query('UPDATE profiles SET visibility=\'PRIVATE\' WHERE id=$1', [firstProfileId]);
+    const hiddenReceived = await call('/interests/sent', { cookie: visibilitySender.cookie });
+    assert.equal(hiddenReceived.body.data[0].unavailable, true, 'revoked visibility hides profile details in the interest list');
+    assert.equal((await call(`/interests/${visibilitySend.body.data.id}/withdraw`, { method: 'POST', cookie: visibilitySender.cookie, csrf: visibilitySender.csrf })).status, 200, 'sender can withdraw after recipient visibility is revoked');
+    await db.query('UPDATE profiles SET visibility=\'REGISTERED_USERS\' WHERE id=$1', [firstProfileId]);
     const adminLogin=await call('/admin/auth/login',{method:'POST',body:{email:adminEmail,password:adminPassword}});
     assert.equal(adminLogin.status,200);
     const adminSession=adminLogin.cookies.find(item=>item.startsWith('wivah_session='))?.split(';')[0];
@@ -116,7 +260,7 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     const adminProfileId=randomUUID();
     const adminRevisionId=randomUUID();
     const selfPhotoId=randomUUID();
-    await db.query(`INSERT INTO profiles(id,"createdByUserId",status,visibility,"updatedAt") VALUES($1,$2,'APPROVED','PRIVATE',NOW())`,[adminProfileId,adminId]);
+    await db.query(`INSERT INTO profiles(id,"createdByUserId",status,visibility,"profileCode","updatedAt") VALUES($1,$2,'APPROVED','PRIVATE',$3,NOW())`,[adminProfileId,adminId,`WV-${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`]);
     await db.query(`INSERT INTO profile_revisions(id,"profileId","revisionNumber",status,"displayName","updatedAt") VALUES($1,$2,1,'APPROVED','Admin Test',NOW())`,[adminRevisionId,adminProfileId]);
     await db.query(`UPDATE profiles SET "publishedRevisionId"=$2 WHERE id=$1`,[adminProfileId,adminRevisionId]);
     await db.query(`INSERT INTO member_photos(id,"revisionId",processing,moderation,position) VALUES($1,$2,'READY','PENDING_REVIEW',0)`,[selfPhotoId,adminRevisionId]);

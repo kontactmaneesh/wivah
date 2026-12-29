@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 Working branch: `dev`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
@@ -13,12 +13,19 @@ Work through the items below one at a time. For each item, review the relevant p
 | --- | --- | --- | --- |
 | 1 | Member corrections and resubmission | The approved `CHANGES_REQUESTED` correction journey is implemented locally across the owner API, My Profile editor, and admin review queue. All five grouped OpenSpec workstreams are complete. Rejected-profile retry and pending edits/withdrawal remain out of scope. | Implemented and locally verified — uncommitted |
 | 2 | Real profile photos | Member upload, private processing and delivery, moderation, owner gallery controls, and discovery eligibility are implemented locally and verified. Production R2 credentials and smoke checks remain deployment work. | Implemented and locally verified — uncommitted |
-| 3 | Express interest | Private shortlisting works. Sending, accepting, rejecting, and withdrawing interest, with duplicate prevention and privacy checks, remain to implement. | Pending |
+| 3 | Express interest | Interest API, Wivah IDs, member profile action and confirmation, Received/Sent views, and local desktop/mobile flow checks are implemented. Blocking and impersonation reporting remain rollout decisions. Phone number sharing remains open. | Implemented locally and verified — uncommitted |
 | 4 | Preference-based recommendations | Manual discovery works; live preference scoring, explanations, exclusions, refresh, and dashboard recommendations from member data remain to implement under the approved recommendation spec. | Pending |
 | 5 | Guardian access and notifications | Guardian requests, recorded consent/grants/revocation, and event notifications for review and interest activity remain to implement. Treat these as separate designs and implementation slices within this milestone. | Pending |
 | 6 | Launch readiness | Real email/mobile contact verification and OTP delivery remain parked; production admin MFA, retention/deletion, reference-data readiness, backups/recovery, hosting, and remaining end-to-end/accessibility checks need decisions and implementation before a public launch. | Pending — OTP parked |
 
 Contact exchange and messaging remain outside the agreed MVP unless the product owner changes that decision. Admin profile review itself is implemented in the local pilot; this list tracks the gaps that remain.
+
+## Implemented locally — member interests
+
+- Added stable Wivah profile codes, an interest history table, owner-authorized preview, send/respond/list/count endpoints, CSRF protection, a three-per-rolling-24-hour sending limit, and the 72-hour per-pair withdrawal cooldown. The unordered active-pair constraint is enforced by a PostgreSQL partial unique index.
+- Member discovery cards and detail pages show Wivah IDs. The profile detail confirmation previews the sender using the recipient’s permitted projection. Interests has Received and Sent tabs with accept, decline, withdraw, status, pending count, cooldown date, and unavailable-profile handling.
+- Verification on 2026-12-29: API and web production builds, Prisma validation, OpenAPI YAML parse, strict OpenSpec validation, all **10/10** web UI tests, the PostgreSQL shortlist/interest regression, and the interest Playwright journey on desktop and mobile passed. The browser flow checks keyboard activation, Escape cancellation and focus return, private-photo initials, contact privacy copy, accepted state after reload, empty state, and shortlist independence.
+- Before real-member rollout, decide blocking and its effect on pending interests, define impersonation report handling, and resolve the open phone-sharing decision. Production admin MFA remains required. The current password pilot and the test database are local-only.
 
 ## Implemented locally — member profile corrections and resubmission
 

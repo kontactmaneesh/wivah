@@ -293,6 +293,7 @@ async function seedProfile(profileData) {
       update: { createdByUserId: demoUser.id, status: 'APPROVED', visibility: 'PUBLIC' },
       create: {
         id: profileId,
+        profileCode: `WV-${String(profileData.seedIndex).padStart(6, '0')}`,
         createdByUserId: demoUser.id,
         status: 'APPROVED',
         visibility: 'PUBLIC',

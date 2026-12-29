@@ -7,6 +7,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { parseAndValidateBirthDate } from '../profiles/profile-birth-date';
+import { createProfileCode } from '../profiles/profile-code';
 import type { PasswordLoginDto, PasswordRegisterDto } from './password-auth.dto';
 import { PasswordRateLimitService } from './password-rate-limit.service';
 import { createSession } from './session-data';
@@ -55,6 +56,7 @@ export class PasswordAuthService {
         });
         await tx.profile.create({
           data: {
+            profileCode: createProfileCode(),
             createdByUserId: user.id,
             revisions: {
               create: {

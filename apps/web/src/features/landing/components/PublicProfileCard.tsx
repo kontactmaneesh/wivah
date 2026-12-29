@@ -28,6 +28,7 @@ export function PublicProfileCard({ profile, to, actionLabel = 'View Summary', s
       </div>
       <div className="public-profile-card-body">
         <h3>{profile.displayName}, {profile.age}</h3>
+        <p className="profile-code">Wivah ID · {profile.profileCode}</p>
         {profile.city && <p className="public-profile-city">{profile.city}</p>}
         {facts.length > 0 && <div className="public-profile-facts">{facts.map((fact, index) => <span key={`${index}-${fact}`}>{fact}</span>)}</div>}
         <Link className="button button-primary public-summary-button" to={to ?? `/profiles/${profile.id}`}>{actionLabel}</Link>

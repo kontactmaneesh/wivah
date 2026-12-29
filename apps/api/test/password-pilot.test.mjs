@@ -32,6 +32,7 @@ async function createDiscoveryFixture(prisma, {
 }) {
   const user = await prisma.user.create({ data: { email: email(), status } });
   const profile = await prisma.profile.create({ data: {
+    profileCode: `WV-${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`,
     createdByUserId: user.id,
     status: profileStatus,
     visibility,

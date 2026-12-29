@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { parseAndValidateBirthDate } from './profile-birth-date';
+import { createProfileCode } from './profile-code';
 import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
 
 const draftInclude = {
@@ -128,6 +129,7 @@ export class ProfileDraftsService {
   async createForUser(userId: string) {
     const profile = await this.prisma.profile.create({
       data: {
+        profileCode: createProfileCode(),
         createdByUserId: userId,
         status: ProfileStatus.DRAFT,
         visibility: ProfileVisibility.PRIVATE,
