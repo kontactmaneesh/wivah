@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -79,6 +79,15 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     }
 
     async function call(path, { method = 'GET', body, cookie = '', csrf = '', origin = webOrigin } = {}) {
+      if (method === 'POST' && csrf && path === '/interests' && body?.recipientProfileId && !body.consentProof) {
+        const preview = await fetch(`${base}/interests/preview/${encodeURIComponent(body.recipientProfileId)}`, { headers: { Origin: origin, Cookie: cookie } });
+        body = { ...body, consentProof: (await preview.json()).data.consentProof };
+      }
+      const acceptMatch = method === 'POST' ? path.match(/^\/interests\/([^/]+)\/accept$/) : null;
+      if (csrf && acceptMatch && !body?.consentProof) {
+        const preview = await fetch(`${base}/interests/${encodeURIComponent(acceptMatch[1])}/contact-preview`, { headers: { Origin: origin, Cookie: cookie } });
+        body = { consentProof: (await preview.json()).data.consentProof };
+      }
       const headers = { Origin: origin };
       if (body) headers['Content-Type'] = 'application/json';
       if (cookie) headers.Cookie = cookie;
@@ -86,9 +95,11 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
       const response = await fetch(`${base}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
       return { status: response.status, body: await response.json().catch(() => null), cookies: response.headers.getSetCookie() };
     }
-    async function account() {
+    async function account({ mobileOnly = false } = {}) {
       const email = `shortlist-${randomUUID()}@example.test`;
-      const result = await call('/auth/register', { method: 'POST', body: { email, password, signupProfile: { displayName: 'Fictional Pilot', gender: 'MAN', dateOfBirth: '1990-04-12' } } });
+      const mobileNumber = mobileOnly ? `+9190${String(randomInt(10000000, 99999999))}` : undefined;
+      const identifier = mobileOnly ? { mobileNumber } : { email };
+      const result = await call('/auth/register', { method: 'POST', body: { ...identifier, password, signupProfile: { displayName: 'Fictional Pilot', gender: 'MAN', dateOfBirth: '1990-04-12' } } });
       assert.equal(result.status, 201, JSON.stringify(result.body));
       const session = result.cookies.find((item) => item.startsWith('wivah_session='))?.split(';')[0];
       assert.ok(session);
@@ -96,10 +107,10 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
       assert.equal(csrfResult.status, 200);
       const csrfCookie = csrfResult.cookies.find((item) => item.startsWith('wivah_csrf='))?.split(';')[0];
       assert.ok(csrfCookie);
-      return { email, cookie: `${session}; ${csrfCookie}`, csrf: csrfResult.body.data.csrfToken };
+      return { email: mobileOnly ? null : email, mobileNumber, cookie: `${session}; ${csrfCookie}`, csrf: csrfResult.body.data.csrfToken };
     }
-    async function loginAgain(email) {
-      const result = await call('/auth/login', { method: 'POST', body: { email, password } });
+    async function loginAgain(identifier) {
+      const result = await call('/auth/login', { method: 'POST', body: { ...identifier, password } });
       assert.equal(result.status, 200, JSON.stringify(result.body));
       const session = result.cookies.find((item) => item.startsWith('wivah_session='))?.split(';')[0];
       assert.ok(session);
@@ -111,7 +122,7 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     }
     const first = await account();
     const second = await account();
-    const secondOtherDevice = await loginAgain(second.email);
+    const secondOtherDevice = await loginAgain({ email: second.email });
     const interestSender = await account();
     const interestRecipient = await account();
     async function approveTestProfile(accountDetails) {
@@ -124,11 +135,14 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     }
     const senderProfileId = await approveTestProfile(interestSender);
     const recipientProfileId = await approveTestProfile(interestRecipient);
+    await db.query('UPDATE users SET "mobileNumber"=$2 WHERE email=$1', [interestRecipient.email, '+919876543210']);
     const senderPreview = await call(`/interests/preview/${recipientProfileId}`, { cookie: interestSender.cookie });
     assert.equal(senderPreview.status, 200);
     assert.equal(senderPreview.body.data.action, 'SEND');
     assert.ok(senderPreview.body.data.profile.profileCode.startsWith('WV-'));
     assert.equal(senderPreview.body.data.senderPreview.id, senderProfileId);
+    assert.equal(senderPreview.body.data.ownContacts.email, interestSender.email);
+    assert.equal(senderPreview.body.data.ownContacts.mobileNumber, null);
     assert.equal('email' in senderPreview.body.data.profile, false);
     assert.equal('mobileNumber' in senderPreview.body.data.profile, false);
     assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId }, cookie: interestSender.cookie })).status, 403, 'interest writes require CSRF');
@@ -141,12 +155,65 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     assert.equal(receivedInterests.body.meta.pendingReceivedCount, 1);
     assert.equal(receivedInterests.body.data[0].summary.id, senderProfileId);
     assert.equal((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0].status, 'PENDING');
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 404, 'pending interests never reveal contacts');
     assert.equal((await call(`/interests/${interestId}/accept`, { method: 'POST', cookie: interestSender.cookie, csrf: interestSender.csrf })).status, 404, 'senders cannot accept their own interest');
+    const recipientContactPreview = await call(`/interests/${interestId}/contact-preview`, { cookie: interestRecipient.cookie });
+    assert.equal(recipientContactPreview.body.data.ownContacts.email, interestRecipient.email);
+    assert.equal(recipientContactPreview.body.data.ownContacts.mobileNumber, '+919876543210');
     assert.equal((await call(`/interests/${interestId}/accept`, { method: 'POST', cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200);
     assert.equal((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0].status, 'ACCEPTED');
     assert.equal((await call('/interests/received', { cookie: interestRecipient.cookie })).body.meta.pendingReceivedCount, 0);
+    const senderContacts = await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie });
+    assert.equal(senderContacts.body.data.email, interestRecipient.email);
+    assert.equal(senderContacts.body.data.mobileNumber, '+919876543210');
+    const recipientContacts = await call(`/interests/${interestId}/contact-details`, { cookie: interestRecipient.cookie });
+    assert.equal(recipientContacts.body.data.email, interestSender.email);
+    assert.equal(recipientContacts.body.data.mobileNumber, null);
+    assert.equal((await call(`/interests/${interestId}/contact-details`)).status, 401, 'contact reads require an active session');
+    assert.equal(Object.hasOwn((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0], 'email'), false, 'interest list responses never contain account contacts');
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: first.cookie })).status, 404, 'unrelated accounts cannot view contacts');
+    await db.query('UPDATE profiles SET visibility=\'PRIVATE\' WHERE id=$1', [recipientProfileId]);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 404, 'contacts are withheld after counterpart visibility is revoked');
+    await db.query('UPDATE profiles SET visibility=\'REGISTERED_USERS\' WHERE id=$1', [recipientProfileId]);
+    await db.query('DELETE FROM interest_contact_consents WHERE "interestId"=$1', [interestId]);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 404, 'accepted legacy interests remain private until each participant agrees');
+    const senderLegacyPreview = await call(`/interests/${interestId}/contact-preview`, { cookie: interestSender.cookie });
+    assert.equal((await call(`/interests/${interestId}/contact-consent`, { method: 'POST', body: { consentProof: senderLegacyPreview.body.data.consentProof }, cookie: interestSender.cookie, csrf: interestSender.csrf })).status, 200);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 404, 'one legacy consent does not disclose either contact');
+    const recipientLegacyPreview = await call(`/interests/${interestId}/contact-preview`, { cookie: interestRecipient.cookie });
+    assert.equal((await call(`/interests/${interestId}/contact-consent`, { method: 'POST', body: { consentProof: recipientLegacyPreview.body.data.consentProof }, cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200);
+    assert.equal((await call(`/interests/${interestId}/contact-consent`, { method: 'POST', body: { consentProof: recipientLegacyPreview.body.data.consentProof }, cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200, 'legacy consent is idempotent');
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 200);
+    const consentVersion = (await db.query('SELECT "policyVersion" FROM interest_contact_consents WHERE "interestId"=$1 LIMIT 1', [interestId])).rows[0].policyVersion;
+    assert.equal(consentVersion, 'contact-sharing-v1');
+    await db.query('UPDATE interest_contact_consents SET "policyVersion"=\'retired-policy\' WHERE "interestId"=$1 AND "participantProfileId"=$2', [interestId, senderProfileId]);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 404, 'consent from a retired policy version cannot reveal contacts');
+    const refreshedSenderPreview = await call(`/interests/${interestId}/contact-preview`, { cookie: interestSender.cookie });
+    assert.equal((await call(`/interests/${interestId}/contact-consent`, { method: 'POST', body: { consentProof: refreshedSenderPreview.body.data.consentProof }, cookie: interestSender.cookie, csrf: interestSender.csrf })).status, 200);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 200, 'current policy consent restores access');
+    const updatedContact = `updated-${randomUUID()}@example.test`;
+    await db.query('UPDATE users SET email=$2 WHERE email=$1', [interestRecipient.email, updatedContact]);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).body.data.email, updatedContact, 'ongoing consent reveals the current email after an account contact update');
     const firstProfileId = await approveTestProfile(first);
     const secondProfileId = await approveTestProfile(second);
+    const mobileOnlyMember = await account({ mobileOnly: true });
+    const mobileLogin = await loginAgain({ mobileNumber: mobileOnlyMember.mobileNumber });
+    const mobileOnlyProfileId = await approveTestProfile(mobileOnlyMember);
+    const mobileSend = await call(`/interests/preview/${firstProfileId}`, { cookie: mobileOnlyMember.cookie });
+    assert.equal(mobileSend.body.data.ownContacts.email, null);
+    assert.equal(mobileSend.body.data.ownContacts.mobileNumber, mobileOnlyMember.mobileNumber);
+    const mobileInterest = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId, consentProof: mobileSend.body.data.consentProof }, cookie: mobileOnlyMember.cookie, csrf: mobileOnlyMember.csrf });
+    assert.equal(mobileInterest.status, 201, `mobile-only member may send interest: ${JSON.stringify(mobileInterest.body)}`);
+    const mobileAcceptPreview = await call(`/interests/${mobileInterest.body.data.id}/contact-preview`, { cookie: first.cookie });
+    assert.equal((await call(`/interests/${mobileInterest.body.data.id}/accept`, { method: 'POST', body: { consentProof: mobileAcceptPreview.body.data.consentProof }, cookie: first.cookie, csrf: first.csrf })).status, 200);
+    assert.equal((await call(`/interests/${mobileInterest.body.data.id}/contact-details`, { cookie: first.cookie })).body.data.mobileNumber, mobileOnlyMember.mobileNumber);
+    assert.equal((await call(`/interests/${mobileInterest.body.data.id}/contact-details`, { cookie: mobileLogin.cookie })).body.data.email, first.email);
+    const staleSender = await account();
+    await approveTestProfile(staleSender);
+    const stalePreview = await call(`/interests/preview/${secondProfileId}`, { cookie: staleSender.cookie });
+    await db.query('UPDATE users SET email=$2 WHERE email=$1', [staleSender.email, `changed-${randomUUID()}@example.test`]);
+    const staleSend = await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId, consentProof: stalePreview.body.data.consentProof }, cookie: staleSender.cookie, csrf: staleSender.csrf });
+    assert.equal(staleSend.status, 409, 'a preview cannot authorize sharing changed contacts');
     assert.equal((await call('/interests/sent', { cookie: first.cookie })).body.meta.totalItems, 0, 'interest lists are scoped to the signed-in account');
     const declinedSend = await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf });
     assert.equal(declinedSend.status, 201);
@@ -471,6 +538,12 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     assert.equal((await call('/shortlists', { cookie: reloginWrite.cookie })).status, 401);
     assert.equal((await call('/auth/logout', { method: 'POST', ...reloginWrite })).status, 401);
     assert.equal((await call(`/shortlists/${profileId}`, { method: 'DELETE', ...reloginWrite })).status, 401);
+    const interestSessionCookie = interestSender.cookie.split('; ').find((value) => value.startsWith('wivah_session='));
+    assert.ok(interestSessionCookie);
+    const interestSession = decodeURIComponent(interestSessionCookie.slice('wivah_session='.length));
+    const interestSessionHash = createHash('sha256').update(interestSession).digest('hex');
+    await db.query('UPDATE "sessions" SET "idleExpiresAt"=NOW()-INTERVAL \'1 minute\' WHERE "secretHash"=$1', [interestSessionHash]);
+    assert.equal((await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie })).status, 401, 'expired sessions cannot read contacts');
   } finally {
     child?.kill('SIGTERM');
     await db.end().catch(() => {});

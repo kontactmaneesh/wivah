@@ -22,7 +22,7 @@ async function createMember(browser: Browser, name: string, gender: 'MAN' | 'WOM
   const csrfCookie = csrf.headers.getSetCookie().find((value) => value.startsWith('wivah_csrf='))?.split(';')[0];
   await context.addCookies([session!, csrfCookie!].map((value) => ({ name: value.split('=')[0], value: decodeURIComponent(value.split('=').slice(1).join('=')), domain: '127.0.0.1', path: '/' })));
   const profiles = await fetch(`${api}/profiles/me`, { headers: { Cookie: session!, Origin: 'http://127.0.0.1:5174' } }).then((result) => result.json()) as { meta: { primaryProfileId: string } };
-  return { context, profileId: profiles.meta.primaryProfileId, session: session! };
+  return { context, profileId: profiles.meta.primaryProfileId, session: session!, email };
 }
 
 test('member interest exchange works across desktop and mobile layouts', async ({ browser }) => {
@@ -62,12 +62,13 @@ test('member interest exchange works across desktop and mobile layouts', async (
     await expect(dialog).toBeVisible();
     expect(await dialog.ariaSnapshot()).toContain('dialog');
     await expect(dialog).toContainText('Your photo is private to this member');
-    await expect(dialog).toContainText('Your phone number and email stay private');
+    await expect(dialog).toContainText('If Priya');
+    await expect(dialog).toContainText(arjun.email);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'Express interest' })).toBeFocused();
     await page.getByRole('button', { name: 'Express interest' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Send interest' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Send interest & share contact details' }).click();
     await expect(page.getByRole('status')).toContainText('Interest sent');
 
     const priyaPage = await priya.context.newPage();
@@ -76,14 +77,20 @@ test('member interest exchange works across desktop and mobile layouts', async (
     await expect(priyaPage.getByRole('heading', { name: 'Interests' })).toBeVisible();
     await expect(priyaPage.getByRole('link', { name: /Received 1/ })).toBeVisible();
     await expect(priyaPage.getByRole('heading', { name: `${arjunName}, 32` })).toBeVisible();
-    await priyaPage.getByRole('button', { name: 'Accept' }).click();
+    await priyaPage.getByRole('button', { name: 'Accept & share contact details' }).focus();
+    await priyaPage.keyboard.press('Enter');
+    await expect(priyaPage.getByRole('dialog')).toContainText(priya.email);
+    await priyaPage.getByRole('dialog').getByRole('button', { name: 'Confirm and share' }).click();
     await expect(priyaPage.getByRole('status')).toContainText('accepted');
     const openNavigation = page.getByRole('button', { name: 'Open navigation' });
     if (await openNavigation.isVisible()) await openNavigation.click();
     await page.getByRole('link', { name: 'Interests' }).click();
     await page.getByRole('link', { name: 'Sent' }).click();
     await expect(page.getByRole('status')).toContainText('Interest accepted');
-    await expect(page.getByText('Review interest privately. Accepting does not share phone numbers or email addresses.')).toBeVisible();
+    await page.getByRole('button', { name: 'View contact details' }).click();
+    await expect(page.getByRole('link', { name: priya.email })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Interests' })).toBeVisible();
+    await expect(page.getByText('Accepting an interest shares the contact details both members have agreed to share.')).toBeVisible();
     await page.reload();
     await page.getByRole('link', { name: 'Sent' }).click();
     await expect(page.getByRole('status')).toContainText('Interest accepted');

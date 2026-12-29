@@ -180,6 +180,10 @@ Administrators must be able to:
 
 - Express interest in another eligible profile.
 - Accept, reject or withdraw an interest.
+- Sending an interest authorizes sharing the sender's available account email and/or mobile if the recipient accepts. The recipient previews their own available contacts and explicitly accepts sharing. Once accepted, both participants can view each other's available contacts.
+- For interests created before contact sharing was introduced, both participants must explicitly agree before contacts are revealed. Contact sharing does not require contact verification in the local pilot.
+- Consent covers the member's current account contacts for that accepted interest. Later email or mobile updates become visible to the other participant automatically, with a notification that the contact details changed.
+- Contact values are available only to the two participants through the accepted interest. They are excluded from discovery, profile summaries, and interest list data. Messaging remains out of scope.
 - Prevent duplicate active interests between the same two profiles, including reverse-direction duplicates.
 - Shortlist and remove shortlisted profiles.
 

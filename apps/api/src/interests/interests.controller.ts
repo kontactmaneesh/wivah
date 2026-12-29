@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { AllowPasswordPilot } from '../auth/password-pilot.guard';
 import { AuthenticatedRequest, SessionAuthGuard } from '../auth/session-auth.guard';
-import { CreateInterestDto, InterestPageDto } from './interests.dto';
+import { ContactConsentDto, CreateInterestDto, InterestPageDto } from './interests.dto';
 import { InterestsService } from './interests.service';
 
 @Controller('interests')
@@ -16,10 +16,29 @@ export class InterestsController {
     return this.interests.preview(req.authenticatedUserId, profileId);
   }
 
+  @Get(':id/contact-preview')
+  @Header('Cache-Control', 'private, no-store')
+  contactPreview(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.interests.contactPreview(req.authenticatedUserId, id);
+  }
+
+  @Get(':id/contact-details')
+  @Header('Cache-Control', 'private, no-store')
+  contactDetails(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.interests.contactDetails(req.authenticatedUserId, id);
+  }
+
+  @Post(':id/contact-consent')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'private, no-store')
+  contactConsent(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ContactConsentDto) {
+    return this.interests.grantLegacyConsent(req.authenticatedUserId, id, body.consentProof);
+  }
+
   @Post()
   @Header('Cache-Control', 'private, no-store')
   send(@Req() req: AuthenticatedRequest, @Body() body: CreateInterestDto) {
-    return this.interests.send(req.authenticatedUserId, body.recipientProfileId);
+    return this.interests.send(req.authenticatedUserId, body.recipientProfileId, body.consentProof);
   }
 
   @Get('sent')
@@ -37,8 +56,8 @@ export class InterestsController {
   @Post(':id/accept')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'private, no-store')
-  accept(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.interests.respond(req.authenticatedUserId, id, 'ACCEPTED');
+  accept(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: ContactConsentDto) {
+    return this.interests.respond(req.authenticatedUserId, id, 'ACCEPTED', body.consentProof);
   }
 
   @Post(':id/reject')

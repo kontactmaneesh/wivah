@@ -4,14 +4,25 @@
 - Only active profile owners may send or respond to interests for their own approved, mutually visible profiles.
 - Limit each sender to three new interests in any rolling 24-hour period. Enforce this server-side across devices.
 - After withdrawing an interest, the sender must wait 72 hours before sending again to that same profile. The recipient may initiate during the wait, and the original sender may respond.
-- Interest acceptance does not reveal phone numbers or email addresses. Phone sharing remains an open MVP decision.
+- At this stage, interest acceptance did not reveal contacts. Superseded by the mutual contact sharing decision below.
 
-## 2026-12-29 — Phone number sharing after mutual interest (OPEN)
+## 2026-12-29 — Mutual contact sharing after interest acceptance (APPROVED)
 
-- Revisit during Express interest planning. Should the MVP let members share phone numbers after an interest is accepted?
-- Until a new decision is approved, sending or accepting an interest keeps both members’ phone numbers private.
-- If sharing is included, decide when a number becomes visible, who can see it (including guardians), whether each owner must explicitly consent, and how withdrawal of consent affects future access.
-- Record the outcome here and update the product, privacy and API specifications before enabling disclosure.
+- When a sender sends an interest, they consent to reveal their saved contact values if the recipient accepts. The recipient sees their own saved values before choosing **Accept & share contact details**. Acceptance then permits both participants to view each other's available values.
+- Share whichever account contacts exist: email, mobile, or both. The login method does not limit disclosure. The local pilot does not require verification and does not show verification labels.
+- For interests sent or accepted before this decision, each participant must separately preview and agree before either side can view contacts. Existing acceptance alone is not consent.
+- Only the two eligible participants may retrieve contacts through a dedicated private, uncached API response. Search, profile summaries and sent/received list payloads continue omitting contact values. Messaging remains outside MVP.
+- Consent applies to the member's current account contacts for the accepted interest. A later email or mobile update is visible to the other participant automatically without fresh consent. Notify the other participant that the contact details changed.
+
+## 2026-12-29 — Contact-change notification integration (APPROVED FOR NOTIFICATIONS BACKLOG)
+
+- Ongoing consent continues to expose the current email and/or mobile after account contact updates.
+- Notify the other participant when those details change, under active bilateral consent. The notice must not include actual contact values.
+- Track implementation and acceptance scenarios in the [contact change notifications OpenSpec backlog](../openspec/changes/contact-change-notifications/proposal.md). This behavior remains unimplemented until that change is delivered and verified.
+
+## 2026-12-29 — Phone number sharing after mutual interest (RESOLVED)
+
+- Resolved by the approved mutual contact sharing decision above. Both participants must agree for legacy interests, and contact access is limited to the pair.
 
 ## 2026-12-15 — Public landing page and guest discovery (APPROVED)
 

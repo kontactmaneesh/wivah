@@ -120,7 +120,8 @@ export function MemberPublicProfilePage() {
     if (!profileId) return;
     setSendingInterest(true); setInterestError('');
     try {
-      await sendInterest(profileId);
+      if (!interestPreview?.consentProof) throw new InterestApiError(409);
+      await sendInterest(profileId, interestPreview.consentProof);
       setInterestPreview((current) => current ? { ...current, action: 'SENT' } : current);
       closeInterestConfirmation();
     } catch (requestError) {
@@ -163,8 +164,9 @@ export function MemberPublicProfilePage() {
       <h3>How they will see you</h3>
       <p>{interestPreview?.senderPreview.displayName}, {interestPreview?.senderPreview.age} · Wivah ID {interestPreview?.senderPreview.profileCode}</p>
       {!interestPreview?.senderPreview.photoIds?.length && <p>Your photo is private to this member. They will see your initials and permitted profile details.</p>}
-      <p>Your phone number and email stay private, even if they accept.</p>
-      <div className="detail-actions"><ActionButton type="button" disabled={sendingInterest} onClick={() => void confirmAndSendInterest()}>{sendingInterest ? 'Sending…' : 'Send interest'}</ActionButton><ActionButton type="button" variant="outline" disabled={sendingInterest} onClick={closeInterestConfirmation}>Cancel</ActionButton></div>
+      <p>If {profile.displayName} accepts, you both can see each other's current contact details. They will see:</p>
+      <ul>{interestPreview?.ownContacts?.email && <li>Email · {interestPreview.ownContacts.email}</li>}{interestPreview?.ownContacts?.mobileNumber && <li>Mobile · {interestPreview.ownContacts.mobileNumber}</li>}{!interestPreview?.ownContacts?.email && !interestPreview?.ownContacts?.mobileNumber && <li>No email or mobile is currently saved.</li>}</ul>
+      <div className="detail-actions"><ActionButton type="button" disabled={sendingInterest || (!interestPreview?.ownContacts?.email && !interestPreview?.ownContacts?.mobileNumber)} onClick={() => void confirmAndSendInterest()}>{sendingInterest ? 'Sending…' : 'Send interest & share contact details'}</ActionButton><ActionButton type="button" variant="outline" disabled={sendingInterest} onClick={closeInterestConfirmation}>Cancel</ActionButton></div>
     </dialog>
     </div>;
 }

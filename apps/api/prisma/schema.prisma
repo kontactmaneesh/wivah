@@ -166,6 +166,7 @@ model Profile {
   adminDecisions      AdminProfileDecision[]
   interestsSent       Interest[]                 @relation("InterestSender")
   interestsReceived   Interest[]                 @relation("InterestRecipient")
+  interestContactConsents InterestContactConsent[]
 
   @@unique([id, publishedRevisionId])
   @@index([createdByUserId])
@@ -184,11 +185,25 @@ model Interest {
   respondedAt        DateTime?
   sender             Profile        @relation("InterestSender", fields: [senderProfileId], references: [id], onDelete: Restrict)
   recipient          Profile        @relation("InterestRecipient", fields: [recipientProfileId], references: [id], onDelete: Restrict)
+  contactConsents    InterestContactConsent[]
 
   @@index([recipientProfileId, status, createdAt])
   @@index([senderProfileId, createdAt])
   @@index([senderProfileId, recipientProfileId, status, createdAt])
   @@map("interests")
+}
+
+model InterestContactConsent {
+  interestId           String   @db.Uuid
+  participantProfileId String   @db.Uuid
+  policyVersion        String   @default("contact-sharing-v1") @db.VarChar(32)
+  grantedAt            DateTime @default(now())
+  interest             Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+  participantProfile   Profile  @relation(fields: [participantProfileId], references: [id], onDelete: Cascade)
+
+  @@id([interestId, participantProfileId])
+  @@index([participantProfileId, grantedAt])
+  @@map("interest_contact_consents")
 }
 
 model Shortlist {

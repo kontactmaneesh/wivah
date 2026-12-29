@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InterestStatus, Prisma, ProfileStatus, ProfileVisibility, UserStatus } from '@prisma/client';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { PublicProfilesService } from '../profiles/public-profiles.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
@@ -7,6 +9,7 @@ import { interestResendAvailableAt, isInterestCooldownActive } from './interest-
 
 const PAGE_SIZE = 20;
 const DAY_MS = 24 * 60 * 60_000;
+const CONTACT_CONSENT_POLICY_VERSION = 'contact-sharing-v1';
 
 function pairLockKey(firstProfileId: string, secondProfileId: string) {
   return `interest-pair:${[firstProfileId, secondProfileId].sort().join(':')}`;
@@ -14,7 +17,7 @@ function pairLockKey(firstProfileId: string, secondProfileId: string) {
 
 @Injectable()
 export class InterestsService {
-  constructor(private readonly prisma: PrismaService, private readonly profiles: PublicProfilesService) {}
+  constructor(private readonly prisma: PrismaService, private readonly profiles: PublicProfilesService, private readonly config: ConfigService) {}
 
   async preview(userId: string, profileId: string) {
     const { data } = await this.profiles.getMemberSummary(profileId, userId);
@@ -36,10 +39,12 @@ export class InterestsService {
       ? interestResendAvailableAt(latestFromCaller.withdrawnAt).toISOString()
       : undefined;
     const coolingDown = latestFromCaller?.withdrawnAt && isInterestCooldownActive(latestFromCaller.withdrawnAt, new Date());
-    return { data: { profile: data, senderPreview, action: existing ? (existing.senderProfileId === own.id ? 'SENT' : 'RESPOND') : (coolingDown ? 'COOLDOWN' : 'SEND'), interestId: existing?.id, ...(coolingDown && resendAvailableAt ? { resendAvailableAt } : {}) }, meta: {} };
+    const ownContacts = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, mobileNumber: true } });
+    const consentProof = this.createConsentProof({ userId, interestId: '', participantProfileId: own.id, counterpartProfileId: profileId, action: 'SEND', contacts: ownContacts });
+    return { data: { profile: data, senderPreview, ownContacts, consentProof, action: existing ? (existing.senderProfileId === own.id ? 'SENT' : 'RESPOND') : (coolingDown ? 'COOLDOWN' : 'SEND'), interestId: existing?.id, ...(coolingDown && resendAvailableAt ? { resendAvailableAt } : {}) }, meta: {} };
   }
 
-  async send(userId: string, recipientProfileId: string) {
+  async send(userId: string, recipientProfileId: string, consentProof: string) {
     const own = await this.eligibleOwnerProfile(userId);
     if (own.id === recipientProfileId) throw new BadRequestException('Cannot send interest to own profile');
     await this.profiles.getMemberSummary(recipientProfileId, userId);
@@ -77,7 +82,11 @@ export class InterestsService {
           const first = await tx.interest.findFirst({ where: { senderProfileId: own.id, createdAt: { gt: activePeriod } }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } });
           throw new ConflictException({ code: 'INTEREST_DAILY_LIMIT', resendAvailableAt: new Date(first!.createdAt.getTime() + DAY_MS).toISOString() });
         }
-        return tx.interest.create({ data: { senderProfileId: own.id, recipientProfileId } });
+        const currentContacts = await tx.user.findUnique({ where: { id: userId }, select: { email: true, mobileNumber: true } });
+        this.verifyConsentProof(consentProof, { userId, interestId: '', participantProfileId: own.id, counterpartProfileId: recipientProfileId, action: 'SEND', contacts: currentContacts });
+        const created = await tx.interest.create({ data: { senderProfileId: own.id, recipientProfileId } });
+        await tx.interestContactConsent.create({ data: { interestId: created.id, participantProfileId: own.id, policyVersion: CONTACT_CONSENT_POLICY_VERSION } });
+        return created;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return { data: { id: created.id, status: created.status }, meta: {} };
     } catch (error) {
@@ -90,7 +99,7 @@ export class InterestsService {
     const own = await this.eligibleOwnerProfile(userId);
     const where = direction === 'sent' ? { senderProfileId: own.id } : { recipientProfileId: own.id };
     const [rows, totalItems, pendingCount] = await this.prisma.$transaction([
-      this.prisma.interest.findMany({ where, select: { id: true, senderProfileId: true, recipientProfileId: true, status: true, createdAt: true, withdrawnAt: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+      this.prisma.interest.findMany({ where, select: { id: true, senderProfileId: true, recipientProfileId: true, status: true, createdAt: true, withdrawnAt: true, contactConsents: { select: { participantProfileId: true, policyVersion: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
       this.prisma.interest.count({ where }),
       this.prisma.interest.count({ where: { recipientProfileId: own.id, status: 'PENDING' } }),
     ]);
@@ -101,7 +110,9 @@ export class InterestsService {
         const resendAvailableAt = direction === 'sent' && row.status === 'WITHDRAWN' && row.withdrawnAt
           ? interestResendAvailableAt(row.withdrawnAt).toISOString()
           : undefined;
-        return { id: row.id, status: row.status, createdAt: row.createdAt, summary, ...(resendAvailableAt ? { resendAvailableAt } : {}) };
+        const counterpartProfileId = direction === 'sent' ? row.recipientProfileId : row.senderProfileId;
+        const consented = new Set(row.contactConsents.filter((consent) => consent.policyVersion === CONTACT_CONSENT_POLICY_VERSION).map((consent) => consent.participantProfileId));
+        return { id: row.id, status: row.status, createdAt: row.createdAt, summary, ownConsent: consented.has(own.id), counterpartConsent: consented.has(counterpartProfileId), canViewContacts: row.status === 'ACCEPTED' && consented.has(own.id) && consented.has(counterpartProfileId), ...(resendAvailableAt ? { resendAvailableAt } : {}) };
       } catch (error) {
         if (!(error instanceof NotFoundException)) throw error;
         return { id: row.id, status: row.status, createdAt: row.createdAt, unavailable: true };
@@ -110,7 +121,7 @@ export class InterestsService {
     return { data, meta: { page, pageSize: PAGE_SIZE, totalItems, totalPages: Math.ceil(totalItems / PAGE_SIZE), pendingReceivedCount: pendingCount } };
   }
 
-  async respond(userId: string, id: string, status: InterestStatus) {
+  async respond(userId: string, id: string, status: InterestStatus, consentProof?: string) {
     const own = await this.eligibleOwnerProfile(userId);
     const row = await this.prisma.interest.findUnique({ where: { id } });
     if (!row || (status === 'WITHDRAWN' ? row.senderProfileId !== own.id : row.recipientProfileId !== own.id)) {
@@ -123,6 +134,10 @@ export class InterestsService {
       if (!current || current.status !== 'PENDING'
         || (status === 'WITHDRAWN' ? current.senderProfileId !== own.id : current.recipientProfileId !== own.id)) {
         throw new NotFoundException('Pending interest unavailable');
+      }
+      if (status === 'ACCEPTED') {
+        const currentContacts = await tx.user.findUnique({ where: { id: userId }, select: { email: true, mobileNumber: true } });
+        this.verifyConsentProof(consentProof ?? '', { userId, interestId: id, participantProfileId: own.id, counterpartProfileId: current.senderProfileId, action: 'ACCEPT', contacts: currentContacts });
       }
       const changed = await tx.$queryRaw<Array<{ withdrawnAtMs: bigint | null }>>(Prisma.sql`
         WITH transition_time AS (
@@ -145,13 +160,118 @@ export class InterestsService {
         END AS "withdrawnAtMs"
       `);
       if (changed.length !== 1) throw new ConflictException('Interest has already changed');
+      if (status === 'ACCEPTED') {
+        await tx.interestContactConsent.upsert({
+          where: { interestId_participantProfileId: { interestId: id, participantProfileId: own.id } },
+          create: { interestId: id, participantProfileId: own.id, policyVersion: CONTACT_CONSENT_POLICY_VERSION },
+          update: { grantedAt: new Date(), policyVersion: CONTACT_CONSENT_POLICY_VERSION },
+        });
+      }
       return { withdrawnAtMs: changed[0].withdrawnAtMs };
     });
     return { data: { id, status, ...(status === 'WITHDRAWN' && updated.withdrawnAtMs !== null ? { resendAvailableAt: new Date(Number(updated.withdrawnAtMs) + 72 * 60 * 60_000).toISOString() } : {}) }, meta: {} };
   }
 
-  private async eligibleOwnerProfile(userId: string) {
-    const profile = await this.prisma.profile.findFirst({
+  async contactPreview(userId: string, id: string) {
+    const own = await this.eligibleOwnerProfile(userId);
+    const row = await this.prisma.interest.findUnique({ where: { id } });
+    if (!row || ![row.senderProfileId, row.recipientProfileId].includes(own.id) || !['PENDING', 'ACCEPTED'].includes(row.status)) {
+      throw new NotFoundException('Interest unavailable');
+    }
+    const counterpartProfileId = row.senderProfileId === own.id ? row.recipientProfileId : row.senderProfileId;
+    await this.profiles.getMemberSummary(counterpartProfileId, userId);
+    const ownContacts = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, mobileNumber: true } });
+    const action = row.status === 'PENDING' && row.recipientProfileId === own.id ? 'ACCEPT' : 'CONSENT';
+    const consentProof = this.createConsentProof({ userId, interestId: id, participantProfileId: own.id, counterpartProfileId, action, contacts: ownContacts });
+    return { data: { ownContacts, consentProof, action }, meta: {} };
+  }
+
+  async grantLegacyConsent(userId: string, id: string, consentProof: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const own = await this.eligibleOwnerProfile(userId, tx);
+      const row = await tx.interest.findUnique({ where: { id } });
+      if (!row || !['PENDING', 'ACCEPTED'].includes(row.status) || ![row.senderProfileId, row.recipientProfileId].includes(own.id)
+        || (row.status === 'PENDING' && row.senderProfileId !== own.id)) {
+        throw new NotFoundException('Interest unavailable');
+      }
+      const counterpartProfileId = row.senderProfileId === own.id ? row.recipientProfileId : row.senderProfileId;
+      await this.profiles.getMemberSummary(counterpartProfileId, userId, tx);
+      const contacts = await tx.user.findUnique({ where: { id: userId }, select: { email: true, mobileNumber: true } });
+      this.verifyConsentProof(consentProof, { userId, interestId: id, participantProfileId: own.id, counterpartProfileId, action: 'CONSENT', contacts });
+      await tx.interestContactConsent.upsert({
+        where: { interestId_participantProfileId: { interestId: id, participantProfileId: own.id } },
+        create: { interestId: id, participantProfileId: own.id, policyVersion: CONTACT_CONSENT_POLICY_VERSION },
+        update: { grantedAt: new Date(), policyVersion: CONTACT_CONSENT_POLICY_VERSION },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { data: { id, consented: true }, meta: {} };
+  }
+
+  async contactDetails(userId: string, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const own = await this.eligibleOwnerProfile(userId, tx);
+      const row = await tx.interest.findUnique({
+        where: { id },
+        select: { status: true, senderProfileId: true, recipientProfileId: true, contactConsents: { select: { participantProfileId: true, policyVersion: true } } },
+      });
+      if (!row || row.status !== 'ACCEPTED' || ![row.senderProfileId, row.recipientProfileId].includes(own.id)) {
+        throw new NotFoundException('Contact details unavailable');
+      }
+      const counterpartProfileId = row.senderProfileId === own.id ? row.recipientProfileId : row.senderProfileId;
+      const consented = new Set(row.contactConsents.filter((consent) => consent.policyVersion === CONTACT_CONSENT_POLICY_VERSION).map((consent) => consent.participantProfileId));
+      if (!consented.has(own.id) || !consented.has(counterpartProfileId)) throw new NotFoundException('Contact details unavailable');
+      await this.profiles.getMemberSummary(counterpartProfileId, userId, tx);
+      const counterpart = await tx.profile.findUnique({
+        where: { id: counterpartProfileId },
+        select: { createdBy: { select: { email: true, mobileNumber: true } } },
+      });
+      if (!counterpart) throw new NotFoundException('Contact details unavailable');
+      return { data: counterpart.createdBy, meta: {} };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  private createConsentProof(input: {
+    userId: string;
+    interestId: string;
+    participantProfileId: string;
+    counterpartProfileId: string;
+    action: 'SEND' | 'ACCEPT' | 'CONSENT';
+    contacts: { email: string | null; mobileNumber: string | null } | null;
+  }) {
+    const contactVersion = this.sign(`${input.contacts?.email ?? ''}\n${input.contacts?.mobileNumber ?? ''}`);
+    const payload = Buffer.from(JSON.stringify({ ...input, contacts: undefined, contactVersion, expiresAt: Date.now() + 5 * 60_000 })).toString('base64url');
+    return `${payload}.${this.sign(payload)}`;
+  }
+
+  private verifyConsentProof(proof: string, input: Parameters<InterestsService['createConsentProof']>[0]) {
+    const [payload, signature, extra] = proof.split('.');
+    if (!payload || !signature || extra) throw new ConflictException('Contact preview expired. Review the current details and try again.');
+    const expected = this.sign(payload);
+    const suppliedBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+    if (suppliedBuffer.length !== expectedBuffer.length || !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+      throw new ConflictException('Contact preview expired. Review the current details and try again.');
+    }
+    let decoded: Record<string, unknown>;
+    try { decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>; }
+    catch { throw new ConflictException('Contact preview expired. Review the current details and try again.'); }
+    const contactVersion = this.sign(`${input.contacts?.email ?? ''}\n${input.contacts?.mobileNumber ?? ''}`);
+    if (decoded.userId !== input.userId || decoded.interestId !== input.interestId
+      || decoded.participantProfileId !== input.participantProfileId || decoded.counterpartProfileId !== input.counterpartProfileId
+      || decoded.action !== input.action || decoded.contactVersion !== contactVersion
+      || typeof decoded.expiresAt !== 'number' || decoded.expiresAt < Date.now()) {
+      throw new ConflictException('Contact preview expired. Review the current details and try again.');
+    }
+  }
+
+  private sign(value: string) {
+    const secret = this.config.get<string>('OTP_HMAC_SECRET');
+    if (!secret || Buffer.byteLength(secret) < 32) throw new Error('Contact consent proof key is unavailable');
+    return createHmac('sha256', secret).update(value).digest('base64url');
+  }
+
+  private async eligibleOwnerProfile(userId: string, client: Prisma.TransactionClient | PrismaService = this.prisma) {
+    const profile = await client.profile.findFirst({
       where: { createdByUserId: userId, status: ProfileStatus.APPROVED, visibility: { in: [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS] }, createdBy: { status: UserStatus.ACTIVE }, publishedRevision: { is: { status: 'APPROVED' } } },
       select: { id: true },
     });

@@ -120,8 +120,8 @@ export class PublicProfilesService {
     return this.getVisibleSummary(profileId, [ProfileVisibility.PUBLIC], false, client);
   }
 
-  async getMemberSummary(profileId: string, viewerUserId: string): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
-    return this.getVisibleSummary(profileId, [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS], true, this.prisma, viewerUserId);
+  async getMemberSummary(profileId: string, viewerUserId: string, client: Prisma.TransactionClient | PrismaService = this.prisma): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {
+    return this.getVisibleSummary(profileId, [ProfileVisibility.PUBLIC, ProfileVisibility.REGISTERED_USERS], true, client, viewerUserId);
   }
 
   private async getVisibleSummary(profileId: string, visibility: ProfileVisibility[], memberView: boolean, client: Prisma.TransactionClient | PrismaService, viewerUserId?: string): Promise<{ data: PublicProfileSummary; meta: Record<string, never> }> {

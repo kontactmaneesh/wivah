@@ -186,7 +186,7 @@ Apply a filter only against a corresponding field that is visible in the public 
 
 Current implementation note (19 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints do not expose creator/account data, workflow state, revision internals, DOB, or photos. They are read-only for both guest and pilot-member discovery.
 
-Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
+Shortlist and interest endpoints require an authenticated, eligible account. Messaging remains outside MVP. Contact exchange is available only to the two participants after an accepted interest and the required participant consent. Contact details remain unavailable through public profile, search and interest list responses.
 
 ## 9. Interests and shortlists
 
@@ -200,6 +200,12 @@ Illustrative endpoint group:
 | POST | `/interests/:interestId/accept` | Accept interest |
 | POST | `/interests/:interestId/reject` | Reject interest |
 | POST | `/interests/:interestId/withdraw` | Withdraw sent interest |
+| GET | `/interests/preview/:profileId` | Preview target and current member's own contacts before sending |
+| GET | `/interests/:interestId/contact-preview` | Preview the current member's own contacts before accepting or consenting to a legacy interest |
+| POST | `/interests/:interestId/contact-consent` | Record or refresh the current participant's consent |
+| GET | `/interests/:interestId/contact-details` | Read the counterpart's contacts after acceptance and mutual consent |
+
+Contact preview and details responses use `Cache-Control: private, no-store`. The profile preview is bound to the current member, target profile, send action and contact values. The interest preview is bound to the current member, interest, accept/consent action and contact values. Send and accept requests must present the matching preview proof. Stale proofs fail with a generic conflict and require a fresh preview. Consent is ongoing per participant and accepted interest. Contact-details reads require an active session, direct participation, an accepted interest, both participant consents, and continued profile eligibility. Only current populated email and mobile fields are returned. Contact updates are reflected automatically. Contact-change notification delivery is specified separately in the [Notifications backlog](../../openspec/changes/contact-change-notifications/proposal.md). Unrelated members, delegates, pending/declined/withdrawn interests receive no contact values. Legacy interests require separate consent from both members.
 | POST | `/shortlists` | Add a profile to shortlist |
 | DELETE | `/shortlists/:profileId` | Remove a profile from shortlist |
 
