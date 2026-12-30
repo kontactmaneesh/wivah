@@ -1,3 +1,4 @@
+import { validateCommunity, validateLanguages } from './matching-fields';
 import {
   BadRequestException,
   ConflictException,
@@ -11,6 +12,7 @@ import {
   ProfileRevisionStatus,
   ProfileStatus,
   ProfileVisibility,
+  ProfileSectionKey,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -18,7 +20,13 @@ import { parseAndValidateBirthDate } from './profile-birth-date';
 import { createProfileCode } from './profile-code';
 import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
 
+const sensitiveSections: ProfileSectionKey[] = [
+  ProfileSectionKey.RELIGION_COMMUNITY, ProfileSectionKey.FAMILY_DETAILS, ProfileSectionKey.LIFESTYLE,
+];
+
 const draftInclude = {
+  sectionVisibilities: { select: { section: true, visibility: true } },
+  partnerPreferences: { select: { values: true } },
   adminDecisions: {
     orderBy: { createdAt: 'desc' as const },
     take: 1,
@@ -200,6 +208,14 @@ export class ProfileDraftsService {
             city: latestRevision.city,
             highestQualification: latestRevision.highestQualification,
             profession: latestRevision.profession,
+            religion: latestRevision.religion,
+            community: latestRevision.community,
+            familyType: latestRevision.familyType,
+            familyValues: latestRevision.familyValues,
+            dietPreference: latestRevision.dietPreference,
+            smoking: latestRevision.smoking,
+            alcohol: latestRevision.alcohol,
+            motherTongues: latestRevision.motherTongues ?? Prisma.DbNull,
           },
         });
       });
@@ -260,22 +276,58 @@ export class ProfileDraftsService {
     if (dto.city !== undefined) update.city = dto.city;
     if (dto.highestQualification !== undefined) update.highestQualification = dto.highestQualification;
     if (dto.profession !== undefined) update.profession = dto.profession;
+    const religion = dto.religion === undefined ? revision.religion : dto.religion;
+    const community = dto.community === undefined ? revision.community : dto.community;
+    validateCommunity(religion, community);
+    if (dto.motherTongues !== undefined) {
+      if (dto.motherTongues !== null) validateLanguages(dto.motherTongues);
+      update.motherTongues = dto.motherTongues ?? Prisma.DbNull;
+    }
+    if (dto.religion !== undefined) update.religion = dto.religion;
+    if (dto.community !== undefined) update.community = dto.community;
+    if (dto.familyType !== undefined) update.familyType = dto.familyType;
+    if (dto.familyValues !== undefined) update.familyValues = dto.familyValues;
+    if (dto.dietPreference !== undefined) update.dietPreference = dto.dietPreference;
+    if (dto.smoking !== undefined) update.smoking = dto.smoking;
+    if (dto.alcohol !== undefined) update.alcohol = dto.alcohol;
+
 
     const nextGender = dto.gender === undefined ? revision.gender : dto.gender;
     if (nextGender !== ProfileGender.SELF_DESCRIBED) update.genderDescription = null;
     const nextMaritalStatus = dto.maritalStatus === undefined ? revision.maritalStatus : dto.maritalStatus;
     if (nextMaritalStatus !== MaritalStatus.OTHER) update.maritalStatusDetails = null;
 
-    const changed = await this.prisma.profileRevision.updateMany({
-      where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt },
-      data: update,
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.profileRevision.updateMany({
+        where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt },
+        data: update,
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('Your saved profile changed. Refresh it before saving again.');
+      }
+      // Only inactive imported ranges still follow the original draft editor.
+      if (dto.preferredHeightMinCm !== undefined || dto.preferredHeightMaxCm !== undefined) {
+        const bounds = { min: nextPreferredHeightMinCm ?? undefined, max: nextPreferredHeightMaxCm ?? undefined };
+        await tx.partnerPreference.updateMany({
+          where: { profileId, importedBounds: true },
+          data: { version: { increment: 1 }, values: bounds.min || bounds.max ? { height: bounds } : {} },
+        });
+      }
+      if (dto.registeredSections !== undefined) {
+        for (const section of sensitiveSections) {
+          const visibility = dto.registeredSections.includes(section)
+            ? ProfileVisibility.REGISTERED_USERS : ProfileVisibility.PRIVATE;
+          await tx.profileSectionVisibility.upsert({
+            where: { profileId_section: { profileId, section } },
+            create: { profileId, section, visibility },
+            update: { visibility },
+          });
+        }
+      }
+      return tx.profile.findUniqueOrThrow({ where: { id: profileId }, include: draftInclude });
     });
-    if (changed.count !== 1) {
-      throw new ConflictException('Your saved profile changed. Refresh it before saving again.');
-    }
-    const savedRevision = await this.prisma.profileRevision.findUniqueOrThrow({ where: { id: revision.id } });
     return {
-      data: toDraftResponse({ ...profile, revisions: [savedRevision] }),
+      data: toDraftResponse(saved),
       meta: {},
     };
   }
@@ -326,6 +378,8 @@ function calculateAge(dateOfBirth: Date, today = new Date()) {
 
 function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof draftInclude }>) {
   const revision = profile.revisions[0] ?? null;
+  const settings = profile.partnerPreferences;
+  const bounds = (settings?.values as { height?: { min?: number, max?: number } } | undefined)?.height;
   const complete = revision ? [
     Boolean(revision.displayName?.trim()),
     revision.gender !== null && (revision.gender !== ProfileGender.SELF_DESCRIBED || Boolean(revision.genderDescription?.trim())),
@@ -350,8 +404,8 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
       genderDescription: revision.genderDescription,
       dateOfBirth: revision.dateOfBirth?.toISOString().slice(0, 10) ?? null,
       heightCm: revision.heightCm,
-      preferredHeightMinCm: revision.preferredHeightMinCm,
-      preferredHeightMaxCm: revision.preferredHeightMaxCm,
+      preferredHeightMinCm: settings ? bounds?.min ?? null : revision.preferredHeightMinCm,
+      preferredHeightMaxCm: settings ? bounds?.max ?? null : revision.preferredHeightMaxCm,
       maritalStatus: revision.maritalStatus,
       maritalStatusDetails: revision.maritalStatusDetails,
       headline: revision.headline,
@@ -361,6 +415,18 @@ function toDraftResponse(profile: Prisma.ProfileGetPayload<{ include: typeof dra
       city: revision.city,
       highestQualification: revision.highestQualification,
       profession: revision.profession,
+      registeredSections: profile.sectionVisibilities
+        .filter(row => sensitiveSections.includes(row.section) && row.visibility === ProfileVisibility.REGISTERED_USERS)
+        .map(row => row.section),
+      religion: revision.religion,
+      community: revision.community,
+      familyType: revision.familyType,
+      familyValues: revision.familyValues,
+      dietPreference: revision.dietPreference,
+      smoking: revision.smoking,
+      alcohol: revision.alcohol,
+      motherTongues: revision.motherTongues,
+
     } : null,
     completion: {
       percent: Math.round((complete / completionFields) * 100),

@@ -10,11 +10,16 @@ import { ProfileDraftsService } from './profile-drafts.service';
 import { PublicProfilesController } from './public-profiles.controller';
 import { PublicProfilesService } from './public-profiles.service';
 import { MemberDiscoveryController } from './member-discovery.controller';
+import { PartnerPreferencesController } from './partner-preferences.controller';
+import { PartnerPreferencesService } from './partner-preferences.service';
+import { MemberRecommendationsController } from './recommendations.controller';
+import { RecommendationsService } from './recommendations.service';
+import { RecommendationRefreshWorker } from './recommendation-refresh.worker';
 
 @Module({
   imports: [AuthModule],
-  controllers: [OwnerPhotosController, AdminPhotosController, GuestPhotosController, PublicProfilesController, ProfileDraftsController, MemberDiscoveryController],
-  providers: [AdminPilotGuard, PhotoStore, PhotosService, PhotoJobsService, PublicProfilesService, ProfileDraftsService],
+  controllers: [OwnerPhotosController, AdminPhotosController, GuestPhotosController, PublicProfilesController, ProfileDraftsController, MemberDiscoveryController, PartnerPreferencesController, MemberRecommendationsController],
+  providers: [AdminPilotGuard, PhotoStore, PhotosService, PhotoJobsService, PublicProfilesService, ProfileDraftsService, PartnerPreferencesService, RecommendationsService, RecommendationRefreshWorker],
   exports: [PublicProfilesService],
 })
 export class ProfilesModule {}

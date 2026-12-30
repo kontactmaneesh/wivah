@@ -11,6 +11,21 @@ export function buildShortlistPath(search: string, page = 1): string {
 /** Accept only same-origin member destinations and normalize shortlist search/page state. */
 export function resolveMemberSummaryReturnPath(candidate: string, origin: string): string {
   if (candidate === '/dashboard') return candidate;
+  if (candidate.startsWith('/member/recommendations') && !candidate.startsWith('//')) {
+    try {
+      const destination = new URL(candidate, origin);
+      const params = new URLSearchParams(destination.search);
+      const keys = [...params.keys()];
+      const pageValue = params.get('page');
+      const validPage = pageValue === null || (/^[1-9]\d*$/.test(pageValue) && Number(pageValue) <= 1_000_000);
+      if (destination.origin === origin && destination.pathname === '/member/recommendations' && !destination.hash &&
+        keys.every((key) => key === 'page') && new Set(keys).size === keys.length && validPage) {
+        return pageValue && Number(pageValue) > 1 ? `/member/recommendations?page=${pageValue}` : '/member/recommendations';
+      }
+    } catch {
+      return '/member/discover?category=BRIDE';
+    }
+  }
   if (candidate.startsWith('/member/shortlisted') && !candidate.startsWith('//')) {
     try {
       const destination = new URL(candidate, origin);

@@ -115,6 +115,19 @@
 - User-approved: recalculate on profile/preferences change; nightly refresh.
 - User-approved: 15-minute cache with invalidation after relevant changes.
 
+## 2026-12-29 — Preference-based recommendation eligibility and field mapping (APPROVED)
+
+- Required preferences apply in both directions. A pair is eligible only when both members' Required criteria can be confirmed against approved, published profile data. Flexible preferences rank candidates for the viewing member.
+- Recommendations require both profiles to be active, approved and published. Both members must have saved partner preferences. Clearing all active criteria removes recommendation eligibility.
+- Suppress a successfully viewed profile for 30 days. Suppress current shortlist entries and profiles with pending or accepted interests. Retain view records only for the 30-day suppression window, then delete them.
+- Partner preference edits save independently of profile review. Existing preferred-height bounds remain private and do not affect recommendations until the owner selects Required or Preferred.
+- Preserve age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5 and height 5. Include missing approved profile facts through reviewed revisions with section visibility enforced in both directions. Map categories to fields in the approved profile field specification and apply the privacy matrix. Add structured preference fields for mother tongue, lifestyle and family criteria where the existing profile preference contract has no values. Do not infer sensitive data or expose reverse preferences, private facts or exclusion reasons.
+
+## 2026-12-29 — Recommendation verification follow-up (IMPLEMENTED)
+
+- Keep frontend preference choices aligned with server validation, including approved `OTHER` and `PREFER_NOT_TO_SAY` values. Location choices accept country, state and city specificity; every populated level must match, any listed choice may satisfy the criterion, and legacy city-only settings remain supported.
+- Reuse warm weighted scores only while candidate revision, saved preference version and section visibility still match. Always recheck eligibility, both directions of Required preferences, current interaction/view exclusions and current privacy projection. Preserve freshness-boundary expiry and the approved nine weights.
+
 ## 2026-12-13 — India-only reference data (Approved)
 
 - Wivah MVP scope is India-only; international location catalogues and GeoNames are out of scope.

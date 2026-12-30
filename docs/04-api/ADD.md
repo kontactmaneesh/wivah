@@ -720,6 +720,16 @@ The Wivah MVP recommendation engine uses the previously approved weighted compat
 
 The previously approved category weights remain: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, and height 5 (total 100).
 
+### Private partner preference settings
+
+Authenticated owners may read and replace private preference settings using `GET` and `PUT /api/v1/profiles/{profileId}/partner-preferences`. The PUT body contains `version`, `values`, and `modes`; each populated criterion must have a `REQUIRED` or `PREFERRED` mode. The server derives ownership from the session, applies the session CSRF and same-origin checks, and returns `Cache-Control: private, no-store`. A stale version returns 409. Existing height bounds are migrated as values without assigning a mode and do not affect matching until the owner selects one. Settings do not belong to a profile revision and do not change review status.
+
+Supported value keys are `age`, `location`, `religionCommunity`, `education`, `profession`, `motherTongue`, `lifestyle`, `familyPreferences`, and `height`. The API rejects unknown keys and modes without a corresponding populated value. Detailed per-category value validation is applied by the matching implementation before recommendations are enabled.
+
+Signed-in members may request `GET /api/v1/member/recommendations?page=1&pageSize=20` for a stable, bounded page of recommendations. The service rechecks active accounts, approved published profiles, saved settings, both directions of Required preferences, current profile and section access, shortlist entries, active interests, and 30-day view suppression on every request. Ranking uses the approved nine weights, omits inaccessible or missing comparisons, and returns only the existing member-safe profile summary with bounded preference-alignment details. Responses use `Cache-Control: private, no-store`; no settings, reverse requirements, exact birth dates, or exclusion diagnostics are returned.
+
+Successful authenticated opens of `GET /api/v1/member/profiles/{profileId}/summary` update the viewer-profile/candidate view timestamp. Other routes such as owner previews do not record a recommendation view. Entries at or before the 30-day cutoff are deleted as recommendations are read; manual discovery and saved lists do not consult this history.
+
 Implementation notes: the exact mathematical curve within each category, the freshness decay schedule, tie-breaking order, and cache invalidation key strategy are engineering details to be specified and tested during implementation. They must preserve the approved behaviours above. A missing value must never be silently converted into a negative match.
 
 
@@ -736,3 +746,12 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 - Resend webhook endpoint must verify the provider signature, deduplicate event IDs, tolerate out-of-order events and update internal delivery state.
 - Delivery failures must not activate accounts. Return a neutral retryable response without disclosing provider internals; apply existing OTP cooldown and rate limits.
 - Keep an adapter per delivery channel so provider-specific work does not own OTP generation or validation.
+
+Migration compatibility
+-----------------------
+
+Deploy the preference migration with draft writers paused. It imports the latest revision's nonempty height bounds into values.height with empty modes. Existing revisions stay readable. Rehearse with the isolated partner-preferences test. Use the adjacent rollback.sql only before new writes. After writes, disable the new endpoints and retain the tables until newer settings are reconciled with legacy clients.
+
+The owner draft accepts the optional structured facts listed in UpdateProfileDraft. Mother tongues use distinct codes with at most one primary. Religion and community must form a valid pair. The current local pilot uses a limited reference list in `apps/api/src/profiles/matching-fields.ts`. Production catalogue curation remains pending. Draft corrections copy these facts into the next revision. Moderators can inspect them in the pending detail view. Partner settings stay outside moderation. `registeredSections` replaces the opted-in set for religion/community, family and lifestyle on explicit edits. Omission preserves visibility and an empty array restores private access for those sections.
+
+Once PUT succeeds, the private settings record takes precedence even after clearing. Legacy draft height fields can update inactive imported bounds until the first independent replacement. Legacy writes carry no matching mode.

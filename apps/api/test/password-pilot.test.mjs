@@ -58,6 +58,11 @@ async function createDiscoveryFixture(prisma, {
   }, include: { revisions: true } });
   if (profileStatus === 'APPROVED' && revisionStatus === 'APPROVED') {
     await prisma.profile.update({ where: { id: profile.id }, data: { publishedRevisionId: profile.revisions[0].id } });
+    if (visibility === 'PUBLIC') {
+      await prisma.memberPhoto.create({ data: {
+        revisionId: profile.revisions[0].id, processing: 'READY', moderation: 'APPROVED', position: 0,
+      } });
+    }
   }
   return { userId: user.id, profileId: profile.id };
 }
@@ -86,7 +91,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     assert.match(pilotMigration.pathname, /local_password_auth/);
     const adminMigration = files.find((file) => /local_admin_profile_review/.test(file.pathname));
     assert.match(adminMigration.pathname, /local_admin_profile_review/);
-    for (const file of files.filter((entry) => entry !== pilotMigration && entry !== adminMigration)) await db.query(await readFile(file, 'utf8'));
+    for (const file of files.slice(0, files.indexOf(pilotMigration))) await db.query(await readFile(file, 'utf8'));
 
     const legacyId = randomUUID();
     const legacyEmail = email();
@@ -97,8 +102,9 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     await db.query(`INSERT INTO "profile_revisions" (id,"profileId","revisionNumber","displayName","updatedAt") VALUES ($1,$2,1,'Legacy Example',NOW())`, [randomUUID(), legacyProfileId]);
     const legacySessionId = randomUUID();
     await db.query(`INSERT INTO "sessions" (id,"userId","secretHash","idleExpiresAt","absoluteExpiresAt") VALUES ($1,$2,$3,NOW(),NOW())`, [legacySessionId, legacyId, randomBytes(32).toString('hex')]);
-    await db.query(await readFile(pilotMigration, 'utf8'));
-    await db.query(await readFile(adminMigration, 'utf8'));
+    for (const file of files.slice(files.indexOf(pilotMigration))) {
+      await db.query(await readFile(file, 'utf8'));
+    }
 
     const port = await availablePort();
     child = spawn(process.execPath, ['dist/src/main.js'], {
@@ -374,7 +380,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal((await call('/auth/session', { cookies: adminCookie })).status, 403, 'admin session cannot become a member session');
       assert.equal((await call('/admin/profiles', { cookies: adminCookie })).status, 200);
       assert.throws(() => assertLocalAdminPilot({ socket: { remoteAddress: '127.0.0.1' }, hostname: 'remote.example.test' }, { get: (key) => key === 'ADMIN_PILOT_ENABLED' ? 'true' : undefined }), { status: 403 }, 'admin routes reject a non-loopback host');
-      const selfProfile = await prisma.profile.create({ data: { createdByUserId: adminUser.id, status: 'PENDING_APPROVAL', revisions: { create: { revisionNumber: 1, status: 'PENDING_APPROVAL', submittedAt: new Date(), displayName: 'Admin owned sample' } } }, include: { revisions: true } });
+      const selfProfile = await prisma.profile.create({ data: { profileCode: 'WV-ABCD23', createdByUserId: adminUser.id, status: 'PENDING_APPROVAL', revisions: { create: { revisionNumber: 1, status: 'PENDING_APPROVAL', submittedAt: new Date(), displayName: 'Admin owned sample' } } }, include: { revisions: true } });
       assert.equal((await call(`/admin/profiles/${selfProfile.id}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: selfProfile.revisions[0].id } })).status, 403, 'admin cannot review their own profile');
 
       const pending = (await call('/admin/profiles', { cookies: adminCookie })).data.data.find((item) => item.id === profileId);
