@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMemberContext } from './MemberLayout';
 import { profileCompletion, requiredProfileFields } from '../profiles/profile-completion';
 import type { ProfileDraftFields } from '../profiles/profile.types';
@@ -9,11 +9,23 @@ import { PublicProfileCard } from '../landing/components/PublicProfileCard';
 import { AuthApiError, checkMemberSession } from '../auth/auth.api';
 import { ActionButton } from '../../components/ui/ActionButton';
 import { useShortlist } from '../shortlists/ShortlistContext';
+import { PartnerPreferencesEditor } from '../profiles/PartnerPreferencesEditor';
+import { getPartnerPreferences } from '../profiles/partner-preferences.api';
+import { getRecommendations, RecommendationsApiError, type RecommendationEntry } from '../recommendations/recommendations.api';
 
 const emptyFields: ProfileDraftFields = { displayName: null, gender: null, genderDescription: null, dateOfBirth: null, heightCm: null, preferredHeightMinCm: null, preferredHeightMaxCm: null, maritalStatus: null, maritalStatusDetails: null, headline: null, aboutMe: null, countryCode: null, state: null, city: null, highestQualification: null, profession: null };
 
 export function MemberDashboardPage() {
   const { profile } = useMemberContext();
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [hasPreferences, setHasPreferences] = useState(false);
+  const [recommendations, setRecommendations] = useState<RecommendationEntry[]>([]);
+  const [recommendationCount, setRecommendationCount] = useState(0);
+  const [recommendationLoading, setRecommendationLoading] = useState(false);
+  const [recommendationError, setRecommendationError] = useState(false);
+  const [recommendationAttempt, setRecommendationAttempt] = useState(0);
+  const preferencesDialog = useRef<HTMLDialogElement>(null);
+  const preferencesTrigger = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const revision = profile?.revision;
   const fields = useMemo<ProfileDraftFields>(() => revision ? { ...emptyFields, ...revision } : emptyFields, [revision]);
@@ -29,7 +41,7 @@ export function MemberDashboardPage() {
   }, [navigate]);
   const { profiles, meta, isLoading, error, retry } = usePublicProfileSearch(INITIAL_GUEST_FILTERS, 1, checkSession);
   const shortlist = useShortlist();
-  const previewIds = useMemo(() => profiles.slice(0, 3).map((candidate) => candidate.id).join(','), [profiles]);
+  const previewIds = useMemo(() => [...profiles.slice(0, 3).map((candidate) => candidate.id), ...recommendations.map(({ profile: candidate }) => candidate.id)].join(','), [profiles, recommendations]);
   useEffect(() => { const controller = new AbortController(); void shortlist.load(previewIds ? previewIds.split(',') : [], controller.signal); return () => controller.abort(); }, [previewIds, shortlist.load]);
 
   const nonEditable = Boolean(profile && (profile.status !== 'DRAFT' || !revision || revision.status !== 'DRAFT'));
@@ -40,6 +52,40 @@ export function MemberDashboardPage() {
         : { label: 'Continue My Profile', to: '/member/profiles' };
   const displayName = revision?.displayName?.trim().split(/\s+/)[0];
   const returnTo = '/dashboard';
+  const isPublished = profile?.status === 'APPROVED' && profile.revision?.status === 'APPROVED';
+  const recommendationsEnabled = Boolean(profile && hasPreferences && isPublished);
+
+  useEffect(() => {
+    if (!profile) { setHasPreferences(false); return; }
+    const controller = new AbortController();
+    getPartnerPreferences(profile.id, controller.signal).then((settings) => {
+      const active = Object.keys(settings.values).some((key) => settings.modes[key] && settings.values[key] !== undefined && settings.values[key] !== null);
+      if (!controller.signal.aborted) setHasPreferences(active);
+    }).catch(() => { if (!controller.signal.aborted) setHasPreferences(false); });
+    return () => controller.abort();
+  }, [profile?.id, recommendationAttempt]);
+
+  useEffect(() => {
+    if (!recommendationsEnabled) { setRecommendations([]); return; }
+    const controller = new AbortController();
+    setRecommendationLoading(true); setRecommendationError(false);
+    getRecommendations(1, 3, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      setRecommendations(result.data); setRecommendationCount(result.meta.totalItems);
+    }).catch((requestError) => {
+      if (controller.signal.aborted) return;
+      if (requestError instanceof RecommendationsApiError && [401, 403].includes(requestError.status)) navigate('/login', { replace: true });
+      else setRecommendationError(true);
+    }).finally(() => { if (!controller.signal.aborted) setRecommendationLoading(false); });
+    return () => controller.abort();
+  }, [recommendationsEnabled, recommendationAttempt, navigate]);
+
+  useEffect(() => {
+    const dialog = preferencesDialog.current;
+    if (!dialog) return;
+    if (preferencesOpen && !dialog.open) dialog.showModal();
+    else if (!preferencesOpen && dialog.open) dialog.close();
+  }, [preferencesOpen]);
 
   return <div className="member-dashboard-content">
     <section className="member-welcome welcome-banner" aria-labelledby="member-welcome-title"><div className="welcome-copy"><span className="eyebrow">Your Wivah dashboard</span><h1 id="member-welcome-title">{displayName ? `Welcome back, ${displayName}!` : 'Welcome to Wivah'}</h1><p>Your profile, progress and a thoughtful place to begin exploring.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit art-orbit-one"/><div className="art-orbit art-orbit-two"/><div className="art-flower">✿</div><div className="art-vase"/><div className="art-spark art-spark-one">✦</div><div className="art-spark art-spark-two">✧</div></div></section>
@@ -55,6 +101,21 @@ export function MemberDashboardPage() {
       </div>
       <Link className="button button-primary member-progress-action" to={action.to}>{action.label}</Link>
     </section>
+
+    {recommendationsEnabled ? <section id="recommendations" className="member-recommendations panel" aria-labelledby="member-recommendations-title">
+      <div className="public-section-heading"><div><span className="eyebrow">Based on your private settings</span><h2 id="member-recommendations-title">Recommended matches</h2><p>Preference alignment explains how profiles fit the criteria you chose. It does not predict relationship success.</p></div><div className="recommendation-heading-actions"><button ref={preferencesTrigger} className="button button-outline" type="button" onClick={() => setPreferencesOpen(true)}>Edit preferences</button>{recommendationCount > 0 && <Link className="text-link" to="/member/recommendations">View all matches <span aria-hidden="true">→</span></Link>}</div></div>
+      {recommendationLoading ? <div className="public-empty-state" role="status">Loading your recommendations…</div> : recommendationError ? <div className="public-empty-state public-error-state" role="alert"><strong>Recommendations are temporarily unavailable</strong><span>Your public profile browsing is still available.</span><ActionButton variant="outline" type="button" onClick={() => setRecommendationAttempt((attempt) => attempt + 1)}>Try again</ActionButton></div> : recommendations.length ? <div className="public-profile-grid">{recommendations.map(({ profile: candidate, preferenceAlignment }) => <article className="recommendation-card" key={candidate.id}><PublicProfileCard profile={candidate} viewer="member" to={`/member/discover/${candidate.id}?returnTo=${encodeURIComponent(returnTo)}`} actionLabel="View summary" shortlist={{ saved: shortlist.savedIds.has(candidate.id), disabled: !shortlist.loadedIds.has(candidate.id) || shortlist.busyIds.has(candidate.id), onToggle: () => void shortlist.toggle(candidate.id) }} /><div className="recommendation-explanation"><strong>{preferenceAlignment.limitedInformation ? 'Limited information' : preferenceAlignment.score === null ? 'More information needed' : `${preferenceAlignment.score}% preference alignment`}</strong><span>{preferenceAlignment.compared} of {preferenceAlignment.configured} criteria compared{preferenceAlignment.coveragePercent === null ? '' : ` · ${preferenceAlignment.coveragePercent}% coverage`}</span>{preferenceAlignment.reasons.map((reason) => <span key={reason}>{reason}</span>)}</div></article>)}</div> : <div className="public-empty-state" role="status"><strong>No fresh recommendations right now</strong><p>Profiles you have viewed recently, shortlisted, or exchanged an interest with are kept out of this list.</p><div className="empty-state-actions"><Link className="button button-outline" to="/member/discover">Discover Matches</Link><Link className="button button-outline" to="/member/shortlisted">Shortlisted</Link></div></div>}
+    </section> : <section className="member-preferences-prompt panel" aria-labelledby="member-preferences-prompt-title">
+      <div><span className="eyebrow">A more personal discovery</span><h2 id="member-preferences-prompt-title">{profile && hasPreferences && !isPublished ? 'Complete profile review to see recommendations' : 'Set your partner preferences'}</h2><p>{profile && hasPreferences && !isPublished ? 'Recommendations become available after your profile is approved and published. Your saved private settings remain ready.' : 'Choose Required criteria to filter recommendations and Preferred criteria to guide their order. Leave anything open when it is not a priority. You can change these private settings at any time.'}</p></div>
+      {!hasPreferences && <button ref={preferencesTrigger} className="button button-primary" type="button" onClick={() => setPreferencesOpen(true)}>Set preferences</button>}
+    </section>}
+
+    <dialog ref={preferencesDialog} className="partner-preferences-dialog" aria-labelledby="dashboard-preferences-title" onCancel={(event) => { event.preventDefault(); preferencesDialog.current?.close(); }} onClose={() => { setPreferencesOpen(false); preferencesTrigger.current?.focus(); }}>
+      <div className="partner-preferences-dialog-heading"><div><span className="eyebrow">Private settings</span><h2 id="dashboard-preferences-title">Partner preferences</h2></div><button className="icon-button" type="button" aria-label="Close partner preferences" onClick={() => preferencesDialog.current?.close()}>×</button></div>
+      <p className="partner-preferences-dialog-intro">Required criteria can narrow recommendations. Preferred criteria affect ordering. Your profile draft and review status are unchanged.</p>
+      {profile ? <PartnerPreferencesEditor profileId={profile.id} onSaved={() => { setRecommendationAttempt((attempt) => attempt + 1); preferencesDialog.current?.close(); }} /> : <div role="status">Create a profile in My Profile before saving partner preferences.</div>}
+      <div className="partner-preferences-dialog-footer"><button className="button button-outline" type="button" onClick={() => preferencesDialog.current?.close()}>Cancel</button></div>
+    </dialog>
 
     <section className="member-preview" aria-labelledby="member-preview-title">
       <div className="public-section-heading"><div><h2 id="member-preview-title">Explore approved profiles</h2><p>Public Bride summaries to help you begin. Private details stay private.</p></div><Link className="text-link" to="/member/discover?category=BRIDE">View all profiles <span aria-hidden="true">→</span></Link></div>

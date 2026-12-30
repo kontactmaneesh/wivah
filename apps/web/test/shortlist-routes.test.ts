@@ -23,6 +23,14 @@ test('member summary return path restores shortlist search and page safely', () 
   assert.equal(resolveMemberSummaryReturnPath('/member/shortlisted?search=Pune#private', origin), '/member/discover?category=BRIDE');
 });
 
+test('member summary return path preserves recommendation pagination safely', () => {
+  const origin = 'https://wivah.example';
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=4', origin), '/member/recommendations?page=4');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=1', origin), '/member/recommendations');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?search=secret', origin), '/member/discover?category=BRIDE');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=0', origin), '/member/discover?category=BRIDE');
+});
+
 test('profile cards use stable initials when an eligible photo is unavailable', () => {
   assert.equal(profileInitials('Priya Nair'), 'PN');
   assert.equal(profileInitials('  Meera   Iyer  '), 'MI');

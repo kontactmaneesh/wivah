@@ -1,3 +1,4 @@
+import { catalogue } from './matching-fields';
 import { MaritalStatus, ProfileGender } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
@@ -6,6 +7,9 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsArray,
+  ValidateIf,
+  ArrayUnique,
   IsString,
   IsUUID,
   Validate,
@@ -127,6 +131,44 @@ export class UpdateProfileDraftDto {
   @IsString()
   @MaxLength(120)
   profession?: string | null;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @ArrayUnique()
+  @IsArray()
+  @IsIn(['RELIGION_COMMUNITY', 'FAMILY_DETAILS', 'LIFESTYLE'], { each: true })
+  registeredSections?: string[];
+
+  @IsOptional()
+  @IsIn(catalogue.religion)
+  religion?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.community)
+  community?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.familyType)
+  familyType?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.familyValues)
+  familyValues?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.dietPreference)
+  dietPreference?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.smoking)
+  smoking?: string | null;
+
+  @IsOptional()
+  @IsIn(catalogue.alcohol)
+  alcohol?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  motherTongues?: { code: string, primary?: boolean }[] | null;
 }
 
 export class SubmitProfileDto {
