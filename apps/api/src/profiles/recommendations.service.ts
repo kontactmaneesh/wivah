@@ -21,12 +21,13 @@ const profileSelect = {
   createdAt: true,
   visibility: true,
   sectionVisibilities: { select: { section: true, visibility: true } },
-  partnerPreferences: { select: { version: true, values: true, modes: true } },
+  partnerPreferences: { select: { version: true, values: true, modes: true, lookingFor: true, lookingForConfirmedAt: true } },
   publishedRevision: {
     select: {
       id: true,
       status: true,
       reviewedAt: true,
+      gender: true,
       dateOfBirth: true,
       countryCode: true,
       state: true,
@@ -71,7 +72,7 @@ export class RecommendationsService {
   async list(userId: string, page: RecommendationsPageDto) {
     const now = new Date();
     const viewer = await this.findViewer(userId);
-    if (!viewer?.partnerPreferences || !hasActivePreferences(viewer.partnerPreferences.values, viewer.partnerPreferences.modes)) {
+    if (!viewer?.partnerPreferences || !viewer.partnerPreferences.lookingFor || !viewer.partnerPreferences.lookingForConfirmedAt || !hasActivePreferences(viewer.partnerPreferences.values, viewer.partnerPreferences.modes)) {
       return { data: [], meta: { page: page.page, pageSize: page.pageSize, totalItems: 0, totalPages: 0 } };
     }
 
@@ -79,6 +80,7 @@ export class RecommendationsService {
     const candidates = profiles.filter((candidate) => candidate.createdByUserId !== viewer.createdByUserId
       && candidate.id !== viewer.id
       && candidate.partnerPreferences !== null
+      && Boolean(candidate.partnerPreferences.lookingFor && candidate.partnerPreferences.lookingForConfirmedAt)
       && hasActivePreferences(candidate.partnerPreferences.values, candidate.partnerPreferences.modes));
     const candidateIds = candidates.map(({ id }) => id);
     if (!candidateIds.length) return { data: [], meta: { page: page.page, pageSize: page.pageSize, totalItems: 0, totalPages: 0 } };
@@ -113,7 +115,10 @@ export class RecommendationsService {
       ? parseSnapshot(cached.results) : null;
     const cachedEntries = snapshot?.viewerVisibilitySignature === viewerVisibilitySignature ? snapshot.entries : null;
     const candidateById = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+    const categoryForGender = (gender: string | null | undefined) => gender === 'WOMAN' ? 'BRIDE' : gender === 'MAN' ? 'GROOM' : null;
     const passesRequired = (candidate: RecommendationProfile) => {
+      if (viewerPrefs.lookingFor !== categoryForGender(candidate.publishedRevision?.gender)
+        || candidate.partnerPreferences?.lookingFor !== categoryForGender(viewer.publishedRevision?.gender)) return false;
       const reverse = meetsRequiredPreferences({
         preferences: asRecord(candidate.partnerPreferences!.values),
         modes: asRecord(candidate.partnerPreferences!.modes),

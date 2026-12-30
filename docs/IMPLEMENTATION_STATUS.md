@@ -20,6 +20,12 @@ Work through the items below one at a time. For each item, review the relevant p
 
 Messaging remains outside the agreed MVP. Admin profile review itself is implemented in the local pilot; this list tracks the gaps that remain.
 
+## Implemented locally — member Looking For defaults
+
+- Added private, version-checked Looking For confirmation with suggestions based on the latest profile gender. Recommendation eligibility checks both members’ confirmed categories before scoring and before reusing cached rows. Confirmation and preference writes invalidate recommendation generations.
+- The shared Partner Preferences editor exposes the accessible Bride/Groom choice and keeps the editor open after confirming so unsaved criteria remain available. Dashboard previews and recommendation setup read the saved category. Discover Matches waits for owner settings on fresh entry, honors explicit temporary category URLs, offers Use saved choice, and clears filters to the saved category.
+- API integration verification passed through the Node `pg` harness against an isolated PostgreSQL database, including migration apply/rollback/reapply with legacy-row preservation, owner boundaries, confirmation, incompatible reciprocal choices, cache invalidation, a 36–36 Required fixture and existing interest exclusions. API and web production builds passed. Web UI tests passed, and the complete desktop/mobile Playwright suite passed 24/24. Keyboard-native controls and accessible names are covered in tests. Manual VoiceOver behavior was tested and confirmed working.
+
 ## Implemented locally — preference-based recommendations
 
 - Added private partner preference settings and the approved optional matching facts. The nine approved weights remain unchanged. Required conditions apply in both directions; ranking uses the viewer's permitted published facts and exposes only safe alignment explanations.

@@ -1,4 +1,4 @@
-import { IsInt, IsObject, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsObject, Max, Min } from 'class-validator';
 
 export class UpdatePartnerPreferencesDto {
   @IsInt()
@@ -11,4 +11,14 @@ export class UpdatePartnerPreferencesDto {
 
   @IsObject()
   modes!: Record<string, unknown>;
+}
+
+export class ConfirmLookingForDto {
+  @IsInt()
+  @Min(0)
+  @Max(2147483646)
+  version!: number;
+
+  @IsIn(['BRIDE', 'GROOM'])
+  lookingFor!: 'BRIDE' | 'GROOM';
 }

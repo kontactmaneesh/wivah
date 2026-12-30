@@ -63,6 +63,15 @@ test('private partner preferences', { timeout: 90000 }, async () => {
       }
     }
     await migrate(migrationNames.slice(index + 1));
+    const lookingForFolder = migrationNames.find((folder) => folder.endsWith('_member_looking_for'));
+    assert.ok(lookingForFolder, 'Looking For migration is present');
+    const beforeLookingForRollback = await db.query('SELECT "profileId", version, "values", modes FROM partner_preferences ORDER BY "profileId"');
+    await db.query(await readFile(new URL(`${lookingForFolder}/rollback.sql`, migrations), 'utf8'));
+    const afterLookingForRollback = await db.query('SELECT "profileId", version, "values", modes FROM partner_preferences ORDER BY "profileId"');
+    assert.deepEqual(afterLookingForRollback.rows, beforeLookingForRollback.rows, 'rollback preserves all legacy preference data');
+    await db.query(await readFile(new URL(`${lookingForFolder}/migration.sql`, migrations), 'utf8'));
+    const afterLookingForReapply = await db.query('SELECT "profileId", version, "values", modes, "lookingFor", "lookingForConfirmedAt" FROM partner_preferences ORDER BY "profileId"');
+    assert.deepEqual(afterLookingForReapply.rows.map(({ profileId, version, values, modes, lookingFor, lookingForConfirmedAt }) => ({ profileId, version, values, modes, lookingFor, lookingForConfirmedAt })), beforeLookingForRollback.rows.map(({ profileId, version, values, modes }) => ({ profileId, version, values, modes, lookingFor: null, lookingForConfirmedAt: null })), 'reapplication restores nullable fields without changing legacy values');
     const adminEmail=`photo-admin-${randomUUID()}@example.test`;
     const adminPassword='Local photo review pilot passphrase';
     const adminId=randomUUID();
@@ -112,6 +121,7 @@ test('private partner preferences', { timeout: 90000 }, async () => {
     const id = (await call('/profiles/me',member)).body.meta.primaryProfileId;
     const path = '/profiles/'+id+'/partner-preferences';
     const save = (body, proof=member) => call(path,{...proof, method:'PUT', body});
+    const confirm = (body, proof=member, profileId=id) => call(`/profiles/${profileId}/partner-preferences/looking-for`,{...proof,method:'PUT',body});
     assert.equal((await call(path)).status,401);
     const height = {version:0,values:{height:{min:165,max:190}},modes:{height:'REQUIRED'}};
     assert.equal((await call(path,member)).body.data.version,0);
@@ -246,16 +256,24 @@ test('private partner preferences', { timeout: 90000 }, async () => {
       return call(`/profiles/${profileId}/partner-preferences`,{...proof,method:'PUT',body:{version:current.body.data.version,values,modes}});
     }
     const recommendationViewer = await approvedAccount({gender:'WOMAN',dateOfBirth:'1990-04-12',city:'Kochi',religion:'HINDU'});
-    const recommendationCandidate = await approvedAccount({gender:'MAN',dateOfBirth:'1994-06-02',city:'Kochi',religion:'HINDU'});
-    const recommendationCandidateTwo = await approvedAccount({gender:'MAN',dateOfBirth:'1994-06-02',city:'Kochi',religion:'HINDU'});
+    const recommendationCandidate = await approvedAccount({gender:'MAN',dateOfBirth:'1990-04-12',city:'Kochi',religion:'HINDU'});
+    const recommendationCandidateTwo = await approvedAccount({gender:'MAN',dateOfBirth:'1990-04-12',city:'Kochi',religion:'HINDU'});
     const incompleteCandidate = await approvedAccount({gender:'MAN',dateOfBirth:'1994-06-02',city:'Kochi',religion:'HINDU'});
-    const viewerPreferences = {age:{min:30,max:35},location:['Kochi']};
-    const flexibleModes = {age:'PREFERRED',location:'PREFERRED'};
+    const viewerPreferences = {age:{min:36,max:36},location:['Kochi']};
+    const flexibleModes = {age:'REQUIRED',location:'PREFERRED'};
     assert.equal((await savePreferences(recommendationViewer.profileId,recommendationViewer.proof,viewerPreferences,flexibleModes)).status,200);
     const candidatePreferences = {age:{min:30,max:40}};
     assert.equal((await savePreferences(recommendationCandidate.profileId,recommendationCandidate.proof,candidatePreferences,{age:'PREFERRED'})).status,200);
     assert.equal((await savePreferences(recommendationCandidateTwo.profileId,recommendationCandidateTwo.proof,candidatePreferences,{age:'PREFERRED'})).status,200);
     const recommendationsPath='/member/recommendations';
+    const categoryChoice = async (account, lookingFor) => {
+      const current=(await call(`/profiles/${account.profileId}/partner-preferences`,account.proof)).body.data;
+      return confirm({version:current.version,lookingFor},account.proof,account.profileId);
+    };
+    await categoryChoice(recommendationViewer,'GROOM');
+    await categoryChoice(recommendationCandidate,'BRIDE');
+    await categoryChoice(recommendationCandidateTwo,'BRIDE');
+
     assert.equal((await call(recommendationsPath)).status,401);
     assert.equal((await call(`${recommendationsPath}?page=0`,recommendationViewer.proof)).status,400);
     let recommendations=await call(recommendationsPath,recommendationViewer.proof);
@@ -270,6 +288,14 @@ test('private partner preferences', { timeout: 90000 }, async () => {
     const serialized=JSON.stringify(recommendations.body);
     assert.doesNotMatch(serialized,/dateOfBirth|preferredHeight|partnerPreferences|religion|community|motherTongues|heightCm|createdByUserId/);
     assert.deepEqual(recommendations.body.data[0].preferenceAlignment.reasons,['Matches your age preferences','Matches your location preferences']);
+    const candidateChoice=(await call(`/profiles/${recommendationCandidate.profileId}/partner-preferences`,recommendationCandidate.proof)).body.data;
+    assert.equal((await confirm({version:candidateChoice.version,lookingFor:'GROOM'},recommendationCandidate.proof,recommendationCandidate.profileId)).status,200);
+    recommendations=await call(recommendationsPath,recommendationViewer.proof);
+    assert.deepEqual(recommendations.body.data.map(item=>item.profile.id),[recommendationCandidateTwo.profileId],'incompatible reciprocal category is excluded immediately');
+    await categoryChoice(recommendationCandidate,'BRIDE');
+    recommendations=await call(recommendationsPath,recommendationViewer.proof);
+    assert.equal(recommendations.body.meta.totalItems,2);
+    warmSnapshot=(await db.query('SELECT "preferenceVersion","dataGeneration","calculatedAt","expiresAt","results" FROM recommendation_snapshots WHERE "viewerProfileId"=$1',[recommendationViewer.profileId])).rows[0];
     const firstPage=await call(`${recommendationsPath}?page=1&pageSize=1`,recommendationViewer.proof);
     const secondPage=await call(`${recommendationsPath}?page=2&pageSize=1`,recommendationViewer.proof);
     const reusedSnapshot=(await db.query('SELECT "calculatedAt" FROM recommendation_snapshots WHERE "viewerProfileId"=$1',[recommendationViewer.profileId])).rows[0];

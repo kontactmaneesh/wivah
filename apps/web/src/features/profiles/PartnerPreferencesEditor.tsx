@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
-import { getPartnerPreferences, savePartnerPreferences, type PartnerPreferences, type PreferenceMode } from './partner-preferences.api';
+import { confirmLookingFor, getPartnerPreferences, savePartnerPreferences, type PartnerPreferences, type PreferenceMode } from './partner-preferences.api';
 import { ProfileApiError } from './profile.api';
 import { preferenceOptions } from './preference-options';
 
@@ -70,19 +70,22 @@ function LocationPreferences({ idPrefix, value, onChange }: { idPrefix: string; 
   </div>;
 }
 
-export function PartnerPreferencesEditor({ profileId, onSaved }: { profileId: string; onSaved?: () => void }) {
+export function PartnerPreferencesEditor({ profileId, onSaved, onLookingForSaved }: { profileId: string; onSaved?: () => void; onLookingForSaved?: () => void }) {
   const idPrefix = useId();
   const [settings, setSettings] = useState<PartnerPreferences | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingLookingFor, setSavingLookingFor] = useState(false);
+  const lookingForSaveInFlight = useRef(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [lookingForDraft, setLookingForDraft] = useState<'BRIDE' | 'GROOM' | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     getPartnerPreferences(profileId, controller.signal)
-      .then(setSettings)
+      .then((loaded) => { setSettings(loaded); setLookingForDraft(loaded.lookingFor ?? loaded.suggestedLookingFor); })
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Preferences could not be loaded.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -104,6 +107,20 @@ export function PartnerPreferencesEditor({ profileId, onSaved }: { profileId: st
   function setMode(key: string, mode: PreferenceMode) {
     if (!settings) return;
     setSettings({ ...settings, modes: { ...settings.modes, [key]: mode } });
+  }
+
+  async function saveLookingFor() {
+    if (!settings || !lookingForDraft || saving || lookingForSaveInFlight.current) return;
+    lookingForSaveInFlight.current = true;
+    setError(''); setFeedback(''); setSaving(true); setSavingLookingFor(true);
+    try {
+      const updated = await confirmLookingFor(profileId, settings, lookingForDraft);
+      setSettings({ ...updated, suggestedLookingFor: settings.suggestedLookingFor });
+      setFeedback(`Looking For ${lookingForDraft === 'BRIDE' ? 'Bride' : 'Groom'} is saved.`);
+      onLookingForSaved?.();
+    } catch (reason) {
+      setError(reason instanceof Error ? `${reason.message} Try again or reload your preferences.` : 'Looking For could not be saved. Try again.');
+    } finally { lookingForSaveInFlight.current = false; setSavingLookingFor(false); setSaving(false); }
   }
 
   async function save() {
@@ -149,6 +166,14 @@ export function PartnerPreferencesEditor({ profileId, onSaved }: { profileId: st
 
   return <div className="grid gap-5" aria-busy={saving}>
     <p className="text-secondary text-muted">These settings are private to you. Required preferences filter profiles; Preferred preferences affect their order. Required filters can reduce the number of recommendations. Leave a field blank to keep it open.</p>
+    <fieldset className="grid gap-3 rounded-xl border border-outline p-4 sm:p-5" aria-describedby={`${idPrefix}-looking-for-help`}>
+      <legend className="px-1 font-serif text-section-title font-semibold">Looking For</legend>
+      <p id={`${idPrefix}-looking-for-help`} className="text-secondary text-muted">Private to you. Confirm your choice to use it for recommendations and member discovery.</p>
+      <div className="flex flex-wrap gap-5">{(['BRIDE', 'GROOM'] as const).map((choice) => <label key={choice} className="inline-flex min-h-11 items-center gap-2"><input type="radio" name={`${idPrefix}-looking-for`} checked={lookingForDraft === choice} onChange={() => setLookingForDraft(choice)} />{choice === 'BRIDE' ? 'Bride' : 'Groom'}{!settings.lookingForConfirmedAt && settings.suggestedLookingFor === choice && <span className="text-caption">Suggested</span>}</label>)}</div>
+      {!settings.lookingForConfirmedAt && !settings.suggestedLookingFor && <p className="text-secondary">Select Bride or Groom.</p>}
+      <button type="button" className="button button-primary justify-self-start" aria-disabled={saving || undefined} disabled={!lookingForDraft || (settings.lookingFor === lookingForDraft && Boolean(settings.lookingForConfirmedAt))} onClick={() => void saveLookingFor()}>{savingLookingFor ? 'Saving Looking For…' : settings.lookingForConfirmedAt ? 'Save Looking For' : 'Confirm and save'}</button>
+      {savingLookingFor && <p role="status" aria-live="polite" className="text-secondary text-muted">Saving Looking For…</p>}
+    </fieldset>
     {needsMode && <FeedbackMessage tone="info">Choose Required or Preferred for each filled field before saving. Existing height bounds need a mode before they can affect recommendations.</FeedbackMessage>}
     {criteria.map((criterion) => {
       const current = settings.values[criterion.key];

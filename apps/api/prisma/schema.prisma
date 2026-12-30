@@ -277,6 +277,8 @@ model PartnerPreference {
   version    Int      @default(1)
   values     Json     @default("{}")
   modes      Json     @default("{}")
+  lookingFor String?
+  lookingForConfirmedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
