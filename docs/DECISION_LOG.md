@@ -230,3 +230,9 @@
 ## 2026-12-28 — Profile photo limit (APPROVED)
 
 - Each profile may have up to 5 photos in total, including the primary photo. Each JPEG, PNG or WebP image may be up to 5 MB.
+
+## 2026-12-30 — Member Looking For defaults and recommendation eligibility (APPROVED)
+
+- Members choose and confirm Bride or Groom as a private Looking For setting. A clear suggestion may be preselected but requires confirmation. With no saved choice or clear suggestion, show “Select Bride or Groom” and do not start a default category search. Manual category searches remain available and do not confirm a choice.
+- Member Dashboard preview, Discover Matches defaults and personalized recommendation eligibility respect the saved category. An empty category remains selected. No automatic category fallback occurs. A confirmed Looking For choice alone does not satisfy the existing requirement for active partner criteria. Show “Complete Partner Preferences” and retain the current criteria eligibility gate.
+- Recommendation pairs require compatible confirmed choices in both directions before scoring or serving cached results. Keep the existing privacy projection, Required and Preferred criteria semantics, exclusions, freshness behavior and scoring weights. The choice remains owner-only and is excluded from public summaries and explanations.

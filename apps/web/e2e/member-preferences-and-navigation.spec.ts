@@ -38,11 +38,21 @@ async function publishMember(db: Client, member: Member) {
   await db.query('UPDATE profiles SET status=\'APPROVED\', visibility=\'REGISTERED_USERS\', "publishedRevisionId"=$2 WHERE id=$1', [member.profileId, revision]);
 }
 
+async function confirmLookingFor(member: Member, lookingFor: 'BRIDE' | 'GROOM') {
+  const result = await fetch(`${api}/profiles/${member.profileId}/partner-preferences/looking-for`, {
+    method: 'PUT', headers: { Origin: origin, Cookie: member.cookie, 'Content-Type': 'application/json', 'X-CSRF-Token': member.csrfToken },
+    body: JSON.stringify({ version: 0, lookingFor }),
+  });
+  expect(result.status).toBe(200);
+}
+
 async function saveAgePreference(member: Member) {
+  const current = await fetch(`${api}/profiles/${member.profileId}/partner-preferences`, { headers: { Origin: origin, Cookie: member.cookie } });
+  const { data } = await current.json() as { data: { version: number } };
   const result = await fetch(`${api}/profiles/${member.profileId}/partner-preferences`, {
     method: 'PUT',
     headers: { Origin: origin, Cookie: member.cookie, 'Content-Type': 'application/json', 'X-CSRF-Token': member.csrfToken },
-    body: JSON.stringify({ version: 0, values: { age: { min: 18 } }, modes: { age: 'PREFERRED' } }),
+    body: JSON.stringify({ version: data.version, values: { age: { min: 18 } }, modes: { age: 'PREFERRED' } }),
   });
   expect(result.status).toBe(200);
 }
@@ -59,10 +69,11 @@ test('first-time dashboard setup saves preferences and shows an empty recommenda
     const member = await createMember(browser, `Setup ${randomUUID().slice(0, 6)}`);
     try {
       await publishMember(db, member);
+      await confirmLookingFor(member, 'GROOM');
       const page = await member.context.newPage();
-      await page.route('**/api/v1/member/recommendations?**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { page: 1, pageSize: 3, totalItems: 0, totalPages: 0 } }) }));
+      await page.route('**/member/recommendations**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { page: 1, pageSize: 3, totalItems: 0, totalPages: 0 } }) }));
       await page.goto('/dashboard');
-      await expect(page.getByRole('heading', { name: 'Set your partner preferences' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Complete Partner Preferences' })).toBeVisible();
       await page.getByRole('button', { name: 'Set preferences' }).click();
       const dialog = page.getByRole('dialog', { name: 'Partner preferences' });
       await expect(dialog).toBeVisible();
@@ -78,15 +89,68 @@ test('first-time dashboard setup saves preferences and shows an empty recommenda
   });
 });
 
+test('Looking For save announces pending, failure, and success states without moving focus', async ({ browser }) => {
+  await withDatabase(async () => {
+    const member = await createMember(browser, `Save feedback ${randomUUID().slice(0, 6)}`);
+    try {
+      const page = await member.context.newPage();
+      let finishRequest: ((status: number) => void) | undefined;
+      let requestCount = 0;
+      await page.route('**/partner-preferences/looking-for', async (route) => {
+        requestCount += 1;
+        const status = await new Promise<number>((resolve) => { finishRequest = resolve; });
+        await route.fulfill(status === 200
+          ? { status, contentType: 'application/json', body: JSON.stringify({ data: { profileId: member.profileId, version: 1, values: {}, modes: {}, lookingFor: 'GROOM', lookingForConfirmedAt: new Date().toISOString(), suggestedLookingFor: 'GROOM' } }) }
+          : { status, contentType: 'application/json', body: JSON.stringify({ message: 'Simulated save failure' }) });
+      });
+      await page.goto('/member/partner-preferences');
+      const saveButton = page.getByRole('button', { name: 'Confirm and save' });
+      await saveButton.click();
+      const progress = page.getByRole('status').filter({ hasText: 'Saving Looking For…' });
+      await expect(progress).toHaveText('Saving Looking For…');
+      const pendingButton = page.getByRole('button', { name: 'Saving Looking For…' });
+      await expect(pendingButton).toHaveAttribute('aria-disabled', 'true');
+      await expect(pendingButton).toBeFocused();
+      await page.keyboard.press('Enter');
+      const pendingButtonBounds = await pendingButton.boundingBox();
+      expect(pendingButtonBounds).toBeTruthy();
+      await page.mouse.click(pendingButtonBounds!.x + pendingButtonBounds!.width / 2, pendingButtonBounds!.y + pendingButtonBounds!.height / 2);
+      expect(requestCount).toBe(1);
+      await expect.poll(() => Boolean(finishRequest)).toBe(true);
+      finishRequest?.(503);
+      finishRequest = undefined;
+      await expect(page.getByRole('alert')).toContainText('Try again or reload your preferences.');
+      await expect(progress).toHaveCount(0);
+
+      const retryButton = page.getByRole('button', { name: 'Confirm and save' });
+      await expect(retryButton).toBeEnabled();
+      await retryButton.click();
+      await expect(progress).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Saving Looking For…' })).toBeFocused();
+      await expect.poll(() => Boolean(finishRequest)).toBe(true);
+      finishRequest?.(200);
+      finishRequest = undefined;
+      await expect(page.getByRole('status').filter({ hasText: 'Looking For Groom is saved.' })).toBeVisible();
+      await expect(progress).toHaveCount(0);
+      await page.getByRole('radio', { name: 'Bride' }).check();
+      const changedChoiceButton = page.getByRole('button', { name: 'Save Looking For' });
+      await expect(changedChoiceButton).toBeEnabled();
+      await expect(changedChoiceButton).not.toHaveAttribute('aria-disabled', 'true');
+      await page.close();
+    } finally { await member.context.close(); }
+  });
+});
+
 test('recommendation loading failure offers retry and recovers without stale results', async ({ browser }) => {
   await withDatabase(async (db) => {
     const member = await createMember(browser, `Retry ${randomUUID().slice(0, 6)}`);
     try {
       await publishMember(db, member);
+      await confirmLookingFor(member, 'BRIDE');
       await saveAgePreference(member);
       let attempts = 0;
       const page = await member.context.newPage();
-      await page.route('**/api/v1/member/recommendations?**', (route) => {
+      await page.route('**/member/recommendations**', (route) => {
         attempts += 1;
         return attempts === 1
           ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporarily unavailable' }) })
@@ -109,9 +173,10 @@ test('mobile preference editor fits the viewport and completes the first save', 
     const member = await createMember(browser, `Mobile ${randomUUID().slice(0, 6)}`);
     try {
       await publishMember(db, member);
+      await confirmLookingFor(member, 'BRIDE');
       const page = await member.context.newPage();
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.route('**/api/v1/member/recommendations?**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { page: 1, pageSize: 3, totalItems: 0, totalPages: 0 } }) }));
+      await page.route('**/member/recommendations**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { page: 1, pageSize: 3, totalItems: 0, totalPages: 0 } }) }));
       await page.goto('/dashboard');
       await page.getByRole('button', { name: 'Set preferences' }).click();
       const dialog = page.getByRole('dialog', { name: 'Partner preferences' });
@@ -148,13 +213,13 @@ test('session failure is retryable, expired sessions go to sign-in, and a valid 
     await expect(page.getByRole('alert')).toContainText('We could not verify your member session');
     sessionMode = 'valid';
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: 'Set your partner preferences' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose who you are looking for' })).toBeVisible();
     sessionMode = 'expired';
     await page.goto('/member/partner-preferences');
     await expect(page).toHaveURL(/\/login$/);
     sessionMode = 'valid';
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: 'Set your partner preferences' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Choose who you are looking for' })).toBeVisible();
     await page.close();
   } finally { await member.context.close(); }
 });
@@ -187,4 +252,104 @@ test('profile edits survive section changes and narrow navigation remains usable
     expect(noHorizontalOverflow).toBe(true);
     await page.close();
   } finally { await member.context.close(); }
+});
+
+test('member discovery keeps a temporary category separate from the saved choice', async ({ browser }) => {
+  const member = await createMember(browser, `Category ${randomUUID().slice(0, 6)}`);
+  try {
+    await confirmLookingFor(member, 'GROOM');
+    const page = await member.context.newPage();
+    await page.goto('/member/discover');
+    const lookingFor = page.getByRole('combobox', { name: 'Looking For' });
+    await expect(lookingFor).toHaveValue('GROOM');
+    await page.goto('/member/discover?category=BRIDE');
+    await expect(page.getByText(/Temporary search for Bride/)).toBeVisible();
+    await expect(lookingFor).toHaveValue('BRIDE');
+    await page.getByRole('button', { name: 'Use saved choice' }).click();
+    await expect(lookingFor).toHaveValue('GROOM');
+    await expect(page.getByText(/Temporary search for Bride/)).toHaveCount(0);
+    await page.close();
+  } finally {
+    await member.context.close();
+  }
+});
+
+test('member discovery waits for a choice when no Looking For value is confirmed', async ({ browser }) => {
+  const member = await createMember(browser, `No choice ${randomUUID().slice(0, 6)}`);
+  try {
+    const page = await member.context.newPage();
+    const categorySearches: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/member/profiles/search?')) categorySearches.push(request.url());
+    });
+    await page.goto('/member/discover');
+    await expect(page.getByRole('group', { name: 'Choose a discovery category' })).toBeVisible();
+    await expect.poll(() => categorySearches.length).toBe(0);
+    await page.close();
+  } finally {
+    await member.context.close();
+  }
+});
+
+test('suggested category needs confirmation and confirmation alone asks for other criteria', async ({ browser }) => {
+  const member = await createMember(browser, `Suggestion ${randomUUID().slice(0, 6)}`);
+  try {
+    const page = await member.context.newPage();
+    const searches: string[] = [];
+    page.on('request', (request) => { if (request.url().includes('/member/profiles/search?')) searches.push(request.url()); });
+    await page.goto('/member/discover');
+    await expect(page.getByRole('group', { name: 'Choose a discovery category' })).toBeVisible();
+    expect(searches).toHaveLength(0);
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Set preferences' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Partner preferences' });
+    await expect(dialog.getByText('Suggested', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: 'Groom' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('heading', { name: 'Complete Partner Preferences' })).toBeVisible();
+    await expect(page.getByText('Recommended matches', { exact: true })).toHaveCount(0);
+    await page.close();
+  } finally {
+    await member.context.close();
+  }
+});
+
+test('dashboard preview keeps the saved Groom category and destination', async ({ browser }) => {
+  const member = await createMember(browser, `Preview ${randomUUID().slice(0, 6)}`);
+  try {
+    await confirmLookingFor(member, 'GROOM');
+    const page = await member.context.newPage();
+    const searched: string[] = [];
+    page.on('request', (request) => { if (request.url().includes('/member/profiles/search?')) searched.push(request.url()); });
+    await page.goto('/dashboard');
+    await expect(page.getByText('Public Groom summaries to help you begin.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View all profiles' })).toHaveAttribute('href', '/member/discover?category=GROOM');
+    await expect.poll(() => searched.some((url) => url.includes('category=GROOM'))).toBe(true);
+    await page.close();
+  } finally {
+    await member.context.close();
+  }
+});
+
+test('dashboard keeps a saved Groom category when its preview has no results', async ({ browser }) => {
+  const member = await createMember(browser, `Empty Groom ${randomUUID().slice(0, 6)}`);
+  try {
+    await confirmLookingFor(member, 'GROOM');
+    const page = await member.context.newPage();
+    const categoriesRequested: string[] = [];
+    await page.route('**/member/profiles/search?**', (route) => {
+      categoriesRequested.push(new URL(route.request().url()).searchParams.get('category') ?? '');
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { page: 1, pageSize: 8, totalItems: 0, totalPages: 0 } }) });
+    });
+    await page.goto('/dashboard');
+    await expect(page.getByText('No approved public Groom profiles are available yet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open Discover Matches' })).toHaveAttribute('href', '/member/discover?category=GROOM');
+    await expect.poll(() => categoriesRequested).toContain('GROOM');
+    expect(categoriesRequested).not.toContain('BRIDE');
+    await page.close();
+  } finally {
+    await member.context.close();
+  }
 });

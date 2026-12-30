@@ -8,12 +8,19 @@ export interface PartnerPreferences {
   version: number;
   values: PreferenceValues;
   modes: Record<string, PreferenceMode>;
+  lookingFor: 'BRIDE' | 'GROOM' | null;
+  lookingForConfirmedAt: string | null;
+  suggestedLookingFor: 'BRIDE' | 'GROOM' | null;
 }
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
 
 export async function getPartnerPreferences(profileId: string, signal?: AbortSignal) {
   return request<PartnerPreferences>(profileId, { signal });
+}
+
+export async function confirmLookingFor(profileId: string, preferences: PartnerPreferences, lookingFor: 'BRIDE' | 'GROOM') {
+  return request<PartnerPreferences>(profileId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: preferences.version, lookingFor }) }, '/looking-for');
 }
 
 export async function savePartnerPreferences(profileId: string, preferences: PartnerPreferences) {
@@ -24,14 +31,14 @@ export async function savePartnerPreferences(profileId: string, preferences: Par
   });
 }
 
-async function request<T>(profileId: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(profileId: string, init: RequestInit = {}, suffix = ''): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (method === 'PUT') headers.set('X-CSRF-Token', await getCsrfToken());
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}/profiles/${encodeURIComponent(profileId)}/partner-preferences`, {
+    response = await fetch(`${API_BASE_URL}/profiles/${encodeURIComponent(profileId)}/partner-preferences${suffix}`, {
       ...init, method, headers, credentials: 'include',
     });
   } catch {
