@@ -443,7 +443,7 @@ export function ProfileDraftForm({
         >
           <span className="text-label font-semibold uppercase tracking-[0.12em] text-champagne-strong">{isCorrectionDraft ? 'Review corrections' : 'Review submission'}</span>
           <h2 id="profile-review-title" className="mt-2 font-serif text-section-title font-semibold text-ink">{isCorrectionDraft ? 'Check your corrections before resubmitting' : 'Check your profile before submitting'}</h2>
-          <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
+          <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivaah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
           {isCorrectionDraft && <FeedbackMessage tone="info" className="mt-4">Previous review feedback: {profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}{genderGuidance}</FeedbackMessage>}
           <dl className="mt-6 grid gap-4 border-y border-outline py-5 sm:grid-cols-2">
             <div><dt className="text-caption text-muted">Display name</dt><dd className="mt-1 font-medium">{savedFields.displayName}</dd></div>

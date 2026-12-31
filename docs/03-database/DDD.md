@@ -1,4 +1,4 @@
-# Wivah — Database Design Document (DDD)
+# Wivaah — Database Design Document (DDD)
 
 **Document version:** 1.9
 **Database:** PostgreSQL  
@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-Define the logical data model, relationships, lifecycle states, constraints and indexing principles for Wivah.
+Define the logical data model, relationships, lifecycle states, constraints and indexing principles for Wivaah.
 
 ## 2. Database design principles
 
@@ -435,7 +435,7 @@ Before writing the first production migration, finalise exact SQL/Prisma types, 
 
 Profile attributes belong to `profile_revisions`, not to a mutable published profile row. `profiles.published_revision_id` identifies the exact approved revision served to eligible viewers. A draft or pending revision must never overwrite the published revision.
 
-The proposed ten-section field contract is defined in `Wivah_Profile_Field_Specification_v1.0.md`. Model filterable values as typed columns or lookup/reference relations rather than opaque free-form JSON where practical. Suggested logical groups include:
+The proposed ten-section field contract is defined in `Wivaah_Profile_Field_Specification_v1.0.md`. Model filterable values as typed columns or lookup/reference relations rather than opaque free-form JSON where practical. Suggested logical groups include:
 
 - Basic: `display_name`, `gender`, `gender_description`, `date_of_birth`, `height_cm`, `marital_status`, `headline`, `about_me`.
 - Religion/community: `religion_id`, `community_id`, `sub_community`, `mother_tongue_id`; languages via a revision-to-language relation.
@@ -469,7 +469,7 @@ These decisions do not finalise field-level privacy. Do not infer public visibil
 
 ## Approved privacy data decisions — 12 December 2026
 
-The authoritative MVP rules are in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
+The authoritative MVP rules are in `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. Persist a profile-level visibility preset and controlled section-level overrides. Persist a per-photo public-preview opt-in independently from moderation status. Keep DOB in the protected profile data needed for server-side age calculation, but do not include it in standard moderator/read DTOs; provide calculated age and age-eligibility outcome. Public education/career projections are limited to highest qualification and broad profession/industry. Do not expose institution, graduation year, employer, income or detailed work location publicly.
 
 ## Authentication data decision — contact methods
 
@@ -489,7 +489,7 @@ The MVP administrative role set contains only `ADMIN`; `SUPER_ADMIN` and `SUPPOR
 
 ## Approved decision — Profile discovery approach (2026-12-13)
 
-Wivah MVP will provide **both manual search and preference-based recommendations**:
+Wivaah MVP will provide **both manual search and preference-based recommendations**:
 
 - **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
 - **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
@@ -502,7 +502,7 @@ Wivah MVP will provide **both manual search and preference-based recommendations
 
 ## Approved decision — Search filters, location and sorting (2026-12-13)
 
-The following manual-search behaviours are approved for the Wivah MVP:
+The following manual-search behaviours are approved for the Wivaah MVP:
 
 - **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
 - **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
@@ -528,7 +528,7 @@ Incomplete approved profiles remain potentially eligible but must receive a lowe
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
@@ -550,7 +550,7 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 
 ## Approved decision — India-only reference-data model (2026-12-13)
 
-Reference entities use immutable Wivah IDs and separately stored external source identifiers. Location rows support parent-child hierarchy and administrative level/type for India → State/UT → District → Sub-district → Locality. PIN code is separate and must not be used as a unique locality key. Religion, community, education, profession and language use canonical catalogue IDs; community, education and profession support optional parent-child relationships. Deactivated values remain readable for historical profiles and are not hard-deleted when referenced. Exact physical table names and indexes are to be finalised in implementation design. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
+Reference entities use immutable Wivaah IDs and separately stored external source identifiers. Location rows support parent-child hierarchy and administrative level/type for India → State/UT → District → Sub-district → Locality. PIN code is separate and must not be used as a unique locality key. Religion, community, education, profession and language use canonical catalogue IDs; community, education and profession support optional parent-child relationships. Deactivated values remain readable for historical profiles and are not hard-deleted when referenced. Exact physical table names and indexes are to be finalised in implementation design. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
 
 
 ## Historical database decision — email-only OTP (2026-12-13; superseded for interim flow)

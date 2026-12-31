@@ -1,4 +1,4 @@
-# Wivah — Discovery and Matching Decisions
+# Wivaah — Discovery and Matching Decisions
 
 **Document version:** 1.1  
 **Status:** Manual filter selection, location hierarchy and sort options approved; ranking rules pending  
@@ -6,10 +6,10 @@
 
 ## 1. Approved product decision
 
-Wivah MVP will support both:
+Wivaah MVP will support both:
 
 1. **Manual search:** users choose filters and search eligible matrimonial profiles.
-2. **Recommended matches:** Wivah presents eligible profiles using the partner preferences saved in the user's profile.
+2. **Recommended matches:** Wivaah presents eligible profiles using the partner preferences saved in the user's profile.
 
 These experiences complement each other. Users retain control through manual search while also receiving preference-based recommendations.
 

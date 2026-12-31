@@ -6,8 +6,8 @@ export function WelcomeBanner({ displayName, passwordPilot }: { displayName?: st
   return (
     <section className="welcome-banner" aria-labelledby="welcome-title">
       <div className="welcome-copy">
-        <span className="eyebrow">Your Wivah dashboard</span>
-        <h1 id="welcome-title">{firstName ? `Welcome back, ${firstName}!` : 'Welcome to Wivah!'}</h1>
+        <span className="eyebrow">Your Wivaah dashboard</span>
+        <h1 id="welcome-title">{firstName ? `Welcome back, ${firstName}!` : 'Welcome to Wivaah!'}</h1>
         <p>{passwordPilot ? 'Review and update your private profile draft.' : 'Your journey towards a meaningful connection starts here.'}</p>
         {passwordPilot
           ? <Link className="button button-primary" to="/member/profiles">My Profile <Icon name="arrow" size={16} /></Link>

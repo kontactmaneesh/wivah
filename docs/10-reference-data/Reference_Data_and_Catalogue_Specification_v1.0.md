@@ -1,4 +1,4 @@
-# Wivah Reference Data and Catalogue Specification
+# Wivaah Reference Data and Catalogue Specification
 
 **Document version:** 1.0  
 **Status:** Approved product direction; source/licence verification and implementation details remain tracked items  
@@ -7,17 +7,17 @@
 
 ## 1. Purpose and scope
 
-Wivah MVP is limited to users and matrimonial profiles in India. The reference-data model must support Indian administrative locations and India-relevant catalogues for religion, community, education, profession and mother tongue/language.
+Wivaah MVP is limited to users and matrimonial profiles in India. The reference-data model must support Indian administrative locations and India-relevant catalogues for religion, community, education, profession and mother tongue/language.
 
 International country, state/province and city catalogues are out of scope for the MVP. The data model should use stable internal identifiers so that future expansion does not require replacing profile foreign keys.
 
 ## 2. Core design principles
 
-1. Wivah owns stable internal IDs. External source codes are stored separately and must never be used as mutable display labels.
+1. Wivaah owns stable internal IDs. External source codes are stored separately and must never be used as mutable display labels.
 2. Reference records are versioned/managed independently from profile records.
 3. A catalogue value already used by a profile must not be hard-deleted. Retire/deactivate it and preserve historical references.
 4. Display labels, aliases, language/script variants and source metadata are separate fields.
-5. Users cannot publish new catalogue values directly. They may request missing values; an authorised Wivah admin reviews and publishes them.
+5. Users cannot publish new catalogue values directly. They may request missing values; an authorised Wivaah admin reviews and publishes them.
 6. The backend validates all submitted reference IDs and enforces catalogue status. The frontend is not a security boundary.
 7. Do not force culturally inappropriate hierarchies where a category does not naturally have one.
 
@@ -41,7 +41,7 @@ The lowest level may represent a city, town, village or other recognised localit
 ### 3.3 Location data fields
 
 Recommended logical fields:
-- `id` — immutable Wivah ID (UUID/ULID).
+- `id` — immutable Wivaah ID (UUID/ULID).
 - `parent_id` — parent administrative unit.
 - `level` — `COUNTRY`, `STATE_UT`, `DISTRICT`, `SUB_DISTRICT`, `LOCALITY`.
 - `unit_type` — where available, e.g. `CITY`, `TOWN`, `VILLAGE`, `MUNICIPALITY`.
@@ -57,11 +57,11 @@ Preserve historical code/name mappings when administrative boundaries or names c
 
 | Catalogue | MVP structure | Source/ownership direction |
 |---|---|---|
-| Religion | Flat top-level list | Wivah-managed; start with India-relevant values and allow admin-approved additions. |
-| Community | Religion → Community → optional Sub-community | Wivah-managed; hierarchy is optional where not meaningful. |
-| Education | Education level → Qualification | Wivah-managed India-relevant catalogue; use consistent qualification levels and labels. |
-| Profession | Industry → Profession | Wivah-managed, using India's National Classification of Occupations (NCO 2015) as a reference for mapping/coverage, not as a requirement to expose its full technical taxonomy in the UI. |
-| Mother tongue/language | Language/mother-tongue value with aliases and optional script labels | Start from Census of India language/mother-tongue reference material; Wivah manages aliases and approved additions. Do not restrict the catalogue to the 22 Scheduled Languages. |
+| Religion | Flat top-level list | Wivaah-managed; start with India-relevant values and allow admin-approved additions. |
+| Community | Religion → Community → optional Sub-community | Wivaah-managed; hierarchy is optional where not meaningful. |
+| Education | Education level → Qualification | Wivaah-managed India-relevant catalogue; use consistent qualification levels and labels. |
+| Profession | Industry → Profession | Wivaah-managed, using India's National Classification of Occupations (NCO 2015) as a reference for mapping/coverage, not as a requirement to expose its full technical taxonomy in the UI. |
+| Mother tongue/language | Language/mother-tongue value with aliases and optional script labels | Start from Census of India language/mother-tongue reference material; Wivaah manages aliases and approved additions. Do not restrict the catalogue to the 22 Scheduled Languages. |
 
 For religion/community, education and profession, the exact initial value lists and taxonomy mappings must be curated and reviewed before launch. Do not infer a user's religion, caste/community, education or profession.
 
@@ -92,12 +92,12 @@ Free-text `Other` must not be treated as a canonical searchable catalogue value 
 
 ## 6. Import and refresh process
 
-- Location source imports are controlled, repeatable jobs; never overwrite Wivah IDs.
+- Location source imports are controlled, repeatable jobs; never overwrite Wivaah IDs.
 - Import into staging, validate schema and parent relationships, produce a change report, then publish after review.
 - New and changed external codes are reconciled by source code plus administrative context.
 - Deactivations and boundary changes require review; do not automatically delete or remap referenced records.
 - Review source availability and changes monthly, or according to the source's published update cadence.
-- Review Wivah-managed catalogues quarterly and whenever users submit meaningful missing-value requests.
+- Review Wivaah-managed catalogues quarterly and whenever users submit meaningful missing-value requests.
 - Record import batch ID, source URL/name, retrieval timestamp, source version/date, checksum where feasible, operator and result.
 - Retain import logs and rollback/reconciliation capability.
 
@@ -124,12 +124,12 @@ Detailed endpoint paths and payloads belong in `../04-api/ADD.md`; physical tabl
 
 ## 9. Approved decisions
 
-1. Wivah MVP is India-only.
+1. Wivaah MVP is India-only.
 2. International location catalogues and GeoNames integration are out of scope.
 3. Location hierarchy is India → State/UT → District → Sub-district → Locality.
 4. LGD is the selected primary source direction for Indian administrative locations, subject to production access/reuse verification.
 5. PIN codes are separate from the administrative location hierarchy.
-6. Religion, community, education and profession are Wivah-managed catalogues.
+6. Religion, community, education and profession are Wivaah-managed catalogues.
 7. NCO 2015 is a profession reference/mapping aid; Census of India material is the starting reference for mother tongue/language.
 8. Catalogue ownership is admin-managed. Users may request missing values.
 9. Provide both an `Other` path and a request-to-add workflow, but unreviewed free text is not a canonical structured value.

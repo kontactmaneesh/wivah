@@ -4,9 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildShortlistPath, resolveMemberSummaryReturnPath } from '../src/features/shortlists/shortlistRoutes.ts';
 import { profileInitials } from '../src/features/landing/profileInitials.ts';
+import { AuthApiError, authErrorMessage } from '../src/features/auth/auth-errors.ts';
 
 const webRoot = resolve(import.meta.dirname, '..');
 const source = async (path: string) => readFile(resolve(webRoot, path), 'utf8');
+
+test('authentication API connection failures tell members to connect to Wivaah', () => {
+  assert.equal(
+    authErrorMessage(new AuthApiError(), 'request'),
+    'Could not connect to Wivaah. Check that the API is running, then try again.',
+  );
+});
 
 test('shortlist URLs normalize search and preserve page state', () => {
   assert.equal(buildShortlistPath('  Priya  ', 3), '/member/shortlisted?search=Priya&page=3');

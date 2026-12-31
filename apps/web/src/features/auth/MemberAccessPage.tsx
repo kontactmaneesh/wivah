@@ -29,7 +29,7 @@ function LocalMemberAccess({ mode }: { mode: Mode }) {
         <h1>Member access</h1>
         {state === 'loading' ? <p role="status">Loading sign-in options…</p> : (
           <>
-            <p role="alert">Could not connect to Wivah. Check that the API is running.</p>
+            <p role="alert">Could not connect to Wivaah. Check that the API is running.</p>
             <button className="button button-outline" type="button" onClick={() => { setState('loading'); setAttempt((current) => current + 1); }}>Try again</button>
           </>
         )}

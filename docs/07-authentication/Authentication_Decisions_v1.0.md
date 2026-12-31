@@ -1,4 +1,4 @@
-# Wivah — Authentication Decisions v1.0
+# Wivaah — Authentication Decisions v1.0
 
 ## Current interim registration and login decision — 2026-12-17
 
@@ -14,9 +14,9 @@
 
 ## Future contact verification — planned, not yet specified for implementation
 
-- Wivah must provide OTP delivery to **email and mobile/SMS** in a future milestone. OTP is parked for the current flow, not removed from the product plan.
+- Wivaah must provide OTP delivery to **email and mobile/SMS** in a future milestone. OTP is parked for the current flow, not removed from the product plan.
 - Resend remains the selected email delivery provider. An SMS provider has not been selected; provider selection, account configuration, delivery failures and cost/limits remain open.
-- Use provider adapters so OTP generation, challenge validation, rate limits and session management remain in Wivah. Email and SMS providers only deliver the generated code.
+- Use provider adapters so OTP generation, challenge validation, rate limits and session management remain in Wivaah. Email and SMS providers only deliver the generated code.
 - Future OTP use cases (registration/contact ownership, contact changes, recovery, or an additional login step), whether either channel is mandatory, and channel fallback rules remain to be approved.
 - Existing OTP security defaults remain proposed for that future flow: six digits, five-minute expiry, 60-second resend cooldown, five attempts per challenge, five sends per contact per rolling hour, and 20 sends per IP per rolling hour. Reconfirm before enabling delivery.
 

@@ -93,7 +93,7 @@ export function MemberDashboardPage() {
   }, [preferencesOpen]);
 
   return <div className="member-dashboard-content">
-    <section className="member-welcome welcome-banner" aria-labelledby="member-welcome-title"><div className="welcome-copy"><span className="eyebrow">Your Wivah dashboard</span><h1 id="member-welcome-title">{displayName ? `Welcome back, ${displayName}!` : 'Welcome to Wivah'}</h1><p>Your profile, progress and a thoughtful place to begin exploring.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit art-orbit-one"/><div className="art-orbit art-orbit-two"/><div className="art-flower">✿</div><div className="art-vase"/><div className="art-spark art-spark-one">✦</div><div className="art-spark art-spark-two">✧</div></div></section>
+    <section className="member-welcome welcome-banner" aria-labelledby="member-welcome-title"><div className="welcome-copy"><span className="eyebrow">Your Wivaah dashboard</span><h1 id="member-welcome-title">{displayName ? `Welcome back, ${displayName}!` : 'Welcome to Wivaah'}</h1><p>Your profile, progress and a thoughtful place to begin exploring.</p></div><div className="welcome-art" aria-hidden="true"><div className="art-orbit art-orbit-one"/><div className="art-orbit art-orbit-two"/><div className="art-flower">✿</div><div className="art-vase"/><div className="art-spark art-spark-one">✦</div><div className="art-spark art-spark-two">✧</div></div></section>
 
     <section className="member-progress panel" aria-labelledby="member-progress-title">
       <div className="member-progress-main">

@@ -1,4 +1,4 @@
-# Wivah Photo Operations — MVP Specification
+# Wivaah Photo Operations — MVP Specification
 
 **Specification:** v1.0  
 **Status:** Approved MVP baseline  

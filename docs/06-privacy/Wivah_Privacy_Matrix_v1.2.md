@@ -1,7 +1,7 @@
-# Wivah — Privacy Matrix
+# Wivaah — Privacy Matrix
 
 **Version:** 1.2
-**Status:** APPROVED for the Wivah MVP; guest-experience updates approved 15 December 2026; mutual contact sharing approved 29 December 2026
+**Status:** APPROVED for the Wivaah MVP; guest-experience updates approved 15 December 2026; mutual contact sharing approved 29 December 2026
 **Scope:** Profile visibility, viewer-specific projections, photo previews and moderation access.
 
 This matrix is authoritative for MVP privacy behaviour. The backend enforces it across discovery, profile cards, profile details, recommendations, shared links, photo delivery and exports. A shared URL never bypasses authorization.
