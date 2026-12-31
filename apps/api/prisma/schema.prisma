@@ -166,6 +166,11 @@ model Profile {
   adminDecisions      AdminProfileDecision[]
   interestsSent       Interest[]                 @relation("InterestSender")
   interestsReceived   Interest[]                 @relation("InterestRecipient")
+  interestContactConsents InterestContactConsent[]
+  partnerPreferences PartnerPreference?
+  viewsMade          ProfileView[]                @relation("ProfileViewViewer")
+  viewsReceived      ProfileView[]                @relation("ProfileViewSubject")
+  recommendationSnapshot RecommendationSnapshot?
 
   @@unique([id, publishedRevisionId])
   @@index([createdByUserId])
@@ -184,11 +189,25 @@ model Interest {
   respondedAt        DateTime?
   sender             Profile        @relation("InterestSender", fields: [senderProfileId], references: [id], onDelete: Restrict)
   recipient          Profile        @relation("InterestRecipient", fields: [recipientProfileId], references: [id], onDelete: Restrict)
+  contactConsents    InterestContactConsent[]
 
   @@index([recipientProfileId, status, createdAt])
   @@index([senderProfileId, createdAt])
   @@index([senderProfileId, recipientProfileId, status, createdAt])
   @@map("interests")
+}
+
+model InterestContactConsent {
+  interestId           String   @db.Uuid
+  participantProfileId String   @db.Uuid
+  policyVersion        String   @default("contact-sharing-v1") @db.VarChar(32)
+  grantedAt            DateTime @default(now())
+  interest             Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+  participantProfile   Profile  @relation(fields: [participantProfileId], references: [id], onDelete: Cascade)
+
+  @@id([interestId, participantProfileId])
+  @@index([participantProfileId, grantedAt])
+  @@map("interest_contact_consents")
 }
 
 model Shortlist {
@@ -225,6 +244,14 @@ model ProfileRevision {
   city                 String?               @db.VarChar(100)
   highestQualification String?               @db.VarChar(150)
   profession           String?               @db.VarChar(120)
+  religion             String?               @db.VarChar(100)
+  community            String?               @db.VarChar(100)
+  motherTongues        Json?
+  familyType           String?               @db.VarChar(40)
+  familyValues         String?               @db.VarChar(40)
+  dietPreference       String?               @db.VarChar(40)
+  smoking              String?               @db.VarChar(40)
+  alcohol              String?               @db.VarChar(40)
   submittedAt          DateTime?
   reviewedAt           DateTime?
   createdAt            DateTime              @default(now())
@@ -242,6 +269,69 @@ model ProfileRevision {
   @@index([profession])
   @@index([highestQualification])
   @@map("profile_revisions")
+}
+
+model PartnerPreference {
+  importedBounds Boolean @default(false)
+  profileId  String   @id @db.Uuid
+  version    Int      @default(1)
+  values     Json     @default("{}")
+  modes      Json     @default("{}")
+  lookingFor String?
+  lookingForConfirmedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("partner_preferences")
+}
+
+model ProfileView {
+  viewerProfileId  String   @db.Uuid
+  subjectProfileId String   @db.Uuid
+  viewedAt         DateTime @default(now())
+  viewer           Profile  @relation("ProfileViewViewer", fields: [viewerProfileId], references: [id], onDelete: Cascade)
+  subject          Profile  @relation("ProfileViewSubject", fields: [subjectProfileId], references: [id], onDelete: Cascade)
+
+  @@id([viewerProfileId, subjectProfileId])
+  @@index([subjectProfileId, viewedAt])
+  @@index([viewedAt])
+  @@map("profile_views")
+}
+
+model RecommendationGeneration {
+  id        String   @id @db.VarChar(16)
+  generation Int     @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@map("recommendation_generations")
+}
+
+model RecommendationSnapshot {
+  viewerProfileId        String   @id @db.Uuid
+  preferenceVersion     Int
+  publishedRevisionId   String   @db.Uuid
+  dataGeneration        Int
+  results               Json
+  calculatedAt          DateTime @default(now())
+  expiresAt             DateTime
+  viewer                 Profile  @relation(fields: [viewerProfileId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("recommendation_snapshots")
+}
+
+model RecommendationRefreshState {
+  id             String   @id @db.VarChar(16)
+  nextRunAt      DateTime
+  leaseUntil     DateTime?
+  lastStartedAt  DateTime?
+  lastCompletedAt DateTime?
+  attempts       Int      @default(0)
+  lastError      String?  @db.VarChar(80)
+  updatedAt      DateTime @updatedAt
+
+  @@map("recommendation_refresh_state")
 }
 
 model ProfileSectionVisibility {

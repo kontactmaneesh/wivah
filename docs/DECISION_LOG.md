@@ -4,14 +4,25 @@
 - Only active profile owners may send or respond to interests for their own approved, mutually visible profiles.
 - Limit each sender to three new interests in any rolling 24-hour period. Enforce this server-side across devices.
 - After withdrawing an interest, the sender must wait 72 hours before sending again to that same profile. The recipient may initiate during the wait, and the original sender may respond.
-- Interest acceptance does not reveal phone numbers or email addresses. Phone sharing remains an open MVP decision.
+- At this stage, interest acceptance did not reveal contacts. Superseded by the mutual contact sharing decision below.
 
-## 2026-12-29 — Phone number sharing after mutual interest (OPEN)
+## 2026-12-29 — Mutual contact sharing after interest acceptance (APPROVED)
 
-- Revisit during Express interest planning. Should the MVP let members share phone numbers after an interest is accepted?
-- Until a new decision is approved, sending or accepting an interest keeps both members’ phone numbers private.
-- If sharing is included, decide when a number becomes visible, who can see it (including guardians), whether each owner must explicitly consent, and how withdrawal of consent affects future access.
-- Record the outcome here and update the product, privacy and API specifications before enabling disclosure.
+- When a sender sends an interest, they consent to reveal their saved contact values if the recipient accepts. The recipient sees their own saved values before choosing **Accept & share contact details**. Acceptance then permits both participants to view each other's available values.
+- Share whichever account contacts exist: email, mobile, or both. The login method does not limit disclosure. The local pilot does not require verification and does not show verification labels.
+- For interests sent or accepted before this decision, each participant must separately preview and agree before either side can view contacts. Existing acceptance alone is not consent.
+- Only the two eligible participants may retrieve contacts through a dedicated private, uncached API response. Search, profile summaries and sent/received list payloads continue omitting contact values. Messaging remains outside MVP.
+- Consent applies to the member's current account contacts for the accepted interest. A later email or mobile update is visible to the other participant automatically without fresh consent. Notify the other participant that the contact details changed.
+
+## 2026-12-29 — Contact-change notification integration (APPROVED FOR NOTIFICATIONS BACKLOG)
+
+- Ongoing consent continues to expose the current email and/or mobile after account contact updates.
+- Notify the other participant when those details change, under active bilateral consent. The notice must not include actual contact values.
+- Track implementation and acceptance scenarios in the [contact change notifications OpenSpec backlog](../openspec/changes/contact-change-notifications/proposal.md). This behavior remains unimplemented until that change is delivered and verified.
+
+## 2026-12-29 — Phone number sharing after mutual interest (RESOLVED)
+
+- Resolved by the approved mutual contact sharing decision above. Both participants must agree for legacy interests, and contact access is limited to the pair.
 
 ## 2026-12-15 — Public landing page and guest discovery (APPROVED)
 
@@ -57,9 +68,9 @@
 
 ## 2026-12-19 — Shared UI typography and accessibility baseline (APPROVED)
 
-- Preserve the Wivah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
+- Preserve the Wivaah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
 - Adopt the `unify-ui-typography-accessibility` OpenSpec proposal's shared type scale and semantic design tokens across all existing public, account, member, and preview pages.
-- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivah design standards, not claims about WCAG minimum font sizes.
+- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivaah design standards, not claims about WCAG minimum font sizes.
 - Use WCAG 2.2 AA relevant checks for text and non-text contrast, keyboard interaction, focus, labels/feedback, text resize/spacing, and reflow. Do not present this scoped verification as full-site certification.
 - Keep existing routes, authentication, privacy projections, demo labels, and deferred features unchanged. OTP remains parked.
 - Full implementation scope and acceptance scenarios: [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md).
@@ -104,12 +115,25 @@
 - User-approved: recalculate on profile/preferences change; nightly refresh.
 - User-approved: 15-minute cache with invalidation after relevant changes.
 
+## 2026-12-29 — Preference-based recommendation eligibility and field mapping (APPROVED)
+
+- Required preferences apply in both directions. A pair is eligible only when both members' Required criteria can be confirmed against approved, published profile data. Flexible preferences rank candidates for the viewing member.
+- Recommendations require both profiles to be active, approved and published. Both members must have saved partner preferences. Clearing all active criteria removes recommendation eligibility.
+- Suppress a successfully viewed profile for 30 days. Suppress current shortlist entries and profiles with pending or accepted interests. Retain view records only for the 30-day suppression window, then delete them.
+- Partner preference edits save independently of profile review. Existing preferred-height bounds remain private and do not affect recommendations until the owner selects Required or Preferred.
+- Preserve age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5 and height 5. Include missing approved profile facts through reviewed revisions with section visibility enforced in both directions. Map categories to fields in the approved profile field specification and apply the privacy matrix. Add structured preference fields for mother tongue, lifestyle and family criteria where the existing profile preference contract has no values. Do not infer sensitive data or expose reverse preferences, private facts or exclusion reasons.
+
+## 2026-12-29 — Recommendation verification follow-up (IMPLEMENTED)
+
+- Keep frontend preference choices aligned with server validation, including approved `OTHER` and `PREFER_NOT_TO_SAY` values. Location choices accept country, state and city specificity; every populated level must match, any listed choice may satisfy the criterion, and legacy city-only settings remain supported.
+- Reuse warm weighted scores only while candidate revision, saved preference version and section visibility still match. Always recheck eligibility, both directions of Required preferences, current interaction/view exclusions and current privacy projection. Preserve freshness-boundary expiry and the approved nine weights.
+
 ## 2026-12-13 — India-only reference data (Approved)
 
-- Wivah MVP scope is India-only; international location catalogues and GeoNames are out of scope.
+- Wivaah MVP scope is India-only; international location catalogues and GeoNames are out of scope.
 - Location hierarchy: India → State/UT → District → Sub-district → Locality; PIN code remains separate.
 - LGD selected as primary administrative-location source direction, subject to access/reuse verification.
-- Religion, community, education and profession are Wivah-managed; Census of India material is the starting language/mother-tongue reference and the catalogue is not limited to the 22 Scheduled Languages.
+- Religion, community, education and profession are Wivaah-managed; Census of India material is the starting language/mother-tongue reference and the catalogue is not limited to the 22 Scheduled Languages.
 - Admin-managed catalogues; users may submit missing-value requests. `Other` is available, but unreviewed free text is not a canonical structured value.
 - Optional hierarchies: Religion → Community → optional Sub-community; Education level → Qualification; Industry → Profession.
 - Full specification: `10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
@@ -150,7 +174,7 @@
 
 ## 2026-12-24 — Profile submission journey and phased implementation (APPROVED; FIRST SLICE IMPLEMENTED LOCALLY)
 
-- Preserve the reviewed Wivah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
+- Preserve the reviewed Wivaah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
 - Member journey: sign in → Dashboard → My Profile draft → review the submission preview → submit for review → see a pending-review status. Keep **Save draft** distinct from **Review & submit**; saving alone does not submit, approve, publish, or make a profile discoverable.
 - The review screen shows the submitted details and privacy notice before the member confirms. Submission uses the existing required-field and adult-eligibility rules; optional fields and photos are not required to submit.
 - The initial submission slice ended when the signed-in member's revision was safely recorded as pending approval and the member could read that status after refresh or sign-in. Admin decisions and member-only discovery were added in the local pilot recorded below.
@@ -206,3 +230,9 @@
 ## 2026-12-28 — Profile photo limit (APPROVED)
 
 - Each profile may have up to 5 photos in total, including the primary photo. Each JPEG, PNG or WebP image may be up to 5 MB.
+
+## 2026-12-30 — Member Looking For defaults and recommendation eligibility (APPROVED)
+
+- Members choose and confirm Bride or Groom as a private Looking For setting. A clear suggestion may be preselected but requires confirmation. With no saved choice or clear suggestion, show “Select Bride or Groom” and do not start a default category search. Manual category searches remain available and do not confirm a choice.
+- Member Dashboard preview, Discover Matches defaults and personalized recommendation eligibility respect the saved category. An empty category remains selected. No automatic category fallback occurs. A confirmed Looking For choice alone does not satisfy the existing requirement for active partner criteria. Show “Complete Partner Preferences” and retain the current criteria eligibility gate.
+- Recommendation pairs require compatible confirmed choices in both directions before scoring or serving cached results. Keep the existing privacy projection, Required and Preferred criteria semantics, exclusions, freshness behavior and scoring weights. The choice remains owner-only and is excluded from public summaries and explanations.

@@ -1,7 +1,7 @@
-# Wivah — Privacy Matrix
+# Wivaah — Privacy Matrix
 
 **Version:** 1.2
-**Status:** APPROVED for the Wivah MVP; guest-experience updates approved 15 December 2026
+**Status:** APPROVED for the Wivaah MVP; guest-experience updates approved 15 December 2026; mutual contact sharing approved 29 December 2026
 **Scope:** Profile visibility, viewer-specific projections, photo previews and moderation access.
 
 This matrix is authoritative for MVP privacy behaviour. The backend enforces it across discovery, profile cards, profile details, recommendations, shared links, photo delivery and exports. A shared URL never bypasses authorization.
@@ -18,6 +18,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 8. The UI may label moderation-approved profiles **Approved**. Do not claim identity verification; government identity-document verification is outside the MVP.
 9. The MVP guest-search selector has only Bride and Groom options (Bride selected initially), mapped to `WOMAN` and `MAN` profiles. Other supported gender values are not returned by either guest-search option; public profile URLs continue to use the normal public projection. Revisit this guest-search limitation before broader public launch.
 10. A signed-in owner may open a saved-revision member preview of their own draft. It is private, uncached (`Cache-Control: private, no-store`), and uses a dedicated server-side allowlist. It does not expose exact date of birth, account contact details, height, partner preferences, or unsaved browser edits, and opening it does not change profile or revision status.
+11. After an accepted interest, both participants may view each other's current saved email and/or mobile through a dedicated authenticated, uncached response. Sending records the sender's consent conditional on acceptance, and accepting records the recipient's consent. Interests predating this rule require separate consent from both participants. Contact values never appear in discovery, profile summaries or interest list payloads. The local pilot does not require contact verification. Consent applies to current account contacts for that interest. Later contact changes become visible automatically. The separate requirement to notify the other participant without including contact values is tracked in the [Notifications backlog](../../openspec/changes/contact-change-notifications/proposal.md) and remains unimplemented.
 
 ## 2. Field and section access matrix
 
@@ -38,7 +39,7 @@ This matrix is authoritative for MVP privacy behaviour. The backend enforces it 
 | Owner saved-revision preview | Not available | Not available for another member | Allowlisted member-view fields from the owner's saved revision only | Not available |
 | Headline / About Me | Approved content if section/profile is public | Subject to section/profile access | Yes | Yes, as needed |
 | Photos | Approved photo only when public preview is enabled for that photo | Approved photos when profile/section access permits | Yes | Moderation access to submitted image |
-| Phone / email | No | No by default | Owner manages own account details | Restricted operational access only when necessary and audited |
+| Phone / email | No | Only for the other participant after accepted interest and both consents | Owner manages own account details; may consent to share with an accepted-interest participant | Restricted operational access only when necessary and audited |
 | Exact residential address | No | No | Not collected in matrimonial profile | No, except separately authorized lawful operational need |
 | Family contact details | No | No | Not collected in profile | No |
 | Guardian access / consent records | No | No | Owner can view and revoke grants | Restricted and audited |

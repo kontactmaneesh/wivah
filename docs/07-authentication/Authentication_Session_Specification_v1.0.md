@@ -1,4 +1,4 @@
-# Wivah — Authentication and Session Specification v1.0
+# Wivaah — Authentication and Session Specification v1.0
 
 **Status:** Interim no-OTP/password decisions approved on 2026-12-17. Future email and mobile OTP requirements are retained but are not enabled by the interim flow.
 
@@ -17,7 +17,7 @@
 
 - The product must support OTP delivery to **email and mobile/SMS** in a future milestone. OTP is parked for the interim flow, not removed from the product plan.
 - Resend is the selected email provider. The SMS provider is not selected; India DLT requirements, sender configuration, price/limits, delivery receipts, retries and failure behavior remain open.
-- Provider adapters must keep OTP generation, challenge validation, rate limits and sessions in Wivah; providers only deliver generated codes.
+- Provider adapters must keep OTP generation, challenge validation, rate limits and sessions in Wivaah; providers only deliver generated codes.
 - OTP purpose and requirement remain open: decide whether it verifies signup contacts, contact changes, password recovery, login, or some combination, and whether users select one channel or can use both.
 - Retain these proposed defaults for review before re-enabling OTP: six digits, five-minute expiry, 60-second resend cooldown, five attempts per challenge, five sends per contact per rolling hour, and 20 sends per IP per rolling hour.
 
@@ -123,7 +123,7 @@ Never persist plaintext OTPs or raw session secrets. Define retention and deleti
 ### Provider
 - Resend is the selected email delivery provider for future OTP delivery.
 - An SMS provider is not selected. MSG91 has not been approved; compare providers and verify India DLT requirements before selection.
-- Implement both providers behind an adapter/interface. OTP generation and verification stay in Wivah.
+- Implement both providers behind an adapter/interface. OTP generation and verification stay in Wivaah.
 
 ### Email delivery lifecycle
 - Persist the OTP challenge and an email-delivery/outbox record before attempting delivery.

@@ -4,9 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildShortlistPath, resolveMemberSummaryReturnPath } from '../src/features/shortlists/shortlistRoutes.ts';
 import { profileInitials } from '../src/features/landing/profileInitials.ts';
+import { AuthApiError, authErrorMessage } from '../src/features/auth/auth-errors.ts';
 
 const webRoot = resolve(import.meta.dirname, '..');
 const source = async (path: string) => readFile(resolve(webRoot, path), 'utf8');
+
+test('authentication API connection failures tell members to connect to Wivaah', () => {
+  assert.equal(
+    authErrorMessage(new AuthApiError(), 'request'),
+    'Could not connect to Wivaah. Check that the API is running, then try again.',
+  );
+});
 
 test('shortlist URLs normalize search and preserve page state', () => {
   assert.equal(buildShortlistPath('  Priya  ', 3), '/member/shortlisted?search=Priya&page=3');
@@ -21,6 +29,14 @@ test('member summary return path restores shortlist search and page safely', () 
   assert.equal(resolveMemberSummaryReturnPath('/member/shortlisted?search=Pune&page=2&page=3', origin), '/member/discover?category=BRIDE');
   assert.equal(resolveMemberSummaryReturnPath('//example.com/member/shortlisted', origin), '/member/discover?category=BRIDE');
   assert.equal(resolveMemberSummaryReturnPath('/member/shortlisted?search=Pune#private', origin), '/member/discover?category=BRIDE');
+});
+
+test('member summary return path preserves recommendation pagination safely', () => {
+  const origin = 'https://wivah.example';
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=4', origin), '/member/recommendations?page=4');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=1', origin), '/member/recommendations');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?search=secret', origin), '/member/discover?category=BRIDE');
+  assert.equal(resolveMemberSummaryReturnPath('/member/recommendations?page=0', origin), '/member/discover?category=BRIDE');
 });
 
 test('profile cards use stable initials when an eligible photo is unavailable', () => {

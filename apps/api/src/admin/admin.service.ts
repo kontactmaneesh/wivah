@@ -71,6 +71,15 @@ export class AdminService {
             countryCode: true,
             highestQualification: true,
             profession: true,
+            religion: true,
+            community: true,
+            familyType: true,
+            familyValues: true,
+            dietPreference: true,
+            smoking: true,
+            alcohol: true,
+            motherTongues: true,
+
             headline: true,
             aboutMe: true,
           },
@@ -125,6 +134,8 @@ export class AdminService {
         publishedRevisionId: status === AdminProfileDecisionType.APPROVED ? revision.id : null,
       } });
       if (profileUpdate.count !== 1) throw new ConflictException('This profile is no longer pending review. Refresh the queue.');
+      await tx.recommendationGeneration.update({ where: { id: 'all' }, data: { generation: { increment: 1 } } });
+      await tx.recommendationSnapshot.deleteMany();
       return { data: await tx.adminProfileDecision.create({ data: { profileId, revisionId: revision.id, actorUserId, decision: status, reason: reason || null } }), meta: {} };
     });
   }

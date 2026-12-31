@@ -33,7 +33,7 @@ export function LandingFooter() {
   return (
     <footer className="public-footer">
       <div className="page-width public-footer-inner">
-        <Link to="/" className="footer-brand">Wivah <small>· Curated Indian Matrimony</small></Link>
+        <Link to="/" className="footer-brand">Wivaah <small>· Curated Indian Matrimony</small></Link>
         <nav aria-label="Footer navigation">
           <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('browse')}>Browse Profiles</ActionButton>
           <ActionButton variant="outline" type="button" onClick={() => scrollToPageSection('trust')}>Privacy &amp; Safety</ActionButton>

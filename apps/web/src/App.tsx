@@ -4,6 +4,7 @@ import { DashboardPage } from './features/dashboard/DashboardPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { PublicProfilePage } from './features/landing/PublicProfilePage';
 import { ProfileManagementPage } from './features/profiles/ProfileManagementPage';
+import { PartnerPreferencesPage } from './features/profiles/PartnerPreferencesPage';
 import { MockMemberProfilePage } from './features/profiles/MockMemberProfilePage';
 import { MemberLayout } from './features/dashboard/MemberLayout';
 import { MemberDashboardPage } from './features/dashboard/MemberDashboardPage';
@@ -11,6 +12,7 @@ import { MemberDiscoverPage } from './features/landing/MemberDiscoverPage';
 import { MemberPublicProfilePage } from './features/landing/MemberPublicProfilePage';
 import { ShortlistedPage } from './features/shortlists/ShortlistedPage';
 import { InterestsPage } from './features/interests/InterestsPage';
+import { RecommendationsPage } from './features/recommendations/RecommendationsPage';
 import { AdminLoginPage, AdminReviewPage, AdminPhotoReviewPage } from './features/admin/AdminPages';
 
 export default function App() {
@@ -24,9 +26,11 @@ export default function App() {
           <Route path="/dashboard" element={<MemberDashboardPage />} />
           <Route path="/member/discover" element={<MemberDiscoverPage />} />
           <Route path="/member/discover/:profileId" element={<MemberPublicProfilePage />} />
+          <Route path="/member/recommendations" element={<RecommendationsPage />} />
           <Route path="/member/shortlisted" element={<ShortlistedPage />} />
           <Route path="/member/interests" element={<InterestsPage />} />
           <Route path="/member/profiles" element={<ProfileManagementPage />} />
+          <Route path="/member/partner-preferences" element={<PartnerPreferencesPage />} />
         </Route>
         <Route
           path="/demo/dashboard"

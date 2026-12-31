@@ -1,15 +1,15 @@
-# Wivah — Product Requirements Document (PRD)
+# Wivaah — Product Requirements Document (PRD)
 
 **Document version:** 3.10
-**Product:** Wivah  
+**Product:** Wivaah
 **Repository:** `wivah`  
 **Status:** Updated working baseline; verify against original PDF before production PDF
 
-> This Markdown document is reconstructed from the Wivah product decisions available in the project conversation. It is not a verbatim conversion of the original PRD PDF. Confirm unresolved requirements before implementation.
+> This Markdown document is reconstructed from the Wivaah product decisions available in the project conversation. It is not a verbatim conversion of the original PRD PDF. Confirm unresolved requirements before implementation.
 
 ## 1. Product overview
 
-Wivah is a matrimonial platform where individuals and families can create and manage biodata profiles, discover suitable profiles, express interest, and share profile links. Administrators moderate profiles and manage platform safety.
+Wivaah is a matrimonial platform where individuals and families can create and manage biodata profiles, discover suitable profiles, express interest, and share profile links. Administrators moderate profiles and manage platform safety.
 
 ## 2. Product goals
 
@@ -158,7 +158,7 @@ Administrators must be able to:
 ### Public landing page and guest browsing — approved 15 December 2026
 
 - The public landing page is available without an account and provides registration/sign-in actions plus guest browsing.
-- The landing page uses the supplied design reference, Wivah's primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary imagery while building; replace it with approved, appropriately licensed production assets before public launch.
+- The landing page uses the supplied design reference, Wivaah's primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary imagery while building; replace it with approved, appropriately licensed production assets before public launch.
 - Login and registration actions lead to a separate authentication experience. OTP entry is not part of the landing page.
 - Guests may search and open profiles only when the profile is approved, published, eligible for discovery, and has profile visibility set to `PUBLIC`. A profile or section marked `REGISTERED_USERS` or `PRIVATE` is not exposed to a guest.
 - Guest search supports a Bride/Groom selector (Bride is selected initially), city, age range, and broad profession/education filters. Bride selects profiles with `WOMAN` gender; Groom selects profiles with `MAN` gender. There is no All option in the MVP selector. Only filter fields present in the profile's permitted public projection may be used; filtering must not reveal a hidden field.
@@ -180,6 +180,10 @@ Administrators must be able to:
 
 - Express interest in another eligible profile.
 - Accept, reject or withdraw an interest.
+- Sending an interest authorizes sharing the sender's available account email and/or mobile if the recipient accepts. The recipient previews their own available contacts and explicitly accepts sharing. Once accepted, both participants can view each other's available contacts.
+- For interests created before contact sharing was introduced, both participants must explicitly agree before contacts are revealed. Contact sharing does not require contact verification in the local pilot.
+- Consent covers the member's current account contacts for that accepted interest. Later email or mobile updates become visible to the other participant automatically, with a notification that the contact details changed.
+- Contact values are available only to the two participants through the accepted interest. They are excluded from discovery, profile summaries, and interest list data. Messaging remains out of scope.
 - Prevent duplicate active interests between the same two profiles, including reverse-direction duplicates.
 - Shortlist and remove shortlisted profiles.
 
@@ -412,7 +416,7 @@ The following are not blockers to accepting the baseline, but must be specified 
 
 ## Profile field specification alignment (v1.0 — proposed)
 
-The profile creation and editing experience uses ten sections: Basic Information, Religion & Community, Location, Education, Career, Family Details, Lifestyle, Partner Preferences, About Me, and Photos. The detailed field-level specification is maintained in `Wivah_Profile_Field_Specification_v1.0.md`. It defines field names, data types, requiredness, validation limits and conditional rules.
+The profile creation and editing experience uses ten sections: Basic Information, Religion & Community, Location, Education, Career, Family Details, Lifestyle, Partner Preferences, About Me, and Photos. The detailed field-level specification is maintained in `Wivaah_Profile_Field_Specification_v1.0.md`. It defines field names, data types, requiredness, validation limits and conditional rules.
 
 The following are required before submission in the current proposal: `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode`, and `city`. The profile subject must be at least 18. Drafts may be incomplete; submission validation is server-side. Most education, career, religion/community, family and lifestyle attributes remain optional. Photos are optional at submission under the current proposal.
 
@@ -466,7 +470,7 @@ The submission-required profile fields remain `displayName`, `gender`, `dateOfBi
 
 ## Approved privacy decisions — 12 December 2026
 
-The MVP privacy policy is approved and maintained in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
+The MVP privacy policy is approved and maintained in `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
 
 ## Authentication decision — interim no-OTP registration (2026-12-17)
 
@@ -486,7 +490,7 @@ The initial MVP uses **one administrative role: `ADMIN`**. There are no separate
 
 ## Approved decision — Profile discovery approach (2026-12-13)
 
-Wivah MVP will provide **both manual search and preference-based recommendations**:
+Wivaah MVP will provide **both manual search and preference-based recommendations**:
 
 - **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
 - **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
@@ -499,7 +503,7 @@ Wivah MVP will provide **both manual search and preference-based recommendations
 
 ## Approved decision — Search filters, location and sorting (2026-12-13)
 
-The following manual-search behaviours are approved for the Wivah MVP:
+The following manual-search behaviours are approved for the Wivaah MVP:
 
 - **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
 - **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
@@ -512,7 +516,7 @@ The following manual-search behaviours are approved for the Wivah MVP:
 
 ## Approved decision — Recommended matching rules (2026-12-13)
 
-Wivah MVP supports both manual discovery and automatic recommendations. Recommended matches use the profile owner's saved partner preferences and a transparent weighted score.
+Wivaah MVP supports both manual discovery and automatic recommendations. Recommended matches use the profile owner's saved partner preferences and a transparent weighted score.
 
 - The profile owner chooses which supported partner preferences are mandatory (hard filters) and which are flexible (scored preferences).
 - The initial weighted score is out of 100: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, and height 5.
@@ -527,7 +531,7 @@ Wivah MVP supports both manual discovery and automatic recommendations. Recommen
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
@@ -549,14 +553,14 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 
 ## Approved decision — India-only reference data (2026-12-13)
 
-Wivah MVP is India-only. International location catalogues and GeoNames integration are out of scope. Indian location data follows India → State/UT → District → Sub-district → Locality, with PIN code maintained separately. LGD is the selected primary source direction for Indian administrative locations, subject to production access and reuse verification.
+Wivaah MVP is India-only. International location catalogues and GeoNames integration are out of scope. Indian location data follows India → State/UT → District → Sub-district → Locality, with PIN code maintained separately. LGD is the selected primary source direction for Indian administrative locations, subject to production access and reuse verification.
 
-Religion, community, education and profession catalogues are Wivah-managed and admin-maintained. Mother-tongue/language starts from Census of India reference material and is not restricted to the 22 Scheduled Languages. Users can choose `Other` and request missing values; unreviewed free text is not a canonical searchable/matchable value. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md` for ownership, import, lifecycle and verification requirements.
+Religion, community, education and profession catalogues are Wivaah-managed and admin-maintained. Mother-tongue/language starts from Census of India reference material and is not restricted to the 22 Scheduled Languages. Users can choose `Other` and request missing values; unreviewed free text is not a canonical searchable/matchable value. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md` for ownership, import, lifecycle and verification requirements.
 
 
 ## Future OTP requirement (2026-12-17)
 
-After the interim password flow, Wivah must provide OTP delivery to email and mobile/SMS. Resend is selected for email; the SMS provider, OTP use cases, channel choice/fallback rules and delivery operations remain pending. Do not enable mobile OTP until the provider and India DLT requirements are approved. See `../07-authentication/Authentication_Session_Specification_v1.0.md`.
+After the interim password flow, Wivaah must provide OTP delivery to email and mobile/SMS. Resend is selected for email; the SMS provider, OTP use cases, channel choice/fallback rules and delivery operations remain pending. Do not enable mobile OTP until the provider and India DLT requirements are approved. See `../07-authentication/Authentication_Session_Specification_v1.0.md`.
 
 
 ### Photo operations (MVP)

@@ -5,6 +5,7 @@ import { ActionButton } from '../../components/ui/ActionButton';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 import { FormField, type FormControlA11yProps } from '../../components/ui/FormField';
 import { getProfilePreview, ProfileApiError } from './profile.api';
+import { PartnerPreferencesEditor } from './PartnerPreferencesEditor';
 import { profileCompletion, requiredProfileFields } from './profile-completion';
 
 function ProfileField({
@@ -334,7 +335,7 @@ export function ProfileDraftForm({
       </nav>
       <section aria-labelledby={`section-${activeSection}-title`} className="min-w-0 rounded-xl border border-outline p-4 sm:p-6">
       <h3 id={`section-${activeSection}-title`} className="mb-2 font-serif text-section-title font-semibold text-ink">{sections.find((section) => section.id === activeSection)?.title}</h3>
-      <p className="mb-5 text-secondary text-muted">{activeSection === 'preferences' ? 'These preferences are private and do not affect matching in this pilot.' : 'Optional details can be completed later unless marked required.'}</p>
+      <p className="mb-5 text-secondary text-muted">{activeSection === 'preferences' ? 'Set private criteria to guide your recommendations. These settings save independently and do not change profile review.' : 'Optional details can be completed later unless marked required.'}</p>
       {activeSection === 'basic' && missingRequiredFields.length > 0 && <div className="mb-5 rounded-xl border border-outline bg-surface-soft p-4" aria-labelledby="required-details-title">
         <h4 id="required-details-title" className="font-semibold text-ink">Required details · {completion.completed} of {completion.required} complete</h4>
         <p className="mt-1 text-secondary text-muted">Complete the remaining details before Review &amp; submit is available.</p>
@@ -371,11 +372,8 @@ export function ProfileDraftForm({
         <ProfileField id={fieldId('headline')} label="Profile headline · optional" wide>{(a11y) => <input {...a11y} className={inputClass} maxLength={120} value={fields.headline ?? ''} onChange={(event) => setField('headline', event.target.value || null)} placeholder="A short introduction (optional)" />}</ProfileField>
         <ProfileField id={fieldId('about-me')} label="About me · optional" wide>{(a11y) => <textarea {...a11y} className={`${inputClass} min-h-28 resize-y`} maxLength={1000} value={fields.aboutMe ?? ''} onChange={(event) => setField('aboutMe', event.target.value || null)} placeholder="Tell people a little about yourself (optional)" />}</ProfileField>
       </>}
-      {activeSection === 'preferences' && <>
-        <ProfileField id={fieldId('preferred-height-min')} label="Preferred minimum height (cm) · optional" help="Private preference. It does not change match results in this pilot." error={fieldErrors.preferredHeightMinCm}>{(a11y) => <input {...a11y} className={inputClass} type="number" min={1} step={1} value={fields.preferredHeightMinCm ?? ''} onChange={(event) => setField('preferredHeightMinCm', event.target.value ? Number(event.target.value) : null)} placeholder="Optional" />}</ProfileField>
-        <ProfileField id={fieldId('preferred-height-max')} label="Preferred maximum height (cm) · optional" help="Must be at least the preferred minimum when both are entered. This preference stays private and does not change matching in this pilot." error={fieldErrors.preferredHeightMaxCm}>{(a11y) => <input {...a11y} className={inputClass} type="number" min={1} step={1} value={fields.preferredHeightMaxCm ?? ''} onChange={(event) => setField('preferredHeightMaxCm', event.target.value ? Number(event.target.value) : null)} placeholder="Optional" />}</ProfileField>
-      </>}
       </fieldset>
+      {activeSection === 'preferences' && <div className="mt-5"><PartnerPreferencesEditor profileId={profile.id} /></div>}
       </section>
       </div>
 
@@ -445,7 +443,7 @@ export function ProfileDraftForm({
         >
           <span className="text-label font-semibold uppercase tracking-[0.12em] text-champagne-strong">{isCorrectionDraft ? 'Review corrections' : 'Review submission'}</span>
           <h2 id="profile-review-title" className="mt-2 font-serif text-section-title font-semibold text-ink">{isCorrectionDraft ? 'Check your corrections before resubmitting' : 'Check your profile before submitting'}</h2>
-          <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
+          <p id="profile-review-description" className="mt-2 text-body leading-relaxed text-muted">This saved revision will be sent to the Wivaah team for review. While review is pending, you cannot edit or withdraw it. Submission does not make the profile public.</p>
           {isCorrectionDraft && <FeedbackMessage tone="info" className="mt-4">Previous review feedback: {profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}{genderGuidance}</FeedbackMessage>}
           <dl className="mt-6 grid gap-4 border-y border-outline py-5 sm:grid-cols-2">
             <div><dt className="text-caption text-muted">Display name</dt><dd className="mt-1 font-medium">{savedFields.displayName}</dd></div>

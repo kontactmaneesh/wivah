@@ -1,6 +1,6 @@
-# Wivah Documentation
+# Wivaah Documentation
 
-This folder contains the product and engineering documentation for Wivah. OpenSpec proposals and acceptance scenarios live in [`openspec/`](../openspec), with links back to the approved decisions in this folder.
+This folder contains the product and engineering documentation for Wivaah. OpenSpec proposals and acceptance scenarios live in [`openspec/`](../openspec), with links back to the approved decisions in this folder.
 
 ## Document structure
 
@@ -21,9 +21,9 @@ docs/
 ├── 04-api/
 │   └── ADD.md
 ├── 05-profile-specification/
-│   └── Wivah_Profile_Field_Specification_v1.0.md
+│   └── Wivaah_Profile_Field_Specification_v1.0.md
 ├── 06-privacy/
-│   └── Wivah_Privacy_Matrix_v1.2.md
+│   └── Wivaah_Privacy_Matrix_v1.2.md
 ├── 07-authentication/
 │   ├── Authentication_Decisions_v1.0.md
 │   └── Authentication_Session_Specification_v1.0.md
@@ -72,20 +72,20 @@ Keep this README and all affected core documents updated whenever a project deci
 
 ## Latest approved decision — Admin roles
 
-As of 2026-12-12, Wivah MVP uses only one admin role: `ADMIN`. `SUPER_ADMIN` and `SUPPORT_ADMIN` are excluded from the initial release. See `08-admin/Admin_Roles_and_Permissions_v1.0.md`.
+As of 2026-12-12, Wivaah MVP uses only one admin role: `ADMIN`. `SUPER_ADMIN` and `SUPPORT_ADMIN` are excluded from the initial release. See `08-admin/Admin_Roles_and_Permissions_v1.0.md`.
 
 
 
 ## Latest approved decision — Discovery approach
 
-As of 2026-12-13, Wivah MVP will support **both manual profile search and preference-based recommended matches**. Exact filters, matching/ranking logic, sorting and refresh behaviour remain open. All discovery responses must enforce approval, publication, privacy and access rules server-side. See `09-discovery/Discovery_and_Matching_Decisions_v1.0.md`.
+As of 2026-12-13, Wivaah MVP will support **both manual profile search and preference-based recommended matches**. Exact filters, matching/ranking logic, sorting and refresh behaviour remain open. All discovery responses must enforce approval, publication, privacy and access rules server-side. See `09-discovery/Discovery_and_Matching_Decisions_v1.0.md`.
 
 
 ## Latest approved discovery decisions — 2026-12-13
 
 - Manual search and automatic recommendations are both included in the MVP.
 - Catalogue/set-valued search filters support multiple selections. Values within one filter use OR semantics; separate filter categories use AND semantics.
-- Wivah MVP is India-only. Location data follows State/UT → District → Sub-district → Locality (with India as the sole enabled country); PIN code is separate.
+- Wivaah MVP is India-only. Location data follows State/UT → District → Sub-district → Locality (with India as the sole enabled country); PIN code is separate.
 - Sort options are Recommended, Recently Joined, Age: Low to High and Age: High to Low.
 - The exact recommendation ranking/scoring algorithm remains pending and must be specified separately.
 

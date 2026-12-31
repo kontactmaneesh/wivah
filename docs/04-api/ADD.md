@@ -1,4 +1,4 @@
-# Wivah — API Design Document (ADD)
+# Wivaah — API Design Document (ADD)
 
 **Document version:** 2.1
 **API style:** REST  
@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-Describe REST API conventions, authentication, authorization, major endpoint groups and critical workflow contracts for Wivah.
+Describe REST API conventions, authentication, authorization, major endpoint groups and critical workflow contracts for Wivaah.
 
 ## 2. API principles
 
@@ -160,7 +160,7 @@ Search must return only approved, published profiles that satisfy profile status
 
 ### Public guest access — approved 15 December 2026
 
-`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
+`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
 
 Implemented guest-search query parameters are:
 
@@ -186,7 +186,7 @@ Apply a filter only against a corresponding field that is visible in the public 
 
 Current implementation note (19 December 2026): `keyword` searches only profile revisions whose Career or Education section is explicitly set to `PUBLIC`; those sections default to registered-user visibility. Missing section overrides for Location and About Me use their documented public defaults. A non-public override suppresses that section. The endpoints do not expose creator/account data, workflow state, revision internals, DOB, or photos. They are read-only for both guest and pilot-member discovery.
 
-Shortlist and interest endpoints require an authenticated, eligible account. Messaging and contact exchange are not MVP endpoints. Contact details remain unavailable through public profile and search responses.
+Shortlist and interest endpoints require an authenticated, eligible account. Messaging remains outside MVP. Contact exchange is available only to the two participants after an accepted interest and the required participant consent. Contact details remain unavailable through public profile, search and interest list responses.
 
 ## 9. Interests and shortlists
 
@@ -200,6 +200,12 @@ Illustrative endpoint group:
 | POST | `/interests/:interestId/accept` | Accept interest |
 | POST | `/interests/:interestId/reject` | Reject interest |
 | POST | `/interests/:interestId/withdraw` | Withdraw sent interest |
+| GET | `/interests/preview/:profileId` | Preview target and current member's own contacts before sending |
+| GET | `/interests/:interestId/contact-preview` | Preview the current member's own contacts before accepting or consenting to a legacy interest |
+| POST | `/interests/:interestId/contact-consent` | Record or refresh the current participant's consent |
+| GET | `/interests/:interestId/contact-details` | Read the counterpart's contacts after acceptance and mutual consent |
+
+Contact preview and details responses use `Cache-Control: private, no-store`. The profile preview is bound to the current member, target profile, send action and contact values. The interest preview is bound to the current member, interest, accept/consent action and contact values. Send and accept requests must present the matching preview proof. Stale proofs fail with a generic conflict and require a fresh preview. Consent is ongoing per participant and accepted interest. Contact-details reads require an active session, direct participation, an accepted interest, both participant consents, and continued profile eligibility. Only current populated email and mobile fields are returned. Contact updates are reflected automatically. Contact-change notification delivery is specified separately in the [Notifications backlog](../../openspec/changes/contact-change-notifications/proposal.md). Unrelated members, delegates, pending/declined/withdrawn interests receive no contact values. Legacy interests require separate consent from both members.
 | POST | `/shortlists` | Add a profile to shortlist |
 | DELETE | `/shortlists/:profileId` | Remove a profile from shortlist |
 
@@ -603,7 +609,7 @@ Before endpoint coding, define exact DTO schemas, field constraints, sort/filter
 
 ## Profile DTO and validation alignment (proposed)
 
-The profile API is organised around the ten sections in `Wivah_Profile_Field_Specification_v1.0.md`. Draft save endpoints may accept incomplete data; submit endpoints validate all required and conditional fields on the server. The required submission fields proposed for MVP are `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode` and `city`. The server enforces the adult-only rule (18+), enum membership, maximum lengths, array limits, conditional `Other` descriptions and min/max consistency.
+The profile API is organised around the ten sections in `Wivaah_Profile_Field_Specification_v1.0.md`. Draft save endpoints may accept incomplete data; submit endpoints validate all required and conditional fields on the server. The required submission fields proposed for MVP are `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode` and `city`. The server enforces the adult-only rule (18+), enum membership, maximum lengths, array limits, conditional `Other` descriptions and min/max consistency.
 
 Recommended endpoint shape (align names with the existing endpoint inventory before implementation):
 
@@ -642,7 +648,7 @@ The privacy projection remains independently enforced. API DTO acceptance does n
 
 ## Approved privacy API decisions — 12 December 2026
 
-The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
+The authoritative MVP matrix is `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
 
 ## Historical registration and OTP contact rule — superseded 2026-12-17
 
@@ -662,7 +668,7 @@ Admin endpoints in the MVP require the `ADMIN` role and backend-enforced authori
 
 ## Approved decision — Profile discovery approach (2026-12-13)
 
-Wivah MVP will provide **both manual search and preference-based recommendations**:
+Wivaah MVP will provide **both manual search and preference-based recommendations**:
 
 - **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
 - **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
@@ -675,7 +681,7 @@ Wivah MVP will provide **both manual search and preference-based recommendations
 
 ## Approved decision — Search filters, location and sorting (2026-12-13)
 
-The following manual-search behaviours are approved for the Wivah MVP:
+The following manual-search behaviours are approved for the Wivaah MVP:
 
 - **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
 - **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
@@ -701,7 +707,7 @@ For the recommendation feed, exclude profiles viewed by the requesting user with
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
@@ -713,6 +719,16 @@ The Wivah MVP recommendation engine uses the previously approved weighted compat
 - The score communicates alignment with stated preferences. It must not be described as a prediction of relationship or marriage success.
 
 The previously approved category weights remain: age 20, location 15, religion/community 15, education 10, profession/career 10, mother tongue 10, lifestyle 10, family preferences 5, and height 5 (total 100).
+
+### Private partner preference settings
+
+Authenticated owners may read and replace private preference settings using `GET` and `PUT /api/v1/profiles/{profileId}/partner-preferences`. The PUT body contains `version`, `values`, and `modes`; each populated criterion must have a `REQUIRED` or `PREFERRED` mode. The server derives ownership from the session, applies the session CSRF and same-origin checks, and returns `Cache-Control: private, no-store`. A stale version returns 409. Existing height bounds are migrated as values without assigning a mode and do not affect matching until the owner selects one. Settings do not belong to a profile revision and do not change review status.
+
+Supported value keys are `age`, `location`, `religionCommunity`, `education`, `profession`, `motherTongue`, `lifestyle`, `familyPreferences`, and `height`. The API rejects unknown keys and modes without a corresponding populated value. Detailed per-category value validation is applied by the matching implementation before recommendations are enabled.
+
+Signed-in members may request `GET /api/v1/member/recommendations?page=1&pageSize=20` for a stable, bounded page of recommendations. The service rechecks active accounts, approved published profiles, saved settings, both directions of Required preferences, current profile and section access, shortlist entries, active interests, and 30-day view suppression on every request. Ranking uses the approved nine weights, omits inaccessible or missing comparisons, and returns only the existing member-safe profile summary with bounded preference-alignment details. Responses use `Cache-Control: private, no-store`; no settings, reverse requirements, exact birth dates, or exclusion diagnostics are returned.
+
+Successful authenticated opens of `GET /api/v1/member/profiles/{profileId}/summary` update the viewer-profile/candidate view timestamp. Other routes such as owner previews do not record a recommendation view. Entries at or before the 30-day cutoff are deleted as recommendations are read; manual discovery and saved lists do not consult this history.
 
 Implementation notes: the exact mathematical curve within each category, the freshness decay schedule, tie-breaking order, and cache invalidation key strategy are engineering details to be specified and tested during implementation. They must preserve the approved behaviours above. A missing value must never be silently converted into a negative match.
 
@@ -730,3 +746,12 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 - Resend webhook endpoint must verify the provider signature, deduplicate event IDs, tolerate out-of-order events and update internal delivery state.
 - Delivery failures must not activate accounts. Return a neutral retryable response without disclosing provider internals; apply existing OTP cooldown and rate limits.
 - Keep an adapter per delivery channel so provider-specific work does not own OTP generation or validation.
+
+Migration compatibility
+-----------------------
+
+Deploy the preference migration with draft writers paused. It imports the latest revision's nonempty height bounds into values.height with empty modes. Existing revisions stay readable. Rehearse with the isolated partner-preferences test. Use the adjacent rollback.sql only before new writes. After writes, disable the new endpoints and retain the tables until newer settings are reconciled with legacy clients.
+
+The owner draft accepts the optional structured facts listed in UpdateProfileDraft. Mother tongues use distinct codes with at most one primary. Religion and community must form a valid pair. The current local pilot uses a limited reference list in `apps/api/src/profiles/matching-fields.ts`. Production catalogue curation remains pending. Draft corrections copy these facts into the next revision. Moderators can inspect them in the pending detail view. Partner settings stay outside moderation. `registeredSections` replaces the opted-in set for religion/community, family and lifestyle on explicit edits. Omission preserves visibility and an empty array restores private access for those sections.
+
+Once PUT succeeds, the private settings record takes precedence even after clearing. Legacy draft height fields can update inactive imported bounds until the first independent replacement. Legacy writes carry no matching mode.

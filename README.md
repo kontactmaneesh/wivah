@@ -1,6 +1,6 @@
-# Wivah
+# Wivaah
 
-Wivah is a matrimonial profile and discovery platform. The MVP uses a React web app and a NestJS modular-monolith backend that exposes a REST API.
+Wivaah is a matrimonial profile and discovery platform. The MVP uses a React web app and a NestJS modular-monolith backend that exposes a REST API.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ The local addresses and ports are:
 
 | Service | Address | Port |
 |---|---|---:|
-| Wivah web app (public landing page) | <http://127.0.0.1:5173> | `5173` |
+| Wivaah web app (public landing page) | <http://127.0.0.1:5173> | `5173` |
 | NestJS API | <http://127.0.0.1:3000/api/v1> | `3000` |
 | API health check | <http://127.0.0.1:3000/api/v1/health> | `3000` |
 | PostgreSQL (local Docker container) | `127.0.0.1` | `5432` |
@@ -288,5 +288,5 @@ works without a global OpenSpec installation.
 
 The first pilot is the [interim password signup proposal](openspec/changes/interim-password-auth/proposal.md).
 Review the proposal, design, and acceptance scenarios, then resolve the open
-decisions before implementation. [Wivah's documentation](docs/README.md) remains
+decisions before implementation. [Wivaah's documentation](docs/README.md) remains
 the reference for approved project policy and implementation status.

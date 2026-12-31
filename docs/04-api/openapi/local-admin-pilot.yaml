@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Wivah local administrator and member review pilot
+  title: Wivaah local administrator and member review pilot
   version: 0.1.0
   description: Loopback-only development contract. Password-only admin access is not approved for deployment.
 servers:

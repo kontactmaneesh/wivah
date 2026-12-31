@@ -90,7 +90,7 @@ export function MemberLayout() {
   return <MemberContext.Provider value={value}><ShortlistProvider>
     <div className="app-shell min-h-screen bg-canvas text-ink">
       <header className="topbar topbar-pilot member-topbar">
-        <Link className="brand" to="/" aria-label="Wivah public homepage"><span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span><span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span></Link>
+        <Link className="brand" to="/" aria-label="Wivaah public homepage"><span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span><span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span></Link>
         <div className="topbar-actions">
           <details className="dashboard-account-menu"><summary className="account-button" aria-label={`Account menu for ${name}`}><span className="avatar-initials" aria-hidden="true">{initials || 'M'}</span><span className="account-copy"><strong>{name}</strong><small>Member account</small></span><span className="account-chevron" aria-hidden="true">⌄</span></summary><div className="dashboard-account-actions"><button type="button" disabled={signingOut} onClick={() => void handleSignOut(false)}>Sign out</button><button type="button" disabled={signingOut} onClick={() => void handleSignOut(true)}>Sign out on all devices</button></div></details>
           <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="member-navigation" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} /></button>
@@ -104,6 +104,7 @@ export function MemberLayout() {
             <NavLink to="/member/shortlisted" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Shortlisted</span></NavLink>
             <NavLink to="/member/interests" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Interests</span>{pendingInterestCount > 0 && <span className="nav-count" aria-label={`${pendingInterestCount} pending received interests`}>{pendingInterestCount}</span>}</NavLink>
             <NavLink to="/member/profiles" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>My Profile</span></NavLink>
+            <NavLink to="/member/partner-preferences" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="sliders" size={19} /><span>Partner Preferences</span></NavLink>
           </nav>
         </aside>
         <main className="dashboard-main member-main">

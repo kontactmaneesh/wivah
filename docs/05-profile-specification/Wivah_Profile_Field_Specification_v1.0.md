@@ -1,11 +1,11 @@
-# Wivah — Profile Field Specification
+# Wivaah — Profile Field Specification
 
 **Document:** Profile Field Specification  
 **Proposed version:** 1.0  
 **Applies to:** PRD, DDD and ADD  
 **Status:** Proposed implementation specification — owner approval required before database migrations
 
-> This specification expands the ten profile sections previously approved for Wivah. The product owner approved the profile-field decisions recorded in Section 15 on 12 December 2026. It does not claim these exact fields were present in the original PDFs. Fields marked optional should remain optional in the MVP unless product/legal review changes the decision.
+> This specification expands the ten profile sections previously approved for Wivaah. The product owner approved the profile-field decisions recorded in Section 15 on 12 December 2026. It does not claim these exact fields were present in the original PDFs. Fields marked optional should remain optional in the MVP unless product/legal review changes the decision.
 
 ## 1. Global rules
 

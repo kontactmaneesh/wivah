@@ -14,6 +14,7 @@ export function usePublicProfileSearch(
   page: number,
   beforeSearch?: (signal: AbortSignal) => Promise<void>,
   search = searchPublicProfiles,
+  enabled = true,
 ) {
   const [profiles, setProfiles] = useState<PublicProfileSummary[]>([]);
   const [meta, setMeta] = useState(EMPTY_META);
@@ -23,6 +24,7 @@ export function usePublicProfileSearch(
 
   useEffect(() => {
     const controller = new AbortController();
+    if (!enabled) { setIsLoading(false); setProfiles([]); setMeta({ ...EMPTY_META, page }); return () => controller.abort(); }
     setIsLoading(true);
     setError(null);
     setProfiles([]);
@@ -52,7 +54,7 @@ export function usePublicProfileSearch(
       });
 
     return () => controller.abort();
-  }, [filters, page, retryCount, beforeSearch, search]);
+  }, [filters, page, retryCount, beforeSearch, search, enabled]);
 
   return {
     profiles,

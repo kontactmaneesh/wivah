@@ -6,6 +6,13 @@ Help signed-in members complete a private profile in small, understandable secti
 
 ## Requirements
 
+### Requirement: Optional matching facts
+The editor SHALL support optional religion, community, mother tongues, diet, smoking, alcohol, family type and family values through reviewed revisions. Sensitive sections SHALL default to private and require explicit owner opt-in for registered access. Public projections SHALL omit these fields.
+
+#### Scenario: Owner edits sensitive facts
+- **WHEN** an owner saves a new draft containing these facts
+- **THEN** the published revision stays intact and the facts remain unavailable for matching until approved, published and visible to the evaluating member
+
 ### Requirement: My Profile has contextual section navigation
 The member's My Profile page SHALL group editable facts under Basic information, Physical details, Location, Education & career, About me, and Partner preferences. Section navigation SHALL appear only in My Profile, identify the selected section, and preserve the member's in-progress entries while switching sections. The top-level member navigation SHALL remain available.
 
@@ -20,6 +27,10 @@ The member's My Profile page SHALL group editable facts under Basic information,
 #### Scenario: Narrow or keyboard navigation
 - **WHEN** the owner uses a narrow viewport, enlarged text, or a keyboard to change sections
 - **THEN** every section and field remains reachable without horizontal page scrolling or lost focus indication
+
+#### Scenario: Open preferences from About me
+- **WHEN** the owner selects Partner preferences after About me
+- **THEN** the same editor as the sidebar opens with a return path that preserves unsaved profile fields and keeps the public draft independent
 
 ### Requirement: Required progress is distinct from optional detail
 The profile editor SHALL show completion of the six existing required facts and identify missing or invalid required information. Conditional gender and marital-status explanations SHALL retain their current validation. Optional physical, education, career, about-me, and partner-preference fields SHALL not reduce required-field progress or prevent submission when omitted.
@@ -37,11 +48,11 @@ The profile editor SHALL show completion of the six existing required facts and 
 - **THEN** the editor identifies that missing explanation and does not indicate submission readiness
 
 ### Requirement: Owner can save optional physical and partner-height details
-The owner SHALL be able to save an optional height in Physical details and optional preferred minimum and maximum heights in Partner preferences. Supplied values SHALL be positive whole-centimetre integers; this change SHALL NOT impose an unapproved product-specific upper bound. When both preference bounds are supplied, the maximum SHALL be at least the minimum. Partner preferences SHALL remain owner-only and SHALL not change discovery ranking in this change.
+The owner SHALL be able to save optional height in Physical details and optional preferred height bounds in Partner Preferences. Values SHALL be positive whole centimetres without a product-specific upper limit. Maximum SHALL be at least minimum when both are set. Partner preferences SHALL save independently of profile review, remain owner-only, and affect recommendations only after the owner selects Required or Preferred. Manual search ordering SHALL remain unchanged.
 
 #### Scenario: Save and return
 - **WHEN** an owner saves valid optional height details and returns after refresh or sign-in
-- **THEN** the same values appear in their editable draft without changing its private status or required completion count
+- **THEN** the same values appear in the respective owner controls without changing its private status or required completion count
 
 #### Scenario: Skip optional height details
 - **WHEN** an owner leaves height and both preferred-height bounds blank
@@ -58,6 +69,10 @@ The owner SHALL be able to save an optional height in Physical details and optio
 #### Scenario: Another viewer requests private preferences
 - **WHEN** a guest or another member requests a profile summary or candidate detail
 - **THEN** the owner's preferred-height values are absent from that response
+
+#### Scenario: Existing saved preference
+- **WHEN** an owner opens the editor with previously saved private height bounds
+- **THEN** the editor restores both bounds without choosing Required for them and asks them to confirm a mode before using those values for ranking
 
 ### Requirement: Owner can preview the saved member-visible profile
 My Profile SHALL provide a separate preview of the latest saved revision using only fields permitted for a signed-in member view. The preview SHALL identify that a private draft is not yet discoverable, and it SHALL hide contact details, exact birth date, and partner preferences. It SHALL not submit or publish the profile.

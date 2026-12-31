@@ -1,9 +1,9 @@
-# Wivah Repository Guidance
+# Wivaah Repository Guidance
 
 ## Product and MVP scope
 
-- Build only the approved Wivah MVP. Do not add Phase 2 or explicitly deferred capabilities without a product decision.
-- Wivah is an India-only matrimonial profile and discovery platform.
+- Build only the approved Wivaah MVP. Do not add Phase 2 or explicitly deferred capabilities without a product decision.
+- Wivaah is an India-only matrimonial profile and discovery platform.
 - The MVP includes email OTP authentication, profile drafts and revisions, guardian access and consent, admin review, private photo upload and moderation, manual search, preference-based recommendations, interests, shortlists, notifications, and audit history.
 - The current app uses email OTP. The approved interim target is email or mobile plus password, with OTP delivery for both channels planned for a later milestone.
 - Keep contact details private. Do not add a contact exchange flow unless the product owner explicitly brings it into MVP scope and defines its consent workflow.
@@ -17,8 +17,8 @@ Before changing product behavior, check the relevant specifications under `docs/
 - Architecture and repository decisions: `docs/02-architecture/SDAD.md`
 - Data model and persistence constraints: `docs/03-database/DDD.md`
 - REST API contract: `docs/04-api/ADD.md`
-- Profile fields: `docs/05-profile-specification/Wivah_Profile_Field_Specification_v1.0.md`
-- Privacy projections: `docs/06-privacy/Wivah_Privacy_Matrix_v1.2.md`
+- Profile fields: `docs/05-profile-specification/Wivaah_Profile_Field_Specification_v1.0.md`
+- Privacy projections: `docs/06-privacy/Wivaah_Privacy_Matrix_v1.2.md`
 - Authentication and sessions: `docs/07-authentication/Authentication_Session_Specification_v1.0.md`
 - Admin role and permissions: `docs/08-admin/Admin_Roles_and_Permissions_v1.0.md`
 - Discovery and matching: use the latest approved decision document and `docs/09-discovery/Recommendation_Behaviour_Specification_v1.0.md`.
