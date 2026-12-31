@@ -6,9 +6,9 @@ import { scrollToPageSection } from '../landing.utils';
 export function PublicHeader({ showSectionNavigation = false }: { showSectionNavigation?: boolean }) {
   return (
     <header className="public-header">
-      <Link className="brand" to="/" aria-label="Wivah home">
+      <Link className="brand" to="/" aria-label="Wivaah home">
         <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
-        <span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span>
+        <span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span>
       </Link>
       {showSectionNavigation && (
         <nav className="public-nav" aria-label="Main navigation">

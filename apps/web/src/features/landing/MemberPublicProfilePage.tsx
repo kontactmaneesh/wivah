@@ -146,7 +146,7 @@ export function MemberPublicProfilePage() {
 
   return <div className="member-summary-content"><Link className="detail-back-link" to={returnTo}><span aria-hidden="true">←</span> Back to profiles</Link><article className="detail-card">
     <div className="detail-profile-placeholder">{photoUrls.length ? <div className="detail-profile-gallery" role="group" aria-label={`${photoUrls.length} approved profile photos`}>{photoUrls.map((photo, index) => <img key={photo.id} className={index === 0 ? 'detail-profile-image' : 'detail-profile-gallery-photo'} src={photo.url} alt={`Approved profile photo ${index + 1} of ${photoUrls.length} for ${profile.displayName}`}/>)}</div> : <span aria-hidden="true">{profileInitials(profile.displayName)}</span>}<small>Approved profile summary</small></div>
-    <div className="detail-content"><span className="detail-kicker">Approved public profile summary</span><h1>{profile.displayName}, {profile.age}</h1><p className="profile-code">Wivah ID · {profile.profileCode}</p>{locationText && <p className="detail-location"><Icon name="pin" size={16}/>{locationText}</p>}{profile.headline && <p className="detail-headline">{profile.headline}</p>}{profile.aboutMe && <p className="detail-about">{profile.aboutMe}</p>}
+    <div className="detail-content"><span className="detail-kicker">Approved public profile summary</span><h1>{profile.displayName}, {profile.age}</h1><p className="profile-code">Wivaah ID · {profile.profileCode}</p>{locationText && <p className="detail-location"><Icon name="pin" size={16}/>{locationText}</p>}{profile.headline && <p className="detail-headline">{profile.headline}</p>}{profile.aboutMe && <p className="detail-about">{profile.aboutMe}</p>}
       <div className="detail-public-facts">{facts.map((fact) => <div key={fact.name}><span>{fact.name}</span><strong>{fact.value}</strong></div>)}</div><aside className="detail-privacy-note"><Icon name="help" size={17}/><p>This view contains only the profile’s public summary. Contact details are not shown.</p></aside>
       {shortlist.error && <div className="shortlist-feedback" role="alert">{shortlist.error}<button type="button" onClick={() => profileId && void shortlist.load([profileId])}>Try again</button></div>}
       {interestError && <div className="shortlist-feedback" role="alert">{interestError}</div>}
@@ -160,9 +160,9 @@ export function MemberPublicProfilePage() {
     </div></article>
     <dialog className="interest-confirm-dialog" ref={dialogRef} onCancel={(event) => { event.preventDefault(); closeInterestConfirmation(); }} aria-labelledby="interest-confirm-title">
       <h2 id="interest-confirm-title">Send interest to {profile.displayName}?</h2>
-      <p>{profile.displayName}, {profile.age} · Wivah ID {profile.profileCode}</p>
+      <p>{profile.displayName}, {profile.age} · Wivaah ID {profile.profileCode}</p>
       <h3>How they will see you</h3>
-      <p>{interestPreview?.senderPreview.displayName}, {interestPreview?.senderPreview.age} · Wivah ID {interestPreview?.senderPreview.profileCode}</p>
+      <p>{interestPreview?.senderPreview.displayName}, {interestPreview?.senderPreview.age} · Wivaah ID {interestPreview?.senderPreview.profileCode}</p>
       {!interestPreview?.senderPreview.photoIds?.length && <p>Your photo is private to this member. They will see your initials and permitted profile details.</p>}
       <p>If {profile.displayName} accepts, you both can see each other's current contact details. They will see:</p>
       <ul>{interestPreview?.ownContacts?.email && <li>Email · {interestPreview.ownContacts.email}</li>}{interestPreview?.ownContacts?.mobileNumber && <li>Mobile · {interestPreview.ownContacts.mobileNumber}</li>}{!interestPreview?.ownContacts?.email && !interestPreview?.ownContacts?.mobileNumber && <li>No email or mobile is currently saved.</li>}</ul>

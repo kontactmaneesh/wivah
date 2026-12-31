@@ -124,15 +124,15 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   return (
     <main className="public-message-page auth-entry-page">
       <section className="public-message-card auth-card" aria-labelledby="auth-heading">
-        <Link className="brand auth-brand" to="/" aria-label="Wivah home">
+        <Link className="brand auth-brand" to="/" aria-label="Wivaah home">
           <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
-          <span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span>
+          <span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span>
         </Link>
         <span className="detail-kicker">Member access</span>
         <h1 id="auth-heading">
           {step === 'code'
             ? localCode ? 'Enter the development code' : 'Check your email'
-            : isRegister ? 'Create your Wivah account' : 'Welcome back'}
+            : isRegister ? 'Create your Wivaah account' : 'Welcome back'}
         </h1>
         <p>
           {step === 'code'
@@ -209,7 +209,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
         )}
 
         <div className="auth-switch">
-          {isRegister ? 'Already registered?' : 'New to Wivah?'}{' '}
+          {isRegister ? 'Already registered?' : 'New to Wivaah?'}{' '}
           <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'Login' : 'Register free'}</Link>
         </div>
         <Link className="auth-home-link" to="/">Back to public homepage</Link>

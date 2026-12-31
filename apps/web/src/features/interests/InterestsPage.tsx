@@ -127,7 +127,7 @@ export function InterestsPage() {
       ? <div className="public-empty-state" role="status"><strong>{tab === 'received' ? 'No interests received yet' : 'No interests sent yet'}</strong><p>Discover approved profiles to express or respond to interest.</p><Link className="button button-primary" to="/member/discover">Discover Matches</Link></div>
       : <div className="interest-list">{entries.map((entry) => <article className="interest-card" key={entry.id}>
         {entry.unavailable || !entry.summary ? <><h2>Profile unavailable</h2><p>This profile is no longer available. Its details are hidden.</p></> : <>
-          <div><h2>{entry.summary.displayName}, {entry.summary.age}</h2><p>{[entry.summary.city, entry.summary.profession].filter(Boolean).join(' · ')}</p><p className="profile-code">Wivah ID · {entry.summary.profileCode}</p></div>
+          <div><h2>{entry.summary.displayName}, {entry.summary.age}</h2><p>{[entry.summary.city, entry.summary.profession].filter(Boolean).join(' · ')}</p><p className="profile-code">Wivaah ID · {entry.summary.profileCode}</p></div>
           <Link className="button button-outline" to={`/member/discover/${encodeURIComponent(entry.summary.id)}?returnTo=/member/interests?tab=${tab}`}>View profile</Link>
         </>}
         <p className="interest-date">{tab === 'received' ? 'Received' : 'Sent'} {new Date(entry.createdAt).toLocaleString()}</p>

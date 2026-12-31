@@ -1,11 +1,11 @@
-# Wivah Recommendation Behaviour Specification v1.0
+# Wivaah Recommendation Behaviour Specification v1.0
 
 **Status:** Approved for MVP  
 **Decision date:** 2026-12-13
 
 ## 1. Purpose
 
-Define deterministic, explainable recommendation behaviour for Wivah's Recommended Matches experience. Manual Discover search remains separate and is not suppressed by recommendation-view history.
+Define deterministic, explainable recommendation behaviour for Wivaah's Recommended Matches experience. Manual Discover search remains separate and is not suppressed by recommendation-view history.
 
 ## 2. Approved compatibility weights
 

@@ -1,4 +1,4 @@
-# Wivah Admin Roles and Permissions
+# Wivaah Admin Roles and Permissions
 
 **Specification:** v1.0  
 **Status:** Approved MVP decision  
@@ -6,7 +6,7 @@
 
 ## 1. Approved role model
 
-The initial Wivah release has one administrative role: `ADMIN`. There are no separate `SUPER_ADMIN` or `SUPPORT_ADMIN` roles in the MVP. This is a single role definition; it does not require the platform to have only one individual administrator account.
+The initial Wivaah release has one administrative role: `ADMIN`. There are no separate `SUPER_ADMIN` or `SUPPORT_ADMIN` roles in the MVP. This is a single role definition; it does not require the platform to have only one individual administrator account.
 
 ## 2. Admin responsibilities
 

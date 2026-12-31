@@ -1,14 +1,14 @@
-# Wivah — System Design & Architecture Document (SDAD)
+# Wivaah — System Design & Architecture Document (SDAD)
 
 **Document version:** 2.0
-**Product:** Wivah  
+**Product:** Wivaah
 **Status:** Updated working baseline; verify against original PDF before production architecture PDF
 
 > Reconstructed from project decisions available in the conversation. This is not a verbatim conversion of the original PDF.
 
 ## 1. Purpose
 
-Describe the proposed application architecture, technology choices, major modules, data flow, security boundaries, deployment approach and scaling strategy for Wivah.
+Describe the proposed application architecture, technology choices, major modules, data flow, security boundaries, deployment approach and scaling strategy for Wivaah.
 
 ## 2. Architecture decisions
 
@@ -200,7 +200,7 @@ wivah/
 
 ## 15. Public and member frontend
 
-The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. The shared member shell contains `/dashboard`, `/member/discover`, `/member/discover/:profileId`, and `/member/profiles`. Member discovery uses the same read-only public projection as guest browsing; the frontend session gate does not expand API visibility. Frontend route guards are for navigation only; the API enforces access and privacy. The landing and member pages follow the Wivah design system: primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration in the separate authentication experience; OTP is parked for the current flow and reserved for a future email/mobile verification milestone.
+The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. The shared member shell contains `/dashboard`, `/member/discover`, `/member/discover/:profileId`, and `/member/profiles`. Member discovery uses the same read-only public projection as guest browsing; the frontend session gate does not expand API visibility. Frontend route guards are for navigation only; the API enforces access and privacy. The landing and member pages follow the Wivaah design system: primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration in the separate authentication experience; OTP is parked for the current flow and reserved for a future email/mobile verification milestone.
 
 Shared typography, semantic color and control tokens, focus, reflow, and accessibility rules are maintained in [`UI_Design_System.md`](UI_Design_System.md). Frontend changes must follow that guide; its current all-route migration and verification status is tracked in `docs/IMPLEMENTATION_STATUS.md`.
 
@@ -309,7 +309,7 @@ The backend remains the authority for authorization and data access. The React a
 
 ## Profile data and privacy architecture alignment
 
-The profile domain follows a ten-section revision-scoped contract: Basic Information, Religion & Community, Location, Education, Career, Family Details, Lifestyle, Partner Preferences, About Me and Photos. Detailed field definitions are maintained in `Wivah_Profile_Field_Specification_v1.0.md`; they are proposed pending owner confirmation.
+The profile domain follows a ten-section revision-scoped contract: Basic Information, Religion & Community, Location, Education, Career, Family Details, Lifestyle, Partner Preferences, About Me and Photos. Detailed field definitions are maintained in `Wivaah_Profile_Field_Specification_v1.0.md`; they are proposed pending owner confirmation.
 
 The backend is the policy enforcement point. A shared authorization/projection layer must be used by search, profile details, shared links, recommendations and photo delivery. Public visibility never implies public access to every stored field. Contact information and exact addresses remain private by default; partner preferences and guardian/consent records are not exposed to other users.
 
@@ -319,11 +319,11 @@ Photo uploads use private R2 objects. The API issues constrained upload authoriz
 
 ## Approved profile-field implementation decisions — 12 December 2026
 
-The application must use the approved profile enums, optionality and data rules documented in `../05-profile-specification/Wivah_Profile_Field_Specification_v1.0.md`. India-only location and language catalogues follow the approved reference-data specification in `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`. reference data, not hard-coded UI-only lists. The initial India release enables INR only, while persisting ISO currency codes. Profile submission does not require photos; the publication eligibility check requires at least one approved photo on the published revision before public discovery. The matrimonial profile stores a display name only; account registration identity remains separate. Field-level privacy must be enforced through a shared backend projection/authorization layer and is not implied by these data-model decisions.
+The application must use the approved profile enums, optionality and data rules documented in `../05-profile-specification/Wivaah_Profile_Field_Specification_v1.0.md`. India-only location and language catalogues follow the approved reference-data specification in `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`. reference data, not hard-coded UI-only lists. The initial India release enables INR only, while persisting ISO currency codes. Profile submission does not require photos; the publication eligibility check requires at least one approved photo on the published revision before public discovery. The matrimonial profile stores a display name only; account registration identity remains separate. Field-level privacy must be enforced through a shared backend projection/authorization layer and is not implied by these data-model decisions.
 
 ## Approved privacy architecture decisions — 12 December 2026
 
-The approved MVP privacy matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
+The approved MVP privacy matrix is `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
 
 ## Authentication decision — interim password flow (2026-12-17)
 
@@ -343,7 +343,7 @@ The MVP has a single administrative role, `ADMIN`. Do not implement separate Sup
 
 ## Approved decision — Profile discovery approach (2026-12-13)
 
-Wivah MVP will provide **both manual search and preference-based recommendations**:
+Wivaah MVP will provide **both manual search and preference-based recommendations**:
 
 - **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
 - **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
@@ -356,7 +356,7 @@ Wivah MVP will provide **both manual search and preference-based recommendations
 
 ## Approved decision — Search filters, location and sorting (2026-12-13)
 
-The following manual-search behaviours are approved for the Wivah MVP:
+The following manual-search behaviours are approved for the Wivaah MVP:
 
 - **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
 - **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
@@ -380,7 +380,7 @@ Recommendation generation must exclude ineligible/private profiles, avoid recomm
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
@@ -402,7 +402,7 @@ This document is updated to include the approved Recommendation Behaviour v1.0 r
 
 ## Approved decision — India-only reference-data architecture (2026-12-13)
 
-Implement reference data as an internal domain/module in the modular monolith. Wivah owns immutable internal IDs; source codes and source metadata are stored separately. India-only administrative location data is imported through a controlled staging/reconciliation process, with LGD as the primary source direction subject to access/reuse verification. Wivah admins manage the other catalogues and approve user-submitted missing-value requests. Do not add GeoNames or international location feeds to MVP. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
+Implement reference data as an internal domain/module in the modular monolith. Wivaah owns immutable internal IDs; source codes and source metadata are stored separately. India-only administrative location data is imported through a controlled staging/reconciliation process, with LGD as the primary source direction subject to access/reuse verification. Wivaah admins manage the other catalogues and approve user-submitted missing-value requests. Do not add GeoNames or international location feeds to MVP. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
 
 
 ## Approved decision — MVP notification delivery architecture (2026-12-13)

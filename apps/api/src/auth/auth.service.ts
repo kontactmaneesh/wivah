@@ -14,6 +14,7 @@ import {
   UserStatus,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import brand from '../../../../packages/shared/src/brand.json';
 import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
@@ -307,9 +308,9 @@ export class AuthService {
     );
     const outbox = localCode ? undefined : this.outboxCipher.encrypt({
       to: input.email,
-      subject: 'Your Wivah verification code',
-      text: `Your Wivah verification code is ${code}. It expires in ${expiryMinutes} minutes. If you did not request this code, you can ignore this email.`,
-      html: `<p>Your Wivah verification code is <strong>${code}</strong>.</p><p>It expires in ${expiryMinutes} minutes. If you did not request this code, you can ignore this email.</p>`,
+      subject: `Your ${brand.name} verification code`,
+      text: `Your ${brand.name} verification code is ${code}. It expires in ${expiryMinutes} minutes. If you did not request this code, you can ignore this email.`,
+      html: `<p>Your ${brand.name} verification code is <strong>${code}</strong>.</p><p>It expires in ${expiryMinutes} minutes. If you did not request this code, you can ignore this email.</p>`,
     });
 
     await tx.otpChallenge.create({
@@ -378,8 +379,8 @@ export class AuthService {
     const expiryMinutes = Math.ceil(ttlMs / 60_000);
     const encryptedPayload = localCode ? undefined : this.outboxCipher.encrypt({
       to: input.email,
-      subject: 'Your Wivah verification code',
-      text: `Your Wivah verification code is ${code}. It expires in ${expiryMinutes} minutes.`,
+      subject: `Your ${brand.name} verification code`,
+      text: `Your ${brand.name} verification code is ${code}. It expires in ${expiryMinutes} minutes.`,
     });
 
     await tx.otpChallenge.create({

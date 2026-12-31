@@ -1,10 +1,10 @@
-# Wivah UI Design System
+# Wivaah UI Design System
 
 Status: approved implementation baseline, 2026-12-19. The shared UI migration is in progress; see [`IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md) and the [OpenSpec change checklist](../../openspec/changes/unify-ui-typography-accessibility/tasks.md) for page coverage and verification.
 
 ## Brand and type
 
-Keep the existing Wivah identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and warm cream surfaces. `apps/web/index.html` loads the two fonts; `apps/web/src/styles.css` defines their fallbacks and semantic `@theme` tokens. Browser-default root sizing stays at `100%` so browser text resizing continues to work.
+Keep the existing Wivaah identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and warm cream surfaces. `apps/web/index.html` loads the two fonts; `apps/web/src/styles.css` defines their fallbacks and semantic `@theme` tokens. Browser-default root sizing stays at `100%` so browser text resizing continues to work.
 
 | Role | CSS/Tailwind token | Default |
 |---|---|---|

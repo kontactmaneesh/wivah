@@ -68,9 +68,9 @@
 
 ## 2026-12-19 — Shared UI typography and accessibility baseline (APPROVED)
 
-- Preserve the Wivah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
+- Preserve the Wivaah visual identity: Playfair Display for display headings, Inter for interface text, burgundy primary actions, and cream surfaces.
 - Adopt the `unify-ui-typography-accessibility` OpenSpec proposal's shared type scale and semantic design tokens across all existing public, account, member, and preview pages.
-- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivah design standards, not claims about WCAG minimum font sizes.
+- Set product readability floors of 16 CSS px for body and form values, 14 px for labels and buttons, and 12 px for secondary information; use 1.5 minimum body line height. These are Wivaah design standards, not claims about WCAG minimum font sizes.
 - Use WCAG 2.2 AA relevant checks for text and non-text contrast, keyboard interaction, focus, labels/feedback, text resize/spacing, and reflow. Do not present this scoped verification as full-site certification.
 - Keep existing routes, authentication, privacy projections, demo labels, and deferred features unchanged. OTP remains parked.
 - Full implementation scope and acceptance scenarios: [`unify-ui-typography-accessibility`](../openspec/changes/unify-ui-typography-accessibility/proposal.md).
@@ -130,10 +130,10 @@
 
 ## 2026-12-13 — India-only reference data (Approved)
 
-- Wivah MVP scope is India-only; international location catalogues and GeoNames are out of scope.
+- Wivaah MVP scope is India-only; international location catalogues and GeoNames are out of scope.
 - Location hierarchy: India → State/UT → District → Sub-district → Locality; PIN code remains separate.
 - LGD selected as primary administrative-location source direction, subject to access/reuse verification.
-- Religion, community, education and profession are Wivah-managed; Census of India material is the starting language/mother-tongue reference and the catalogue is not limited to the 22 Scheduled Languages.
+- Religion, community, education and profession are Wivaah-managed; Census of India material is the starting language/mother-tongue reference and the catalogue is not limited to the 22 Scheduled Languages.
 - Admin-managed catalogues; users may submit missing-value requests. `Other` is available, but unreviewed free text is not a canonical structured value.
 - Optional hierarchies: Religion → Community → optional Sub-community; Education level → Qualification; Industry → Profession.
 - Full specification: `10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`.
@@ -174,7 +174,7 @@
 
 ## 2026-12-24 — Profile submission journey and phased implementation (APPROVED; FIRST SLICE IMPLEMENTED LOCALLY)
 
-- Preserve the reviewed Wivah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
+- Preserve the reviewed Wivaah visual direction and existing shared typography, color, spacing, and accessibility rules for the profile workflow.
 - Member journey: sign in → Dashboard → My Profile draft → review the submission preview → submit for review → see a pending-review status. Keep **Save draft** distinct from **Review & submit**; saving alone does not submit, approve, publish, or make a profile discoverable.
 - The review screen shows the submitted details and privacy notice before the member confirms. Submission uses the existing required-field and adult-eligibility rules; optional fields and photos are not required to submit.
 - The initial submission slice ended when the signed-in member's revision was safely recorded as pending approval and the member could read that status after refresh or sign-in. Admin decisions and member-only discovery were added in the local pilot recorded below.

@@ -1,4 +1,4 @@
-# Wivah — API Design Document (ADD)
+# Wivaah — API Design Document (ADD)
 
 **Document version:** 2.1
 **API style:** REST  
@@ -10,7 +10,7 @@
 
 ## 1. Purpose
 
-Describe REST API conventions, authentication, authorization, major endpoint groups and critical workflow contracts for Wivah.
+Describe REST API conventions, authentication, authorization, major endpoint groups and critical workflow contracts for Wivaah.
 
 ## 2. API principles
 
@@ -160,7 +160,7 @@ Search must return only approved, published profiles that satisfy profile status
 
 ### Public guest access — approved 15 December 2026
 
-`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
+`GET /profiles/search` and `GET /profiles/:profileId/public` support anonymous guest requests and signed-in read-only discovery. For every caller, both endpoints must return only approved, published, discovery-eligible profiles whose profile visibility is `PUBLIC`, whose creator account is `ACTIVE`, and must apply the public projection in `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. A profile detail request must not reveal fields or photos that are not in that projection. The member UI session gate is for navigation only; it does not expand the public API projection.
 
 Implemented guest-search query parameters are:
 
@@ -609,7 +609,7 @@ Before endpoint coding, define exact DTO schemas, field constraints, sort/filter
 
 ## Profile DTO and validation alignment (proposed)
 
-The profile API is organised around the ten sections in `Wivah_Profile_Field_Specification_v1.0.md`. Draft save endpoints may accept incomplete data; submit endpoints validate all required and conditional fields on the server. The required submission fields proposed for MVP are `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode` and `city`. The server enforces the adult-only rule (18+), enum membership, maximum lengths, array limits, conditional `Other` descriptions and min/max consistency.
+The profile API is organised around the ten sections in `Wivaah_Profile_Field_Specification_v1.0.md`. Draft save endpoints may accept incomplete data; submit endpoints validate all required and conditional fields on the server. The required submission fields proposed for MVP are `displayName`, `gender`, `dateOfBirth`, `maritalStatus`, `countryCode` and `city`. The server enforces the adult-only rule (18+), enum membership, maximum lengths, array limits, conditional `Other` descriptions and min/max consistency.
 
 Recommended endpoint shape (align names with the existing endpoint inventory before implementation):
 
@@ -648,7 +648,7 @@ The privacy projection remains independently enforced. API DTO acceptance does n
 
 ## Approved privacy API decisions — 12 December 2026
 
-The authoritative MVP matrix is `../06-privacy/Wivah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
+The authoritative MVP matrix is `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. API responses must apply profile presets and section-level overrides server-side. Public profile projections may include gender and marital status. Religion/community, family and lifestyle require owner opt-in for registered-user visibility and are not public. Public education/career fields are limited to highest qualification and broad profession/industry. Photo public-preview delivery requires per-photo opt-in plus moderation approval and returns only a derived preview through a short-lived authorized URL. Standard moderator DTOs expose calculated age and age-eligibility result, never exact DOB. Apply the same rules to search, profile details, recommendations, shared links, exports and photo endpoints.
 
 ## Historical registration and OTP contact rule — superseded 2026-12-17
 
@@ -668,7 +668,7 @@ Admin endpoints in the MVP require the `ADMIN` role and backend-enforced authori
 
 ## Approved decision — Profile discovery approach (2026-12-13)
 
-Wivah MVP will provide **both manual search and preference-based recommendations**:
+Wivaah MVP will provide **both manual search and preference-based recommendations**:
 
 - **Manual discovery:** users can browse/search eligible profiles using filters they choose at search time.
 - **Recommended matches:** the platform can present eligible profiles based on the partner preferences saved in the user's profile.
@@ -681,7 +681,7 @@ Wivah MVP will provide **both manual search and preference-based recommendations
 
 ## Approved decision — Search filters, location and sorting (2026-12-13)
 
-The following manual-search behaviours are approved for the Wivah MVP:
+The following manual-search behaviours are approved for the Wivaah MVP:
 
 - **Multi-select filters:** where a filter represents a catalogue or set of values (for example religion, community, education, profession, marital status, mother tongue, diet or employment status), users may select multiple values. Within one filter, selected values use OR semantics; different filter categories combine using AND semantics. Range filters such as age and height use minimum/maximum bounds.
 - **Hierarchical location:** location selection follows **Country → State → City**. State choices depend on the selected country, and city choices depend on the selected state. Country is the top-level location. The initial India release should use the supported country/state/city reference catalogue; location identifiers, not display labels, are used in API/database relationships.
@@ -707,7 +707,7 @@ For the recommendation feed, exclude profiles viewed by the requesting user with
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.

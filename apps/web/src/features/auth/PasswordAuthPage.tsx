@@ -56,12 +56,12 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
   return (
     <main className="public-message-page auth-entry-page">
       <section className="public-message-card auth-card" aria-labelledby="password-auth-title">
-        <Link className="brand auth-brand" to="/" aria-label="Wivah home">
+        <Link className="brand auth-brand" to="/" aria-label="Wivaah home">
           <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
-          <span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span>
+          <span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span>
         </Link>
         <span className="detail-kicker">Local test account</span>
-        <h1 id="password-auth-title">{isRegister ? 'Create your Wivah account' : 'Welcome back'}</h1>
+        <h1 id="password-auth-title">{isRegister ? 'Create your Wivaah account' : 'Welcome back'}</h1>
         <p>{isRegister ? 'Use a fictional email or mobile number to create a private test profile.' : 'Sign in with the email or mobile number and password you used to register.'}</p>
         <form className="auth-form" onSubmit={submit}>
           <fieldset className="flex flex-wrap gap-4" disabled={submitting}>
@@ -91,7 +91,7 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
           </ActionButton>
         </form>
         <div className="auth-switch">
-          {isRegister ? 'If you already have an account, ' : 'New to Wivah? '}
+          {isRegister ? 'If you already have an account, ' : 'New to Wivaah? '}
           <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'sign in' : 'Register'}</Link>
         </div>
         <Link className="auth-home-link" to="/">Back to public homepage</Link>

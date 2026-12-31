@@ -228,9 +228,9 @@ export function MockMemberProfilePage() {
   return (
     <div className="min-h-screen bg-[#faf7f2] text-[#332f30]">
       <header className="flex min-h-16 items-center justify-between border-b border-[#e6ddd3] bg-[#fffdfa] px-4 sm:px-8">
-        <Link className="flex items-center gap-3" to="/" aria-label="Wivah home">
+        <Link className="flex items-center gap-3" to="/" aria-label="Wivaah home">
           <span className="grid size-10 place-items-center rounded-full border border-[#eadcc8] bg-[#f9f3e8] text-[#70283f]"><Icon name="heart" size={18} /></span>
-          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivah</strong><small className="text-xs text-[#625d5e]">Curated Matrimony</small></span>
+          <span className="grid"><strong className="font-serif text-xl text-[#70283f]">Wivaah</strong><small className="text-xs text-[#625d5e]">Curated Matrimony</small></span>
         </Link>
         <Link className="min-w-0 max-w-full break-words text-sm font-medium text-[#70283f] hover:underline" to="/demo/dashboard">Back to dashboard</Link>
       </header>

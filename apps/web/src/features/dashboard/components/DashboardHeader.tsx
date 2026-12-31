@@ -28,9 +28,9 @@ export function DashboardHeader({ displayName, isDemoPreview, passwordPilot, onS
   );
   return (
     <header className={passwordPilot ? 'topbar topbar-pilot' : 'topbar'}>
-      <Link className="brand" to="/" aria-label="Wivah public homepage">
+      <Link className="brand" to="/" aria-label="Wivaah public homepage">
         <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
-        <span className="brand-copy"><strong>Wivah</strong><small>Curated Matrimony</small></span>
+        <span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span>
       </Link>
       {!passwordPilot && <label className="global-search">
         <Icon name="search" size={17} />

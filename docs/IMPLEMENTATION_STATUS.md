@@ -38,8 +38,8 @@ Messaging remains outside the agreed MVP. Admin profile review itself is impleme
 
 ## Implemented locally — member interests and contact exchange
 
-- Added stable Wivah profile codes, an interest history table, owner-authorized preview, send/respond/list/count endpoints, CSRF protection, a three-per-rolling-24-hour sending limit, and the 72-hour per-pair withdrawal cooldown. The unordered active-pair constraint is enforced by a PostgreSQL partial unique index.
-- Member discovery cards and detail pages show Wivah IDs. Send and accept preview the member’s exact current contacts. Accepted interest participants can view one another’s available email and mobile. Existing interests remain private until both participants opt in. Sent and Received show consent, waiting, unavailable, retry and contact detail states.
+- Added stable Wivaah profile codes, an interest history table, owner-authorized preview, send/respond/list/count endpoints, CSRF protection, a three-per-rolling-24-hour sending limit, and the 72-hour per-pair withdrawal cooldown. The unordered active-pair constraint is enforced by a PostgreSQL partial unique index.
+- Member discovery cards and detail pages show Wivaah IDs. Send and accept preview the member’s exact current contacts. Accepted interest participants can view one another’s available email and mobile. Existing interests remain private until both participants opt in. Sent and Received show consent, waiting, unavailable, retry and contact detail states.
 - Verification for this change: Prisma schema validation, API and web production builds, OpenAPI YAML parsing, strict OpenSpec validation, git diff --check, and the PostgreSQL shortlist/interest regression pass. Playwright passed the updated interest journey in desktop and mobile Chromium. API coverage checks email-only and mobile-only accounts, both fields, participant-only disclosure, pending privacy, legacy bilateral consent, idempotent and policy-versioned consent, stale previews, updated contact values, nonparticipant access, expired sessions, revoked visibility, and concurrent accept/withdraw.
 - Contact changes are read dynamically after consent. Notification delivery under active bilateral consent is specified in the separate [Notifications backlog](../openspec/changes/contact-change-notifications/proposal.md), including the requirement to omit actual contact values. It remains unimplemented. The contact consent migration is applied by the disposable PostgreSQL integration test, not to the persistent local database.
 - Blocking and impersonation reporting remain rollout decisions. Production admin MFA remains required. The current password pilot and the test database are local-only.
@@ -207,6 +207,12 @@ Messaging remains outside the agreed MVP. Admin profile review itself is impleme
 - Choose an SMS provider and define the future OTP use cases/channel policy for both email and mobile/SMS.
 
 ## Next steps
+
+Wivaah public branding · 2026-12-31 — Shared brand JSON feeds the Vite build and NestJS email templates. Synthetic payload tests cover normal and suppressed verification, and a mocked Resend request asserts the Wivaah display name and preserved mailbox. Production builds, 15 web UI tests, 2 email tests, all 26 desktop/mobile Playwright tests, strict OpenSpec validation and diff checks pass. Fixed Playwright setup to launch the compiled API at its actual Nest output path. Live sender verification remains deferred until email delivery is enabled.
+
+Wivaah auth error regression · 2026-12-31 — Added a focused UI test asserting an unavailable authentication API produces the user-facing Wivaah connection message. The web test suite now passes 16 tests.
+
+Wivaah public branding · 2026-12-31 — Updated current interface copy, metadata, verification templates, profile ID labels, API titles and product documentation. Production builds, UI tests and desktop/mobile Playwright journeys pass. Live sender display verification remains pending while email delivery is parked.
 
 1. Complete the browser and accessibility review for the locally implemented member correction and resubmission journey; update its OpenSpec checklist only for checks that pass.
 2. Continue through items 2–6 one at a time after verification. Photo moderation is its own milestone; OTP remains parked until its turn is agreed.

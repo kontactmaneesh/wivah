@@ -30,12 +30,17 @@ test('member interest exchange works across desktop and mobile layouts', async (
   const db = new Client({ connectionString: state.databaseUrl });
   await db.connect();
   const runId = randomUUID().slice(0, 6);
-  const arjunName = `Arjun ${runId}`;
+  const arjunName = `Arjun Wivah ${runId}`;
   const priyaName = `Priya ${runId}`;
   const arjun = await createMember(browser, arjunName, 'MAN');
   const page = await arjun.context.newPage();
   const priya = await createMember(browser, priyaName, 'WOMAN');
   try {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/');
+    await expect(page).toHaveTitle('Wivaah | Curated Matrimony');
+    await expect(page.getByRole('link', { name: 'Wivaah home' })).toBeVisible();
+    await expect(page.locator('.footer-brand')).toContainText('Curated Indian Matrimony');
     for (const member of [arjun, priya]) {
       const revision = (await db.query('SELECT id FROM profile_revisions WHERE "profileId"=$1 ORDER BY "revisionNumber" DESC LIMIT 1', [member.profileId])).rows[0].id;
       await db.query('UPDATE profile_revisions SET status=\'APPROVED\' WHERE id=$1', [revision]);
@@ -45,8 +50,10 @@ test('member interest exchange works across desktop and mobile layouts', async (
       }
     }
     test.setTimeout(90_000);
-  await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 844 });
     await page.goto('/member/discover?category=BRIDE');
+    await expect(page).toHaveTitle('Wivaah | Curated Matrimony');
+    await expect(page.getByRole('link', { name: 'Wivaah public homepage' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Discover Matches' })).toBeVisible();
     const browserPreview = page.waitForResponse((response) => response.url().includes(`/interests/preview/${priya.profileId}`));
     await page.locator('.public-profile-card').filter({ hasText: priyaName }).getByRole('link').click();
@@ -62,6 +69,7 @@ test('member interest exchange works across desktop and mobile layouts', async (
     await expect(dialog).toBeVisible();
     expect(await dialog.ariaSnapshot()).toContain('dialog');
     await expect(dialog).toContainText('Your photo is private to this member');
+    await expect(dialog).toContainText('Wivaah ID');
     await expect(dialog).toContainText('If Priya');
     await expect(dialog).toContainText(arjun.email);
     await page.keyboard.press('Escape');

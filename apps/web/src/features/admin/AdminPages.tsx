@@ -28,7 +28,7 @@ function AdminFrame({ children, authenticated = false }: { children: React.React
       <div className="mx-auto max-w-6xl">
         <header className="mb-8 flex items-center justify-between border-b border-outline pb-5">
           <Link to={authenticated ? '/admin/reviews' : '/admin/login'} className="font-serif text-section-title font-semibold text-primary">
-            Wivah · Admin review
+            Wivaah · Admin review
           </Link>
           {authenticated && <div className="flex gap-2"><Link className="button button-outline" to="/admin/photos">Photo queue</Link><button className="button button-outline" onClick={() => void adminApi.logout().finally(() => { window.location.href = '/admin/login'; })}>Sign out</button></div>}
         </header>

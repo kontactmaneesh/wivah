@@ -1,4 +1,4 @@
-# Wivah — Discovery and Matching Decisions
+# Wivaah — Discovery and Matching Decisions
 
 **Document version:** 1.2  
 **Status:** Manual discovery, filters, location hierarchy, sorting and initial recommendation rules approved; calibration details remain configurable  
@@ -6,7 +6,7 @@
 
 ## 1. Approved discovery experiences
 
-Wivah MVP supports both manual search and automatic recommended matches. Manual search gives users control over filters; recommendations use saved partner preferences. Both experiences return only eligible profiles and apply the same privacy and publication rules.
+Wivaah MVP supports both manual search and automatic recommended matches. Manual search gives users control over filters; recommendations use saved partner preferences. Both experiences return only eligible profiles and apply the same privacy and publication rules.
 
 ## 2. Manual search rules
 
@@ -91,7 +91,7 @@ PRD, SDAD, DDD and ADD must remain aligned with this specification. Matching is 
 
 **Status:** APPROVED
 
-The Wivah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
+The Wivaah MVP recommendation engine uses the previously approved weighted compatibility categories and applies these operational rules:
 
 - Calculate a normalised weighted score out of 100.
 - Exclude a candidate if they fail any preference the searching user has explicitly marked as mandatory.
