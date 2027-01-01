@@ -42,5 +42,5 @@ export class PasswordAuthController {
 }
 
 function clientInfo(request: Request) {
-  return { requestIp: normalizeIp(request.socket.remoteAddress) ?? 'unknown', userAgent: request.get('user-agent') };
+  return { requestIp: normalizeIp(request.ip ?? request.socket.remoteAddress) ?? 'unknown', userAgent: request.get('user-agent') };
 }

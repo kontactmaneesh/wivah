@@ -1,6 +1,6 @@
 # Wivaah — Product Requirements Document (PRD)
 
-**Document version:** 3.10
+**Document version:** 3.11
 **Product:** Wivaah
 **Repository:** `wivah`  
 **Status:** Updated working baseline; verify against original PDF before production PDF
@@ -41,7 +41,7 @@ A user may have access to more than one profile. A profile may have multiple aut
 - `SUSPENDED`
 - `DELETED`
 
-For the interim password flow, a successful password registration sets the account to `ACTIVE`; contact verification is stored separately and remains unverified. `PENDING_VERIFICATION` is not a synonym for an unverified email/mobile. Revisit account status transitions when future OTP purposes are approved.
+New members must verify email with a six-digit OTP (five-minute expiry) before setting a password and creating an active account. Signup proof is single-use and expires after ten minutes. Mobile remains optional and unverified; SMS is deferred. Returning members use email/password, with eligible existing mobile/password access retained. Password recovery uses verified-email OTP and revokes existing sessions. Authenticated members may add and verify email on their account. See Authentication Decisions v1.1 and Session Specification v1.1.
 
 ### Profile statuses
 
@@ -82,8 +82,8 @@ Access statuses:
 
 1. User starts registration with one identifier: email address or mobile number.
 2. New users continue to account setup and choose a password; returning users can go to login.
-3. For the interim no-OTP flow, password registration activates the account and starts a secure server-side session. The supplied contact remains unverified.
-4. User signs in with the same identifier and password. Contact verification by OTP is parked for a later milestone.
+3. New members verify email OTP, then create a password and required profile basics; the API activates the verified account and creates a secure server-side session.
+4. Returning members sign in with email/password; eligible legacy mobile/password access remains. Recovery requires verified-email OTP.
 
 ### 5.2 Create and submit a profile
 
@@ -122,8 +122,12 @@ Access statuses:
 
 ### Authentication and accounts
 
-- Register, sign in and sign out.
-- Verify contact details using the configured verification method.
+- Require verified email OTP before new member registration completes.
+- Sign in returning members with email and password; preserve eligible legacy mobile/password access.
+- Recover passwords through verified email OTP, then require a fresh login.
+- Allow signed-in members to add and verify an email on their existing account.
+- Keep mobile optional and unverified until SMS OTP is approved and implemented.
+- Preserve existing member accounts, sessions, private drafts, sharing and consent.
 - Maintain secure sessions.
 - Support account suspension and deletion workflows.
 - Enforce role and account status checks.
@@ -336,11 +340,11 @@ The following is the MVP default visibility policy. A user's visibility setting 
 
 The exact field-level response DTOs must enforce these rules. Hiding a field in the UI is not sufficient. Shared profile links must obey the same access rules.
 
-## C. Registration and verification
+## C. Registration and verification — current decision 2026-12-31
 
-The interim no-OTP flow starts by collecting exactly one identifier: email address or mobile number. If registration can proceed, the next account-setup step collects full name, password and user type (Bride, Groom or Parent/Guardian). The account may be used after password registration, but the supplied identifier remains unverified. Do not use an unverified identifier for password recovery or represent it as proof of contact ownership. Offer a neutral login prompt; do not expose a public contact-existence lookup. Password recovery before OTP support is available remains an open decision.
+New registration requires a normalized email address and successful verification of a six-digit OTP that expires in five minutes. Verification issues a single-use signup proof valid for ten minutes; verification alone creates no account or session. Completion consumes the proof atomically with password, verified member account, private draft and session creation. Mobile is optional and remains unverified. Passwords have 10–128 NFC-normalized Unicode code points, allow spaces and have no character-class requirements. Returning members use email/password, with eligible existing mobile/password access preserved. Password recovery uses verified-email OTP and revokes existing sessions. Keep neutral responses and do not disclose contact existence.
 
-OTP is parked for the current registration/login flow. A later milestone must support OTP delivery to both email and mobile/SMS for contact verification and other approved uses. Resend remains the selected email provider; an SMS provider and the specific OTP use cases are not yet decided. Government identity-document verification is not part of the initial MVP; it may be considered separately after privacy and operational review.
+Authenticated members may add and verify an email on the original account after rechecking their password. SMS OTP is deferred; mobile cannot substitute for email verification or password recovery. A locked-out legacy member without verified email receives no authentication bypass; support must independently verify identity before any authorized account change. Government identity-document verification remains outside this authentication change.
 
 ## D. Guardian workflow
 
@@ -472,7 +476,7 @@ The submission-required profile fields remain `displayName`, `gender`, `dateOfBi
 
 The MVP privacy policy is approved and maintained in `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. Public profiles may show gender and marital status. Owners use profile presets plus section-level overrides. Religion/community, family and lifestyle are hidden from registered users unless the owner opts each section in; these sections are not public in the MVP. Public photo previews require per-photo owner opt-in and moderation approval. Public education/career previews are limited to highest qualification and broad profession/industry; institution, graduation year, employer, income and detailed work location remain hidden. Standard moderators receive calculated age and age-eligibility result, not exact DOB. All read paths must enforce the same server-side projection.
 
-## Authentication decision — interim no-OTP registration (2026-12-17)
+## Authentication decision — interim no-OTP registration (2026-12-17; superseded 2026-12-31)
 
 The first registration step accepts either an email address or a mobile number, followed by password account setup for new users. Existing users sign in with their identifier and password. No OTP is sent or required during this interim flow. Contacts are marked unverified; unverified contacts cannot be used for password recovery or treated as proof of contact ownership. Do not expose contact existence; use a neutral prompt to log in. This supersedes the earlier OTP-required activation rule for the interim flow.
 
@@ -558,9 +562,9 @@ Wivaah MVP is India-only. International location catalogues and GeoNames integra
 Religion, community, education and profession catalogues are Wivaah-managed and admin-maintained. Mother-tongue/language starts from Census of India reference material and is not restricted to the 22 Scheduled Languages. Users can choose `Other` and request missing values; unreviewed free text is not a canonical searchable/matchable value. See `../10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md` for ownership, import, lifecycle and verification requirements.
 
 
-## Future OTP requirement (2026-12-17)
+## Deferred SMS OTP requirement (approved scope boundary, 2026-12-31)
 
-After the interim password flow, Wivaah must provide OTP delivery to email and mobile/SMS. Resend is selected for email; the SMS provider, OTP use cases, channel choice/fallback rules and delivery operations remain pending. Do not enable mobile OTP until the provider and India DLT requirements are approved. See `../07-authentication/Authentication_Session_Specification_v1.0.md`.
+Email OTP is required for registration, recovery, enrollment and authenticated email addition. SMS and mobile verification remain deferred; do not enable mobile OTP until an SMS provider and India DLT requirements are approved. See `../07-authentication/Authentication_Session_Specification_v1.1.md`.
 
 
 ### Photo operations (MVP)

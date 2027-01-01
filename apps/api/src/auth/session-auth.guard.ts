@@ -50,10 +50,11 @@ export class SessionAuthGuard implements CanActivate {
       select: {
         id: true,
         method: true,
+        credentialVersion: true,
         status: true,
         idleExpiresAt: true,
         absoluteExpiresAt: true,
-        user: { select: { id: true, status: true, emailVerifiedAt: true, roles: { select: { role: true } } } },
+        user: { select: { id: true, status: true, emailVerifiedAt: true, credentialVersion: true, roles: { select: { role: true } } } },
       },
     });
 
@@ -63,6 +64,7 @@ export class SessionAuthGuard implements CanActivate {
       session.idleExpiresAt <= now ||
       session.absoluteExpiresAt <= now ||
       session.user.status !== UserStatus.ACTIVE ||
+      session.credentialVersion !== session.user.credentialVersion ||
       (session.method === SessionMethod.EMAIL_OTP && session.user.emailVerifiedAt === null)
     ) {
       if (session?.status === SessionStatus.ACTIVE) {
@@ -72,6 +74,13 @@ export class SessionAuthGuard implements CanActivate {
         });
       }
       throw new UnauthorizedException('Authentication required');
+    }
+
+    if (session.method === SessionMethod.PASSWORD) {
+      const roles = session.user.roles.map(({ role }) => role);
+      if (!roles.includes(UserRoleName.MEMBER) || roles.includes(UserRoleName.ADMIN)) {
+        throw new ForbiddenException('This action is unavailable to this account');
+      }
     }
 
     if (session.method === SessionMethod.PASSWORD_PILOT) {

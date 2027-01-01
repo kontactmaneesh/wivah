@@ -17,19 +17,23 @@ export class PasswordRateLimitError extends HttpException {
 export class PasswordRateLimitService {
   constructor(private readonly prisma: PrismaService, private readonly config: ConfigService) {}
 
-  async consume(operation: PasswordAuthOperation, identifier: string, ip: string) {
-    const key = this.config.get<string>('PASSWORD_PILOT_RATE_LIMIT_SECRET');
+  async consume(operation: PasswordAuthOperation, identifier: string, ip: string, legacyPilot = false) {
+    const configuredKey = this.config.get<string>('PASSWORD_AUTH_RATE_LIMIT_SECRET');
+    const pilotKey = this.config.get<string>('PASSWORD_PILOT_RATE_LIMIT_SECRET');
+    const key = legacyPilot ? pilotKey : process.env.NODE_ENV === 'production' ? configuredKey : configuredKey ?? pilotKey;
     if (!key || Buffer.byteLength(key) < 32) {
       throw new ServiceUnavailableException('The local password pilot is not configured');
     }
-    const identifierKey = createHmac('sha256', key).update(`contact:${identifier}`).digest('hex');
-    const ipKey = createHmac('sha256', key).update(`ip:${ip}`).digest('hex');
+    const scope = legacyPilot ? 'pilot' : 'member';
+    const identifierKey = createHmac('sha256', key).update(`password:${scope}:contact:${identifier}`).digest('hex');
+    const ipKey = createHmac('sha256', key).update(`password:${scope}:ip:${ip}`).digest('hex');
     const isRegister = operation === PasswordAuthOperation.REGISTER;
-    const perIdentifier = this.limit(`PASSWORD_PILOT_${operation}_PER_IDENTIFIER`, isRegister ? 5 : 10);
-    const perIp = this.limit(`PASSWORD_PILOT_${operation}_PER_IP`, isRegister ? 20 : 50);
+    const prefix = legacyPilot ? 'PASSWORD_PILOT' : 'PASSWORD_AUTH';
+    const perIdentifier = this.limit(`${prefix}_${operation}_PER_IDENTIFIER`, isRegister ? 5 : 10);
+    const perIp = this.limit(`${prefix}_${operation}_PER_IP`, isRegister ? 20 : 50);
 
     const retryAfter = await this.prisma.$transaction(async (tx) => {
-      const keys = [`password:${operation}:id:${identifierKey}`, `password:${operation}:ip:${ipKey}`].sort();
+      const keys = [`password:${scope}:${operation}:id:${identifierKey}`, `password:${scope}:${operation}:ip:${ipKey}`].sort();
       for (const lock of keys) await acquireAdvisoryTransactionLock(tx, lock);
 
       const now = new Date();

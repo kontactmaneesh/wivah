@@ -1,4 +1,16 @@
 
+## 2026-12-31 — Verified email registration and member password access (APPROVED)
+
+- New member registration requires a six-digit email OTP with a five-minute expiry. Successful verification grants a single-use signup proof that expires after ten minutes. Password creation follows email verification. Mobile remains optional and SMS verification is deferred.
+- New password creation, enrollment and reset use 10–128 Unicode code points after NFC normalization. No uppercase, number or symbol classes are required. This is an approved MVP trade-off against the 15-character single-factor recommendation, supported by Argon2id hashing, common-password checks and server-side throttling. Review the minimum before a broader launch.
+- Returning members use email and password. Password recovery requires a verified email OTP and a single-use proof expiring after ten minutes. Recovery never creates a session. Successful reset revokes prior sessions.
+- Authenticated members may add and verify their email on the original account. Preserve existing IDs, credentials, sessions, profiles, roles, verification evidence, visibility and consent. Do not auto-merge accounts or promote unverified contacts.
+- Failed OTP verification is limited to ten attempts per normalized email and fifty per client IP in a rolling fifteen-minute window. Both limits are configurable and shared across challenges. Resending does not reset either budget.
+- Locked-out legacy members without verified email receive no authentication bypass. Support must establish identity through an independently approved procedure before changing account access or contact details. No support procedure may rely on an unverified contact or expose private member data.
+- Keep the React frontend, NestJS modular monolith, Prisma/PostgreSQL, Resend and Vercel architecture. No paid plan upgrade, SMS provider or separate authentication service is approved.
+- This decision supersedes the 2026-12-13 OTP-only and 2026-12-17 interim password signup/login decisions for new registrations and supported member access. It does not authorize Phase 4 or Phase 5 deployment work.
+- Recorded from the owner's explicit approval during implementation of OpenSpec change `require-email-otp-registration`. See the change proposal and design for implementation details and release gates.
+
 ## 2026-12-29 — Express interest pilot limits (APPROVED)
 
 - Only active profile owners may send or respond to interests for their own approved, mutually visible profiles.

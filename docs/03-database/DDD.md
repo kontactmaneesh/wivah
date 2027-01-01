@@ -1,6 +1,6 @@
 # Wivaah — Database Design Document (DDD)
 
-**Document version:** 1.9
+**Document version:** 2.0
 **Database:** PostgreSQL  
 **ORM:** Prisma  
 **Status:** Updated working baseline; verify against original PDF before production database PDF
@@ -88,6 +88,10 @@ The migration preserves existing identifiers and verification dates. Before appl
 
 `password_auth_attempts` stores keyed digests of the submitted identifier and client IP, with the operation and attempt time. Expired rows are removed as new attempts are recorded. To roll the pilot back locally, disable `LOCAL_PASSWORD_AUTH_ENABLED` and keep the schema and account data. Re-enable it to use the stored password accounts again.
 
+### Verified member authentication migration — 2026-12-31
+
+Migration `20261231150000_member_auth_proofs` adds the `PASSWORD` session method, enrollment/email-change OTP purposes, password-operation values, per-user and per-session credential versions, hashed single-use authentication proofs and keyed cross-challenge OTP failure rows. Signup, enrollment, recovery and email-change proofs expire after ten minutes. Failed-verification rows use keyed email/IP digests and have window lookup indexes. Existing user IDs, password hashes, roles, profile drafts, consent and existing session methods are preserved. Password recovery increments the credential version, revokes active sessions and queues a password-change notice through the encrypted email outbox.
+
 ### Inspecting local database records
 
 For local development, use Prisma Studio rather than the Docker Desktop Images
@@ -138,7 +142,7 @@ retention decision.
 
 ### `email_deliveries`
 
-Stores one logical Resend delivery per OTP challenge, including an idempotency
+Stores one logical Resend delivery per OTP challenge or account security notice, including an idempotency
 key, provider message ID, delivery state, retry counters/schedule, error
 category, and lifecycle timestamps. If the worker needs to retry an email after
 a process restart, its payload must be encrypted by the application before it
@@ -146,7 +150,7 @@ is persisted in `encryptedPayload`; the encryption key stays outside the
 database and is versioned with `payloadKeyVersion`. Never store OTP content in
 plaintext or delivery logs.
 
-`SENDING` is an internal outbox-worker claim state. `SUPPRESSED` marks a
+`challenge_id` is nullable for non-OTP security messages, such as the password-reset notice. `SENDING` is an internal outbox-worker claim state. `SUPPRESSED` marks a
 deliberately non-deliverable record used to keep OTP request responses neutral;
 neither state represents provider delivery.
 

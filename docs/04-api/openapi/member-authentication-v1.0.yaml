@@ -1,0 +1,315 @@
+openapi: 3.1.0
+info:
+  title: Wivaah Member Authentication API
+  version: 1.0.0
+  description: >-
+    Member registration and authentication contract, including internal Phase 4
+    outbox operations. Proofs are delivered
+    only in the scoped HttpOnly wivah_auth_proof cookie. Session secrets are
+    delivered only in the HttpOnly wivah_session cookie. Codes expire in five
+    minutes; proofs expire in ten minutes and are single use. Verification is
+    limited to five guesses per challenge, ten failures per email and fifty per
+    IP in rolling fifteen-minute windows. Resend cooldown is sixty seconds;
+    sends are limited to five per email and twenty per IP per hour. Resending
+    never resets failed-verification windows. Legacy /auth/register and
+    /auth/login remain local password-pilot routes and are not hosted member
+    registration endpoints. Old OTP session-issuing LOGIN verification is
+    retired. Enrollment is the approved migration path for eligible verified
+    legacy members without a password.
+servers:
+  - url: /api/v1
+tags:
+  - name: Member authentication
+paths:
+  /auth/session:
+    get:
+      tags: [Member authentication]
+      summary: Read current authentication state
+      security: [{session: []}]
+      responses: {'200': {description: Session is active.}, '401': {description: No valid session.}}
+  /auth/csrf:
+    get:
+      tags: [Member authentication]
+      summary: Obtain the CSRF token for session-authenticated writes
+      security: [{session: []}]
+      responses: {'200': {description: Sets readable wivah_csrf cookie and returns the matching token.}}
+  /auth/logout:
+    post:
+      tags: [Member authentication]
+      summary: Revoke the current session
+      security: [{session: [], csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'204': {description: Current session revoked and cookies cleared.}}
+  /auth/logout-all:
+    post:
+      tags: [Member authentication]
+      summary: Revoke all sessions for the current member
+      security: [{session: [], csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses: {'204': {description: All active sessions revoked and cookies cleared.}}
+  /auth/otp/request:
+    post:
+      tags: [Member authentication]
+      summary: Request a purpose-bound email OTP
+      description: Returns a neutral 202 response regardless of account eligibility. Requires exact allowed Origin.
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpRequest'}
+      responses:
+        '202': {$ref: '#/components/responses/NeutralAccepted'}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/otp/resend:
+    post:
+      tags: [Member authentication]
+      summary: Resend an email OTP
+      description: Resending does not clear the cross-challenge failed-verification budgets.
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpRequest'}
+      responses:
+        '202': {$ref: '#/components/responses/NeutralAccepted'}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/otp/verify:
+    post:
+      tags: [Member authentication]
+      summary: Verify a code and issue a restricted proof
+      description: A successful response sets wivah_auth_proof; it never creates an account or session. LOGIN purpose is retired.
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpVerify'}
+      responses:
+        '200':
+          description: Code verified; restricted proof cookie set.
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+              description: HttpOnly, SameSite=Lax, Secure in production, Path=/api/v1/auth, Max-Age=600.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Verified'}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/member/register:
+    post:
+      tags: [Member authentication]
+      summary: Complete verified email registration
+      security: [{signupProof: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Registration'}
+      responses:
+        '201':
+          description: Verified member and private draft created; session cookie set atomically.
+          headers: {Set-Cookie: {schema: {type: string}, description: HttpOnly wivah_session cookie.}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Authenticated'}}}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '401': {description: Missing, expired, consumed or mismatched signup proof.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/member/login:
+    post:
+      tags: [Member authentication]
+      summary: Sign in an existing member
+      description: Email/password is the current path. Eligible legacy mobile/password access is retained. Generic errors do not disclose account status.
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Login'}
+      responses:
+        '200':
+          description: Authenticated; session cookie set.
+          headers: {Set-Cookie: {schema: {type: string}, description: HttpOnly wivah_session cookie.}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Authenticated'}}}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '401': {description: Generic invalid credentials response.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/member/enroll:
+    post:
+      tags: [Member authentication]
+      summary: Set a password for an eligible verified legacy account
+      security: [{enrollmentProof: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewPassword'}}}}
+      responses:
+        '200': {description: Password set; proof consumed. Normal login is required.}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '401': {description: Invalid, expired, consumed or ineligible enrollment proof.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /auth/member/recover:
+    post:
+      tags: [Member authentication]
+      summary: Reset a password from verified email proof
+      security: [{recoveryProof: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NewPassword'}}}}
+      responses:
+        '200': {description: Password reset, active sessions revoked and security notice queued. Normal login is required.}
+        '400': {$ref: '#/components/responses/InvalidRequest'}
+        '401': {description: Invalid, expired, consumed or ineligible recovery proof.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /auth/member/email/request:
+    post:
+      tags: [Member authentication]
+      summary: Start adding an email to the signed-in account
+      security: [{session: [], csrf: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EmailAddition'}}}
+      responses:
+        '202': {$ref: '#/components/responses/NeutralAccepted'}
+        '401': {description: Current password or session is invalid.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/member/email/confirm:
+    post:
+      tags: [Member authentication]
+      summary: Confirm signed-in email addition
+      security: [{session: [], csrf: [], emailChangeProof: []}]
+      parameters: [{$ref: '#/components/parameters/Origin'}]
+      responses:
+        '200': {description: Email address verified and bound to the authenticated account.}
+        '401': {description: Session or account-bound proof is invalid or expired.}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {description: Address is no longer available.}
+  /webhooks/resend:
+    post:
+      operationId: receiveResendWebhook
+      summary: Verify and record a Resend delivery event
+      description: The API verifies the original raw request body with the configured Svix signing secret. Provider events update delivery evidence only and never verify an email address or create a session.
+      parameters:
+        - {name: svix-id, in: header, required: true, schema: {type: string, maxLength: 255}}
+        - {name: svix-timestamp, in: header, required: true, schema: {type: string}}
+        - {name: svix-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, data]
+              properties:
+                type: {type: string, maxLength: 64}
+                data:
+                  type: object
+                  required: [email_id]
+                  properties: {email_id: {type: string, minLength: 1}}
+              additionalProperties: true
+      responses:
+        '201': {description: Event durably recorded or identified as a duplicate.}
+        '400': {description: Missing headers, invalid payload, stale timestamp or invalid signature.}
+        '503': {description: Webhook signing secret is not configured.}
+  /internal/email-outbox/sweep:
+    post:
+      operationId: sweepEmailOutbox
+      summary: Run one bounded durable email outbox sweep
+      security: [{outboxSweep: []}]
+      responses:
+        '201': {description: Sweep counts, queue age, delivery states and heartbeat.}
+        '403': {description: Scheduler credential is missing or invalid.}
+        '503': {description: Sweep secret is not configured.}
+  /internal/email-outbox/status:
+    get:
+      operationId: getEmailOutboxStatus
+      summary: Read aggregate email delivery and sweep heartbeat metrics
+      security: [{outboxSweep: []}]
+      responses:
+        '200': {description: Aggregate delivery states, complaints and heartbeat timestamps.}
+        '403': {description: Scheduler credential is missing or invalid.}
+        '503': {description: Sweep secret is not configured.}
+components:
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema: {type: string, format: uri}
+      description: Must exactly match configured WEB_ORIGIN.
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: wivah_session}
+    signupProof: {type: apiKey, in: cookie, name: wivah_auth_proof, description: Purpose must be SIGNUP; 10-minute single-use proof.}
+    enrollmentProof: {type: apiKey, in: cookie, name: wivah_auth_proof, description: Purpose must be ENROLLMENT; 10-minute single-use proof.}
+    recoveryProof: {type: apiKey, in: cookie, name: wivah_auth_proof, description: Purpose must be RECOVERY; 10-minute single-use proof.}
+    emailChangeProof: {type: apiKey, in: cookie, name: wivah_auth_proof, description: Account and email bound; 10-minute single-use proof.}
+    csrf: {type: apiKey, in: header, name: X-CSRF-Token, description: Must match the wivah_csrf cookie.}
+    outboxSweep: {type: http, scheme: bearer, description: Server-only EMAIL_OUTBOX_SWEEP_SECRET.}
+  schemas:
+    OtpRequest:
+      type: object
+      required: [email, purpose]
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        purpose: {type: string, enum: [REGISTRATION, RECOVERY, ENROLLMENT], description: Email addition is requested only through the authenticated member route. LOGIN and EMAIL_CHANGE are not accepted here.}
+    OtpVerify:
+      allOf:
+        - {$ref: '#/components/schemas/OtpRequest'}
+        - type: object
+          required: [code]
+          properties: {code: {type: string, pattern: '^[0-9]{6}$'}}
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [email, password, signupProfile]
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        password: {$ref: '#/components/schemas/PasswordValue'}
+        mobileNumber: {type: string, maxLength: 40, description: Optional; no SMS verification.}
+        signupProfile: {type: object, required: [displayName, gender, dateOfBirth]}
+    Login:
+      type: object
+      required: [password]
+      oneOf:
+        - required: [email]
+          not: {required: [mobileNumber]}
+        - required: [mobileNumber]
+          not: {required: [email]}
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        mobileNumber: {type: string, maxLength: 40, description: Legacy accounts only.}
+        password: {type: string, maxLength: 512, format: password}
+    NewPassword:
+      type: object
+      required: [password]
+      properties:
+        password: {$ref: '#/components/schemas/PasswordValue'}
+    PasswordValue:
+      type: string
+      minLength: 10
+      maxLength: 512
+      format: password
+      description: 10–128 NFC-normalized Unicode code points; no mandatory character classes; common-password screening.
+    EmailAddition:
+      type: object
+      required: [email, currentPassword]
+      properties:
+        email: {type: string, format: email, maxLength: 320}
+        currentPassword: {type: string, maxLength: 512, format: password}
+    Verified: {type: object, properties: {data: {type: object, properties: {authenticated: {const: false}, verified: {const: true}}}, meta: {type: object}}}
+    Authenticated: {type: object, properties: {data: {type: object, properties: {authenticated: {const: true}}}, meta: {type: object}}}
+  responses:
+    NeutralAccepted:
+      description: Neutral response; does not disclose whether the email or action is eligible.
+      content: {application/json: {schema: {type: object}}}
+    InvalidRequest: {description: Invalid request or generic invalid/expired verification proof.}
+    Forbidden: {description: Origin or CSRF validation failed.}
+    RateLimited: {description: Rate limit reached; Retry-After may be set.}

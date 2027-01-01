@@ -5,6 +5,8 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { waitUntil } from '@vercel/functions';
+import { randomInt, randomUUID } from 'node:crypto';
 import { EmailDeliveryStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
@@ -31,8 +33,9 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (this.configuredHostedRuntime()) return;
     this.poller = setInterval(() => {
-      void this.dispatchDue().catch(() => {
+      void this.sweepDue().catch(() => {
         this.logger.error('Email outbox polling failed');
       });
     }, POLL_INTERVAL_MS);
@@ -43,18 +46,181 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
     if (this.poller) clearInterval(this.poller);
   }
 
-  async sendQueuedDelivery(deliveryId: string): Promise<void> {
+  async dispatchAfterCommit(deliveryId: string): Promise<void> {
+    const task = this.sendQueuedDelivery(deliveryId).catch(() => {
+      this.logger.error('Immediate email dispatch failed');
+    });
+    if (process.env.VERCEL === '1') {
+      waitUntil(task);
+      return;
+    }
+    await task;
+  }
+
+  async sweepDue(): Promise<{
+    claimed: number;
+    queued: number;
+    oldestDueAgeSeconds: number | null;
+    statusCounts: Record<string, number>;
+    complaints: number;
+    heartbeat: {
+      lastStartedAt: Date | null;
+      lastCompletedAt: Date | null;
+      lastClaimedCount: number;
+      lastQueuedCount: number;
+      oldestDueAgeSeconds: number | null;
+    } | null;
+  }> {
+    const now = new Date();
+    await this.prisma.emailOutboxSweepState.upsert({
+      where: { id: 'primary' },
+      create: { id: 'primary', lastStartedAt: now },
+      update: { lastStartedAt: now },
+    });
+    const staleSendingBefore = new Date(now.getTime() - SENDING_LEASE_MS);
+
+    await this.prisma.emailDelivery.updateMany({
+      where: {
+        status: EmailDeliveryStatus.SENDING,
+        updatedAt: { lte: staleSendingBefore },
+        attemptCount: { lt: MAX_DELIVERY_ATTEMPTS },
+        OR: [
+          { challengeId: null },
+          { challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } } },
+        ],
+      },
+      data: {
+        status: EmailDeliveryStatus.QUEUED,
+        nextAttemptAt: now,
+        lastErrorCategory: 'send_worker_lease_expired',
+        claimToken: null,
+      },
+    });
+    await this.prisma.emailDelivery.updateMany({
+      where: {
+        status: EmailDeliveryStatus.SENDING,
+        updatedAt: { lte: staleSendingBefore },
+        attemptCount: { gte: MAX_DELIVERY_ATTEMPTS },
+        OR: [
+          { challengeId: null },
+          { challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } } },
+        ],
+      },
+      data: { status: EmailDeliveryStatus.UNKNOWN, lastErrorCategory: 'send_worker_lease_expired', claimToken: null },
+    });
+    await this.prisma.emailDelivery.updateMany({
+      where: {
+        status: EmailDeliveryStatus.SENDING,
+        updatedAt: { lte: staleSendingBefore },
+        challenge: { is: { expiresAt: { lte: now } } },
+      },
+      data: { status: EmailDeliveryStatus.SUPPRESSED, lastErrorCategory: 'challenge_expired', claimToken: null },
+    });
+    await this.prisma.emailDelivery.updateMany({
+      where: {
+        status: EmailDeliveryStatus.QUEUED,
+        challenge: { is: { expiresAt: { lte: now } } },
+      },
+      data: { status: EmailDeliveryStatus.SUPPRESSED, lastErrorCategory: 'challenge_expired' },
+    });
+
+    const deliveries = await this.prisma.emailDelivery.findMany({
+      where: {
+        status: EmailDeliveryStatus.QUEUED,
+        AND: [
+          { OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+          { OR: [
+            { challengeId: null },
+            { challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } } },
+          ] },
+        ],
+      },
+      select: { id: true },
+      orderBy: { queuedAt: 'asc' },
+      take: 20,
+    });
+
+    let claimed = 0;
+    for (const delivery of deliveries) {
+      if (await this.sendQueuedDelivery(delivery.id)) claimed += 1;
+    }
+    const remaining = await this.prisma.emailDelivery.aggregate({
+      where: {
+        status: EmailDeliveryStatus.QUEUED,
+        AND: [
+          { OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+          { OR: [
+            { challengeId: null },
+            { challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } } },
+          ] },
+        ],
+      },
+      _count: { _all: true },
+    });
+    const oldestDue = await this.prisma.$queryRaw<Array<{ queuedAt: Date; nextAttemptAt: Date | null }>>(Prisma.sql`
+      SELECT "queuedAt", "nextAttemptAt"
+      FROM "email_deliveries"
+      WHERE "status" = 'QUEUED'::"EmailDeliveryStatus"
+        AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= CURRENT_TIMESTAMP)
+        AND (
+          "challengeId" IS NULL OR EXISTS (
+            SELECT 1 FROM "otp_challenges" c
+            WHERE c."id" = "email_deliveries"."challengeId"
+              AND c."status" = 'ACTIVE'::"OtpChallengeStatus"
+              AND c."expiresAt" > CURRENT_TIMESTAMP
+          )
+        )
+      ORDER BY GREATEST("queuedAt", COALESCE("nextAttemptAt", "queuedAt")) ASC
+      LIMIT 1
+    `);
+    const result = {
+      claimed,
+      queued: remaining._count._all,
+      oldestDueAgeSeconds: oldestDue[0] ? calculateDueAgeSeconds(oldestDue[0], now) : null,
+    };
+    await this.prisma.emailOutboxSweepState.update({
+      where: { id: 'primary' },
+      data: {
+        lastCompletedAt: new Date(),
+        lastClaimedCount: result.claimed,
+        lastQueuedCount: result.queued,
+        oldestDueAgeSeconds: result.oldestDueAgeSeconds,
+      },
+    });
+    return { ...result, ...(await this.statusSnapshot()) };
+  }
+
+  async statusSnapshot() {
+    const [statuses, complaints, heartbeat] = await Promise.all([
+      this.prisma.emailDelivery.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.emailWebhookEvent.count({ where: { eventType: 'email.complained' } }),
+      this.prisma.emailOutboxSweepState.findUnique({ where: { id: 'primary' } }),
+    ]);
+    return {
+      statusCounts: Object.fromEntries(statuses.map(({ status, _count }) => [status, _count._all])),
+      complaints,
+      heartbeat: heartbeat ? {
+        lastStartedAt: heartbeat.lastStartedAt,
+        lastCompletedAt: heartbeat.lastCompletedAt,
+        lastClaimedCount: heartbeat.lastClaimedCount,
+        lastQueuedCount: heartbeat.lastQueuedCount,
+        oldestDueAgeSeconds: heartbeat.oldestDueAgeSeconds,
+      } : null,
+    };
+  }
+
+  async sendQueuedDelivery(deliveryId: string): Promise<boolean> {
     const now = new Date();
     const delivery = await this.prisma.emailDelivery.findUnique({
       where: { id: deliveryId },
       include: { challenge: true },
     });
 
-    if (!delivery || delivery.status !== EmailDeliveryStatus.QUEUED) return;
-    if (
+    if (!delivery || delivery.status !== EmailDeliveryStatus.QUEUED) return false;
+    if (delivery.challenge && (
       delivery.challenge.status !== 'ACTIVE' ||
       delivery.challenge.expiresAt <= now
-    ) {
+    )) {
       await this.prisma.emailDelivery.updateMany({
         where: { id: delivery.id, status: EmailDeliveryStatus.QUEUED },
         data: {
@@ -65,26 +231,39 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
               : 'challenge_revoked',
         },
       });
-      return;
+      return false;
     }
 
     // The SENDING transition is the atomic claim: only one API instance can
     // deliver this outbox row at a time.
+    const claimToken = randomUUID();
     const claim = await this.prisma.emailDelivery.updateMany({
       where: {
         id: delivery.id,
         status: EmailDeliveryStatus.QUEUED,
-        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
-        challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } },
+        attemptCount: { lt: MAX_DELIVERY_ATTEMPTS },
+        AND: [
+          { OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+          { OR: [
+            { challengeId: null },
+            { challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } } },
+          ] },
+        ],
       },
       data: {
         status: EmailDeliveryStatus.SENDING,
         attemptCount: { increment: 1 },
+        claimToken,
       },
     });
-    if (claim.count !== 1) return;
+    if (claim.count !== 1) return false;
 
-    const attemptCount = delivery.attemptCount + 1;
+    const claimedDelivery = await this.prisma.emailDelivery.findUnique({
+      where: { id: delivery.id },
+      select: { attemptCount: true, claimToken: true },
+    });
+    if (!claimedDelivery || claimedDelivery.claimToken !== claimToken) return false;
+    const attemptCount = claimedDelivery.attemptCount;
     let payload: ReturnType<OutboxPayloadCipher['decrypt']>;
     try {
       payload = this.cipher.decrypt(
@@ -93,14 +272,15 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
       );
     } catch {
       await this.prisma.emailDelivery.updateMany({
-        where: { id: delivery.id, status: EmailDeliveryStatus.SENDING },
+        where: { id: delivery.id, status: EmailDeliveryStatus.SENDING, claimToken },
         data: {
           status: EmailDeliveryStatus.FAILED,
           failedAt: new Date(),
           lastErrorCategory: 'outbox_payload_unavailable',
+          claimToken: null,
         },
       });
-      return;
+      return true;
     }
 
     let providerMessageId: string | undefined;
@@ -111,10 +291,10 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
       });
       providerMessageId = sent.providerMessageId;
 
-      await this.prisma.$transaction(async (tx) => {
+      const finalized = await this.prisma.$transaction(async (tx) => {
         await lockProviderMessageId(tx, sent.providerMessageId);
-        await tx.emailDelivery.update({
-          where: { id: delivery.id },
+        const accepted = await tx.emailDelivery.updateMany({
+          where: { id: delivery.id, status: EmailDeliveryStatus.SENDING, claimToken },
           data: {
             status: EmailDeliveryStatus.ACCEPTED,
             providerMessageId: sent.providerMessageId,
@@ -122,8 +302,10 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
             failedAt: null,
             lastErrorCategory: null,
             nextAttemptAt: null,
+            claimToken: null,
           },
         });
+        if (accepted.count !== 1) return false;
 
         // The shared transaction lock ensures a racing webhook is either
         // linked here or sees the provider message ID after this commit.
@@ -139,18 +321,22 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
           });
           await applyWebhookStatus(tx, delivery.id, event.eventType);
         }
+        return true;
       });
+      return finalized;
     } catch (error) {
       const failure = classifyFailure(error);
-      const backoffMs = Math.min(2_000 * 2 ** (attemptCount - 1), 60_000);
+      const exponentialMs = Math.min(2_000 * 2 ** (attemptCount - 1), 60_000);
+      const jitteredMs = Math.floor(exponentialMs * (0.8 + randomInt(0, 401) / 1_000));
+      const backoffMs = Math.max(jitteredMs, failure.retryAfterMs ?? 0);
       const retryAt = new Date(Date.now() + backoffMs);
       const canRetry =
         failure.retryable &&
         attemptCount < MAX_DELIVERY_ATTEMPTS &&
-        retryAt < delivery.challenge.expiresAt;
+        (!delivery.challenge || retryAt < delivery.challenge.expiresAt);
 
-      await this.prisma.emailDelivery.updateMany({
-        where: { id: delivery.id, status: EmailDeliveryStatus.SENDING },
+      const updated = await this.prisma.emailDelivery.updateMany({
+        where: { id: delivery.id, status: EmailDeliveryStatus.SENDING, claimToken },
         data: {
           status: canRetry
             ? EmailDeliveryStatus.QUEUED
@@ -161,68 +347,24 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
           lastErrorCategory: failure.category.slice(0, 100),
           nextAttemptAt: canRetry ? retryAt : null,
           ...(providerMessageId ? { providerMessageId } : {}),
+          claimToken: null,
         },
       });
+      return updated.count === 1;
     }
   }
 
-  private async dispatchDue(): Promise<void> {
-    const now = new Date();
-    const staleSendingBefore = new Date(now.getTime() - SENDING_LEASE_MS);
-
-    await this.prisma.emailDelivery.updateMany({
-      where: {
-        status: EmailDeliveryStatus.SENDING,
-        updatedAt: { lte: staleSendingBefore },
-        attemptCount: { lt: MAX_DELIVERY_ATTEMPTS },
-        challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } },
-      },
-      data: {
-        status: EmailDeliveryStatus.QUEUED,
-        nextAttemptAt: now,
-        lastErrorCategory: 'send_worker_lease_expired',
-      },
-    });
-    await this.prisma.emailDelivery.updateMany({
-      where: {
-        status: EmailDeliveryStatus.SENDING,
-        updatedAt: { lte: staleSendingBefore },
-        attemptCount: { gte: MAX_DELIVERY_ATTEMPTS },
-        challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } },
-      },
-      data: {
-        status: EmailDeliveryStatus.UNKNOWN,
-        lastErrorCategory: 'send_worker_lease_expired',
-      },
-    });
-    await this.prisma.emailDelivery.updateMany({
-      where: {
-        status: EmailDeliveryStatus.SENDING,
-        updatedAt: { lte: staleSendingBefore },
-        challenge: { is: { expiresAt: { lte: now } } },
-      },
-      data: {
-        status: EmailDeliveryStatus.FAILED,
-        failedAt: now,
-        lastErrorCategory: 'challenge_expired',
-      },
-    });
-
-    const deliveries = await this.prisma.emailDelivery.findMany({
-      where: {
-        status: EmailDeliveryStatus.QUEUED,
-        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
-        challenge: { is: { status: 'ACTIVE', expiresAt: { gt: now } } },
-      },
-      select: { id: true },
-      orderBy: { queuedAt: 'asc' },
-      take: 20,
-    });
-
-    for (const delivery of deliveries) {
-      await this.sendQueuedDelivery(delivery.id);
-    }
+  private configuredHostedRuntime() {
+    return process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
   }
+}
+
+export function calculateDueAgeSeconds(
+  due: { queuedAt: Date; nextAttemptAt: Date | null },
+  now: Date,
+): number {
+  const dueAt = Math.max(due.queuedAt.getTime(), due.nextAttemptAt?.getTime() ?? due.queuedAt.getTime());
+  return Math.max(0, Math.floor((now.getTime() - dueAt) / 1_000));
 }
 
 export async function applyWebhookStatus(

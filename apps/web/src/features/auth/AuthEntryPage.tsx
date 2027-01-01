@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { authErrorMessage, requestEmailOtp, verifyEmailOtp } from './auth.api';
+import { authErrorMessage, registerVerifiedMember, requestEmailOtp, verifyEmailOtp } from './auth.api';
 import type { OtpPurpose, SignupProfile } from './auth.api';
 import { SignupProfileFields, type SignupProfileInput } from './SignupProfileFields';
 
 type AuthMode = 'login' | 'register';
-type AuthStep = 'email' | 'code';
+type AuthStep = 'email' | 'code' | 'password';
 
 export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   const navigate = useNavigate();
@@ -17,8 +17,8 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
   const [profileInput, setProfileInput] = useState<SignupProfileInput>({
     displayName: '', gender: '', genderDescription: '', dateOfBirth: '',
   });
-  const [signupProfile, setSignupProfile] = useState<SignupProfile>();
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [localCode, setLocalCode] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
@@ -37,21 +37,6 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
     setError('');
     setNotice('');
 
-    let profile: SignupProfile | undefined;
-    if (isRegister) {
-      const { gender, dateOfBirth } = profileInput;
-      const displayName = profileInput.displayName.trim();
-      const genderDescription = profileInput.genderDescription.trim();
-      if (displayName.length < 2) {
-        setError('Enter a display name with at least two characters.');
-        return;
-      }
-      if (!gender || !dateOfBirth || (gender === 'SELF_DESCRIBED' && !genderDescription)) {
-        setError('Complete your profile details before continuing.');
-        return;
-      }
-      profile = { displayName, gender, dateOfBirth, genderDescription: gender === 'SELF_DESCRIBED' ? genderDescription : undefined };
-    }
     setIsSubmitting(true);
 
     try {
@@ -60,7 +45,6 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
       setEmail(normalizedEmail);
       setCode('');
       setLocalCode(issuedLocalCode);
-      setSignupProfile(profile);
       setStep('code');
       setResendSeconds(60);
       if (!issuedLocalCode) {
@@ -84,10 +68,38 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
     setNotice('');
     setIsSubmitting(true);
     try {
-      await verifyEmailOtp(email, purpose, code, signupProfile);
-      navigate('/dashboard', { replace: true });
+      await verifyEmailOtp(email, purpose, code);
+      if (isRegister) setStep('password');
+      else navigate('/dashboard', { replace: true });
     } catch (verifyError) {
       setError(authErrorMessage(verifyError, 'verify'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleCompleteRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    const length = Array.from(password.normalize('NFC')).length;
+    if (length < 10 || length > 128) {
+      setError('Use 10 to 128 characters. A passphrase is welcome.');
+      return;
+    }
+    const { gender, dateOfBirth } = profileInput;
+    const displayName = profileInput.displayName.trim();
+    const genderDescription = profileInput.genderDescription.trim();
+    if (!gender || !dateOfBirth || displayName.length < 2 || (gender === 'SELF_DESCRIBED' && !genderDescription)) {
+      setError('Complete your profile details before continuing.');
+      return;
+    }
+    const signupProfile: SignupProfile = { displayName, gender, dateOfBirth, genderDescription: gender === 'SELF_DESCRIBED' ? genderDescription : undefined };
+    setIsSubmitting(true);
+    try {
+      await registerVerifiedMember({ email, password, signupProfile });
+      navigate('/dashboard', { replace: true });
+    } catch (requestError) {
+      setError(authErrorMessage(requestError, 'verify'));
     } finally {
       setIsSubmitting(false);
     }
@@ -132,6 +144,7 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
         <h1 id="auth-heading">
           {step === 'code'
             ? localCode ? 'Enter the development code' : 'Check your email'
+            : step === 'password' ? 'Create your password'
             : isRegister ? 'Create your Wivaah account' : 'Welcome back'}
         </h1>
         <p>
@@ -139,8 +152,9 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
             ? localCode
               ? <>Use the development code below to continue with <strong className="auth-email-value">{email}</strong>.</>
               : <>Enter the six-digit code sent to <strong className="auth-email-value">{email}</strong>.</>
-            : isRegister
-              ? 'Enter your email and a few basics to start your private profile.'
+            : step === 'password' ? <>Your email is verified. Choose a password to finish creating your account.</>
+              : isRegister
+              ? 'Verify your email to continue. You will create a password and profile next.'
               : 'Enter your registered email and we will send you a sign-in code.'}
         </p>
 
@@ -161,12 +175,11 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
               onChange={(event) => setEmail(event.target.value)}
               disabled={isSubmitting}
             />
-            {isRegister && <SignupProfileFields value={profileInput} onChange={setProfileInput} disabled={isSubmitting} />}
             <button className="button button-primary auth-submit" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Sending…' : 'Send verification code'}
             </button>
           </form>
-        ) : (
+        ) : step === 'code' ? (
           <form className="auth-form" onSubmit={handleVerifyCode}>
             <label className="auth-field" htmlFor="auth-code">Six-digit verification code</label>
             <input
@@ -194,6 +207,14 @@ export function AuthEntryPage({ mode }: { mode: AuthMode }) {
                 {isResending ? 'Sending…' : resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}
               </button>
             </div>
+          </form>
+        ) : (
+          <form className="auth-form" onSubmit={handleCompleteRegistration}>
+            <label className="auth-field" htmlFor="auth-password">Password</label>
+            <input id="auth-password" className="auth-input" type="password" autoComplete="new-password" minLength={10} maxLength={512} required value={password} onChange={(event) => setPassword(event.target.value)} disabled={isSubmitting} />
+            <p className="auth-feedback">Use 10 to 128 characters. No character mix is required.</p>
+            <SignupProfileFields value={profileInput} onChange={setProfileInput} disabled={isSubmitting} />
+            <button className="button button-primary auth-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Creating…' : 'Create account'}</button>
           </form>
         )}
 

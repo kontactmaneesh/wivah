@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MemberAccessPage } from './features/auth/MemberAccessPage';
+import { PasswordProofPage } from './features/auth/PasswordProofPage';
+import { EmailAdditionPage } from './features/auth/EmailAdditionPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { PublicProfilePage } from './features/landing/PublicProfilePage';
@@ -31,6 +33,7 @@ export default function App() {
           <Route path="/member/interests" element={<InterestsPage />} />
           <Route path="/member/profiles" element={<ProfileManagementPage />} />
           <Route path="/member/partner-preferences" element={<PartnerPreferencesPage />} />
+          <Route path="/member/account/email" element={<EmailAdditionPage />} />
         </Route>
         <Route
           path="/demo/dashboard"
@@ -38,6 +41,8 @@ export default function App() {
         />
         <Route path="/login" element={<MemberAccessPage key="login" mode="login" />} />
         <Route path="/register" element={<MemberAccessPage key="register" mode="register" />} />
+        <Route path="/forgot-password" element={<PasswordProofPage kind="recover" />} />
+        <Route path="/set-password" element={<PasswordProofPage kind="enroll" />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin/reviews" element={<AdminReviewPage />} />
         <Route path="/admin/reviews/:profileId" element={<AdminReviewPage />} />

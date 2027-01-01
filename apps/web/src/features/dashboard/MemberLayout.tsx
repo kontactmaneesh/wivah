@@ -105,6 +105,7 @@ export function MemberLayout() {
             <NavLink to="/member/interests" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Interests</span>{pendingInterestCount > 0 && <span className="nav-count" aria-label={`${pendingInterestCount} pending received interests`}>{pendingInterestCount}</span>}</NavLink>
             <NavLink to="/member/profiles" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>My Profile</span></NavLink>
             <NavLink to="/member/partner-preferences" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="sliders" size={19} /><span>Partner Preferences</span></NavLink>
+            <NavLink to="/member/account/email" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>Verify email</span></NavLink>
           </nav>
         </aside>
         <main className="dashboard-main member-main">

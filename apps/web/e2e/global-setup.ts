@@ -31,7 +31,7 @@ export default async function setup() {
     const adminId=randomUUID();
     await db.query(`INSERT INTO users(id,email,"passwordHash",status,"updatedAt") VALUES($1,$2,$3,'ACTIVE',NOW())`,[adminId,adminEmail,await argon2.hash(password,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1})]);
     await db.query(`INSERT INTO user_roles("userId",role) VALUES($1,'ADMIN')`,[adminId]);
-    const api = spawn(process.execPath,[join(process.cwd(),'apps/api/dist/apps/api/src/main.js')],{cwd:join(process.cwd(),'apps/api'),env:{...process.env,NODE_ENV:'development',DATABASE_URL:database.href,PORT:'3195',WEB_ORIGIN:'http://127.0.0.1:5174',LOCAL_PASSWORD_AUTH_ENABLED:'true',ADMIN_PILOT_ENABLED:'true',PASSWORD_PILOT_RATE_LIMIT_SECRET:randomBytes(32).toString('hex'),PASSWORD_PILOT_REGISTER_PER_IP:'1000',RESEND_API_KEY:''},stdio:['ignore','pipe','pipe']});
+    const api = spawn(process.execPath,[join(process.cwd(),'apps/api/dist/apps/api/src/main.js')],{cwd:join(process.cwd(),'apps/api'),env:{...process.env,NODE_ENV:'development',DATABASE_URL:database.href,PORT:'3195',WEB_ORIGIN:'http://127.0.0.1:5174',LOCAL_DEV_OTP_ENABLED:'true',OTP_HMAC_SECRET:randomBytes(32).toString('hex'),LOCAL_PASSWORD_AUTH_ENABLED:'true',ADMIN_PILOT_ENABLED:'true',PASSWORD_PILOT_RATE_LIMIT_SECRET:randomBytes(32).toString('hex'),PASSWORD_PILOT_REGISTER_PER_IP:'1000',RESEND_API_KEY:''},stdio:['ignore','pipe','pipe']});
     let apiOutput = '';
     api.stdout.setEncoding('utf8').on('data', (chunk) => { apiOutput += chunk; });
     api.stderr.setEncoding('utf8').on('data', (chunk) => { apiOutput += chunk; });

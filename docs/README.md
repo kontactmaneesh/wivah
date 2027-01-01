@@ -25,8 +25,10 @@ docs/
 ├── 06-privacy/
 │   └── Wivaah_Privacy_Matrix_v1.2.md
 ├── 07-authentication/
-│   ├── Authentication_Decisions_v1.0.md
-│   └── Authentication_Session_Specification_v1.0.md
+│   ├── Authentication_Decisions_v1.0.md (historical)
+│   ├── Authentication_Decisions_v1.1.md
+│   ├── Authentication_Session_Specification_v1.0.md (historical)
+│   └── Authentication_Session_Specification_v1.1.md
 ├── 09-discovery/
 │   └── Discovery_and_Matching_Decisions_v1.1.md
 └── README.md
@@ -52,15 +54,15 @@ docs/
 - Profile-field decisions: **Approved**.
 - Privacy matrix: **Approved for MVP**.
 - PRD, SDAD, DDD and ADD: updated to reflect both approved decision sets.
-- Authentication and session baseline: **Approved for MVP**; delivery provider and operational retention details remain to be selected.
+- Authentication and session decisions v1.1: **Approved 2026-12-31**; Phase 3 is being implemented locally. Production delivery scheduling, retention and release gates remain open.
 - Operational backup/restore and incident targets: **Still open**.
 
 These documents are working drafts reconstructed from project decisions in the conversation; they have not been verified line-by-line against the original PDFs. Update relevant documents together whenever an approved product or technical decision changes.
 
 
-## Authentication decision recorded
+## Authentication decision — current v1.1
 
-The current interim decision is email-or-mobile plus password for registration/login, with no OTP. Contacts remain unverified and cannot be used for recovery. The future OTP requirement covers both email and mobile/SMS. Resend is selected for email; SMS provider and OTP use cases remain open. See `07-authentication/Authentication_Decisions_v1.0.md` and `Authentication_Session_Specification_v1.0.md`.
+New members must verify email with OTP before setting a password. Returning members use email/password; eligible legacy mobile/password access remains. Recovery uses verified-email OTP; mobile is optional and SMS is deferred. See `07-authentication/Authentication_Decisions_v1.1.md`, `Authentication_Session_Specification_v1.1.md`, and `04-api/openapi/member-authentication-v1.0.yaml`.
 
 
 ## Authentication baseline — 12 December 2026
