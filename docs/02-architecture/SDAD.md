@@ -1,6 +1,6 @@
 # Wivaah — System Design & Architecture Document (SDAD)
 
-**Document version:** 2.0
+**Document version:** 2.1
 **Product:** Wivaah
 **Status:** Updated working baseline; verify against original PDF before production architecture PDF
 
@@ -200,7 +200,7 @@ wivah/
 
 ## 15. Public and member frontend
 
-The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. The shared member shell contains `/dashboard`, `/member/discover`, `/member/discover/:profileId`, and `/member/profiles`. Member discovery uses the same read-only public projection as guest browsing; the frontend session gate does not expand API visibility. Frontend route guards are for navigation only; the API enforces access and privacy. The landing and member pages follow the Wivaah design system: primary color `#70283F`, Playfair Display headings and Inter body text. Use temporary images in development and replace them with approved/licensed production assets before launch. Keep login/registration in the separate authentication experience; OTP is parked for the current flow and reserved for a future email/mobile verification milestone.
+The web application has a public experience and an authenticated member experience. The public landing page and guest discovery routes work without a session; the member dashboard and account actions require authentication. Member discovery uses the same read-only public projection as guest browsing; the frontend session gate does not expand API visibility. The API enforces access and privacy. Registration verifies email OTP before password creation. Password login and recovery use server-side sessions; mobile remains optional and SMS verification is deferred. See Authentication Session Specification v1.1 for state transitions.
 
 Shared typography, semantic color and control tokens, focus, reflow, and accessibility rules are maintained in [`UI_Design_System.md`](UI_Design_System.md). Frontend changes must follow that guide; its current all-route migration and verification status is tracked in `docs/IMPLEMENTATION_STATUS.md`.
 
@@ -325,14 +325,14 @@ The application must use the approved profile enums, optionality and data rules 
 
 The approved MVP privacy matrix is `../06-privacy/Wivaah_Privacy_Matrix_v1.2.md`. Implement one backend projection/authorization policy used by search, cards, profile details, recommendations, shared links, exports and photo URL issuance. Support profile visibility presets with controlled section overrides and per-photo public-preview opt-in. Public photo delivery uses derived preview assets only; originals remain in private R2. Standard moderation views receive calculated age and age-eligibility outcome, not DOB. Cache keys and invalidation must respect viewer identity and visibility changes.
 
-## Authentication decision — interim password flow (2026-12-17)
+## Authentication decision history — interim password flow (2026-12-17; superseded 2026-12-31)
 
-The interim Auth module accepts email or mobile plus password for registration and login; it does not send or require OTP. Supplied contacts remain unverified. Do not expose a contact-existence lookup or use unverified contacts for recovery. Future OTP delivery must support email and mobile/SMS; Resend is selected for email and an SMS provider remains unselected. Detailed requirements and open decisions are in `../07-authentication/Authentication_Session_Specification_v1.0.md`.
+The historical interim Auth module accepted email or mobile plus password without OTP. The 2026-12-31 decision supersedes that signup flow. See `../07-authentication/Authentication_Decisions_v1.1.md` and `Authentication_Session_Specification_v1.1.md`.
 
 
-## Authentication architecture decisions — current interim flow
+## Authentication architecture decisions — superseded interim flow
 
-The interim Auth module verifies email/mobile plus password and creates a server-side session. Passwords use a modern adaptive hash; rate-limit signup and login, return generic errors, and protect cookie-authenticated requests with CSRF/Origin checks. Keep email/mobile contact verification states separate from account/session authentication. OTP code and email outbox components remain a future capability; future delivery must support email and SMS through provider adapters. See `07-authentication/Authentication_Session_Specification_v1.0.md`.
+The interim flow description above is historical. The current implementation target uses the existing NestJS modular monolith, PostgreSQL/Prisma, React and Resend outbox: signup/recovery/enrollment use purpose-bound OTP proofs; password sessions remain server-side; SMS and production delivery scheduling remain deferred to later phases.
 
 
 ## Approved decision — Admin role model (2026-12-12)

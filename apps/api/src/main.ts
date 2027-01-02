@@ -1,15 +1,17 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { trustedProxyHops } from './security/trusted-proxy';
+import { validateHostedEnvironment } from './security/hosted-environment';
 
 async function bootstrap() {
+  validateHostedEnvironment(process.env);
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
-  // The production API is behind a single trusted platform proxy; local traffic
-  // remains direct. This makes request.ip usable for the documented IP limits.
-  if (process.env.NODE_ENV === 'production') {
-    app.getHttpAdapter().getInstance().set('trust proxy', 1);
-  }
+  app.getHttpAdapter().getInstance().set(
+    'trust proxy',
+    trustedProxyHops(process.env.NODE_ENV, process.env.TRUST_PROXY_HOPS),
+  );
 
   app.setGlobalPrefix('api/v1');
   app.enableCors({

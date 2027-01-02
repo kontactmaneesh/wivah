@@ -4,7 +4,7 @@ export { AuthApiError, authErrorMessage } from './auth-errors';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:3000/api/v1').replace(/\/+$/, '');
 
-export type OtpPurpose = 'REGISTRATION' | 'LOGIN';
+export type OtpPurpose = 'REGISTRATION' | 'LOGIN' | 'RECOVERY' | 'ENROLLMENT' | 'EMAIL_CHANGE';
 
 export interface SignupProfile {
   displayName: string;
@@ -122,5 +122,56 @@ export async function verifyEmailOtp(email: string, purpose: OtpPurpose, code: s
     throw new AuthApiError();
   });
 
+  if (!response.ok) throw new AuthApiError(response.status);
+}
+
+export async function registerVerifiedMember(input: { email: string; password: string; mobileNumber?: string; signupProfile: SignupProfile }) {
+  const response = await fetch(`${API_BASE_URL}/auth/member/register`, {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(input),
+  }).catch(() => { throw new AuthApiError(); });
+  if (!response.ok) throw new AuthApiError(response.status);
+}
+
+export async function loginMember(identifier: { email: string } | { mobileNumber: string }, password: string) {
+  const response = await fetch(`${API_BASE_URL}/auth/member/login`, {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ ...identifier, password }),
+  }).catch(() => { throw new AuthApiError(); });
+  if (!response.ok) throw new AuthApiError(response.status);
+}
+
+export async function completePasswordProof(action: 'recover' | 'enroll', password: string) {
+  const response = await fetch(`${API_BASE_URL}/auth/member/${action}`, {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ password }),
+  }).catch(() => { throw new AuthApiError(); });
+  if (!response.ok) throw new AuthApiError(response.status);
+}
+
+async function csrfHeaders(): Promise<Record<string, string>> {
+  const response = await fetch(`${API_BASE_URL}/auth/csrf`, { credentials: 'include', cache: 'no-store' }).catch(() => { throw new AuthApiError(); });
+  if (!response.ok) throw new AuthApiError(response.status);
+  const result = await response.json() as { data?: { csrfToken?: string } };
+  if (!result.data?.csrfToken) throw new AuthApiError();
+  return { 'X-CSRF-Token': result.data.csrfToken };
+}
+
+export async function requestEmailAddition(email: string, currentPassword: string) {
+  const headers = await csrfHeaders();
+  const response = await fetch(`${API_BASE_URL}/auth/member/email/request`, {
+    method: 'POST', credentials: 'include', headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email, currentPassword }),
+  }).catch(() => { throw new AuthApiError(); });
+  if (!response.ok) throw new AuthApiError(response.status);
+  const result = await response.json() as { meta?: { localCode?: string } };
+  return import.meta.env.DEV ? result.meta?.localCode : undefined;
+}
+
+export async function confirmEmailAddition() {
+  const headers = await csrfHeaders();
+  const response = await fetch(`${API_BASE_URL}/auth/member/email/confirm`, {
+    method: 'POST', credentials: 'include', headers: { ...headers, Accept: 'application/json' },
+  }).catch(() => { throw new AuthApiError(); });
   if (!response.ok) throw new AuthApiError(response.status);
 }

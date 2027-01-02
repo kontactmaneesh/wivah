@@ -17,6 +17,7 @@ export class EmailProviderError extends Error {
     readonly category: string,
     readonly outcomeUnknown: boolean,
     readonly retryable = outcomeUnknown,
+    readonly retryAfterMs?: number,
   ) {
     super('Email provider request failed');
     this.name = 'EmailProviderError';

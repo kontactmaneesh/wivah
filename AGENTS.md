@@ -5,7 +5,7 @@
 - Build only the approved Wivaah MVP. Do not add Phase 2 or explicitly deferred capabilities without a product decision.
 - Wivaah is an India-only matrimonial profile and discovery platform.
 - The MVP includes email OTP authentication, profile drafts and revisions, guardian access and consent, admin review, private photo upload and moderation, manual search, preference-based recommendations, interests, shortlists, notifications, and audit history.
-- The current app uses email OTP. The approved interim target is email or mobile plus password, with OTP delivery for both channels planned for a later milestone.
+- New member registration requires verified email OTP before password creation. Returning members use password login; eligible legacy mobile/password accounts retain access. Mobile is optional and SMS verification is deferred.
 - Keep contact details private. Do not add a contact exchange flow unless the product owner explicitly brings it into MVP scope and defines its consent workflow.
 - Do not introduce microservices, Kubernetes, a separate admin backend, AI/ML matchmaking, paid ranking, chat, or Redis/queue infrastructure without an approved change.
 
@@ -19,7 +19,7 @@ Before changing product behavior, check the relevant specifications under `docs/
 - REST API contract: `docs/04-api/ADD.md`
 - Profile fields: `docs/05-profile-specification/Wivaah_Profile_Field_Specification_v1.0.md`
 - Privacy projections: `docs/06-privacy/Wivaah_Privacy_Matrix_v1.2.md`
-- Authentication and sessions: `docs/07-authentication/Authentication_Session_Specification_v1.0.md`
+- Authentication and sessions: `docs/07-authentication/Authentication_Session_Specification_v1.1.md` (v1.0 is historical)
 - Admin role and permissions: `docs/08-admin/Admin_Roles_and_Permissions_v1.0.md`
 - Discovery and matching: use the latest approved decision document and `docs/09-discovery/Recommendation_Behaviour_Specification_v1.0.md`.
 - Reference data: `docs/10-reference-data/Reference_Data_and_Catalogue_Specification_v1.0.md`
@@ -28,7 +28,7 @@ Before changing product behavior, check the relevant specifications under `docs/
 
 When older text conflicts with a later, explicitly approved decision, follow the approved decision and flag the stale text for documentation cleanup. Do not invent product behavior to fill an unresolved decision.
 
-For discovery, `docs/09-discovery/Discovery_and_Matching_Decisions_v1.1.md` and `Recommendation_Behaviour_Specification_v1.0.md` contain the approved MVP rules; older v1.0 discovery sections may be stale. For authentication, use `docs/07-authentication/Authentication_Session_Specification_v1.0.md` and the latest approved decisions in `docs/DECISION_LOG.md`. Keep one route inventory and one current contract in OpenAPI.
+For discovery, `docs/09-discovery/Discovery_and_Matching_Decisions_v1.1.md` and `Recommendation_Behaviour_Specification_v1.0.md` contain the approved MVP rules; older v1.0 discovery sections may be stale. For authentication, use `docs/07-authentication/Authentication_Session_Specification_v1.1.md` and the latest approved decisions in `docs/DECISION_LOG.md`. Keep one route inventory and one current contract in OpenAPI.
 
 For changes planned with OpenSpec, reference the relevant approved docs from `openspec/changes/`. Review the proposal and resolve its open decisions before applying the change. Use `docs/IMPLEMENTATION_STATUS.md` to track what has shipped.
 

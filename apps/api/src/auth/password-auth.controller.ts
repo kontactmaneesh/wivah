@@ -1,3 +1,4 @@
+import { CredentialWriteGuard } from './credential-write.guard';
 import { Body, Controller, Get, Header, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { PasswordLoginDto, PasswordRegisterDto } from './password-auth.dto';
@@ -18,6 +19,7 @@ export class PasswordAuthController {
   }
 
   @Post('register')
+  @UseGuards(CredentialWriteGuard)
   @Header('Cache-Control', 'no-store')
   register(@Body() body: PasswordRegisterDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     return this.finish(this.auth.register(body, clientInfo(request)), response);
@@ -42,5 +44,5 @@ export class PasswordAuthController {
 }
 
 function clientInfo(request: Request) {
-  return { requestIp: normalizeIp(request.socket.remoteAddress) ?? 'unknown', userAgent: request.get('user-agent') };
+  return { requestIp: normalizeIp(request.ip ?? request.socket.remoteAddress) ?? 'unknown', userAgent: request.get('user-agent') };
 }

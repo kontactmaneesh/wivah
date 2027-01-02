@@ -6,22 +6,26 @@ import { getPasswordPilotPolicy, type PasswordPilotPolicy } from './auth.api';
 type Mode = 'register' | 'login';
 
 export function MemberAccessPage({ mode }: { mode: Mode }) {
-  return import.meta.env.DEV ? <LocalMemberAccess mode={mode} /> : <AuthEntryPage mode={mode} />;
+  if (!import.meta.env.DEV) return mode === 'register'
+    ? <AuthEntryPage mode="register" />
+    : <PasswordAuthPage mode="login" policy={{ minPasswordLength: 10, maxPasswordLength: 128 }} production />;
+  return <LocalMemberAccess mode={mode} />;
 }
 
 function LocalMemberAccess({ mode }: { mode: Mode }) {
-  const [state, setState] = useState<'loading' | 'otp' | 'error' | PasswordPilotPolicy>('loading');
+  const [state, setState] = useState<'loading' | 'otp' | 'password' | 'error' | PasswordPilotPolicy>('loading');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     getPasswordPilotPolicy(controller.signal)
-      .then((policy) => { if (!controller.signal.aborted) setState(policy ?? 'otp'); })
+      .then((policy) => { if (!controller.signal.aborted) setState(policy ?? (mode === 'login' ? 'password' : 'otp')); })
       .catch(() => { if (!controller.signal.aborted) setState('error'); });
     return () => controller.abort();
   }, [attempt]);
 
   if (typeof state === 'object') return <PasswordAuthPage mode={mode} policy={state} />;
+  if (state === 'password') return <PasswordAuthPage mode="login" policy={{ minPasswordLength: 10, maxPasswordLength: 128 }} production />;
   if (state === 'otp') return <AuthEntryPage mode={mode} />;
   return (
     <main className="public-message-page">

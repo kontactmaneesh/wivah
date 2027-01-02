@@ -213,16 +213,16 @@ sign-in also requires an independent second factor. [NIST password guidance](htt
 
 ## Resend email delivery configuration
 
-**Authentication policy update (2026-12-17):** the approved interim flow is
-email-or-mobile plus password with no OTP; contacts remain unverified. The
-local password pilot can be enabled as described above. For the local OTP screen, set
+**Authentication policy update (2026-12-31):** new members must verify email
+with OTP before setting a password. Returning members use password login; the
+local password pilot remains development-only. For local fixed-code testing, set
 `LOCAL_DEV_OTP_ENABLED=true` with `NODE_ENV=development` and restart the API.
 Request a fresh code after restarting, then enter `000000` when the signup screen
 shows the development code. The API skips email delivery for local fixed-code
 requests and restricts this mode to loopback and the configured web origin.
-Remove the shortcut when the interim password flow replaces this screen.
-Future OTP must support email and mobile/SMS. See `docs/IMPLEMENTATION_STATUS.md`
-and the authentication specifications.
+This fixed-code option is development-only and is never enabled in production.
+Mobile remains optional and SMS is deferred. See `docs/IMPLEMENTATION_STATUS.md`
+and `docs/07-authentication/Authentication_Session_Specification_v1.1.md`.
 
 Email sending and webhook handling use server-side Resend configuration in
 `apps/api/.env`:
@@ -286,7 +286,8 @@ validation checks the OpenSpec artifacts. Review implementation evidence and
 runtime behavior separately before archiving. The pinned `npx` invocation
 works without a global OpenSpec installation.
 
-The first pilot is the [interim password signup proposal](openspec/changes/interim-password-auth/proposal.md).
-Review the proposal, design, and acceptance scenarios, then resolve the open
-decisions before implementation. [Wivaah's documentation](docs/README.md) remains
-the reference for approved project policy and implementation status.
+The current verified-email registration change is
+[`require-email-otp-registration`](openspec/changes/require-email-otp-registration/proposal.md).
+Its Phase 3 implementation is local and uncommitted; Phase 4 production delivery
+reliability and Phase 5 deployment remain pending. [Wivaah's documentation](docs/README.md)
+is the reference for approved project policy and implementation status.

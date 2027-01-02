@@ -1,6 +1,6 @@
 # Wivaah — API Design Document (ADD)
 
-**Document version:** 2.1
+**Document version:** 2.2
 **API style:** REST  
 **Backend:** NestJS  
 **API specification:** Swagger / OpenAPI  
@@ -452,27 +452,31 @@ Do not expose stack traces, database errors, secrets or sensitive internal imple
 
 All routes below are relative to `/api/v1`.
 
-### Authentication
+### Authentication — current contract (2026-12-31)
 
 | Method | Path |
 |---|---|
-| POST | `/auth/register` |
-| POST | `/auth/login` |
+| POST | `/auth/member/register` |
+| POST | `/auth/member/login` |
+| POST | `/auth/member/enroll` |
+| POST | `/auth/member/recover` |
+| POST | `/auth/member/email/request` |
+| POST | `/auth/member/email/confirm` |
 | POST | `/auth/logout` |
 | POST | `/auth/logout-all` |
 | POST | `/auth/otp/request` |
 | POST | `/auth/otp/verify` |
 | POST | `/auth/otp/resend` |
 
-The **interim approved flow** starts registration with one identifier (email or mobile). New users continue with account details and a password; returning users log in with the same identifier and password. Register/login set an HttpOnly `wivah_session` cookie after successful password authentication. The exact DTO fields, password policy/hash configuration, mobile normalization, and generic duplicate response must be finalized in OpenAPI before implementation. Do not expose a public contact-existence lookup. Keep a neutral login prompt available throughout signup and avoid responses that confirm whether a contact belongs to an account.
+New registration requires a verified email OTP before password creation. OTP verification sets a scoped HttpOnly `wivah_auth_proof` cookie and does not activate an account or create a session. Signup proof expires after ten minutes and is single-use. Registration atomically consumes it and creates a verified member, private draft and `wivah_session`. Returning members sign in with email/password; eligible legacy mobile/password accounts keep access. Passwords use 10–128 NFC-normalized Unicode code points, no character-class rules, common-password screening and Argon2id. Recovery and enrollment use purpose-bound ten-minute proof cookies; recovery revokes all active sessions and queues a security notice. Authenticated email addition requires current-password recheck, CSRF and same-origin checks.
 
-Email and mobile identifiers are stored as unverified until OTP verification is added. Do not use an unverified contact for password recovery. Password recovery while OTP is parked is still undecided. Passwords must be adaptively hashed, and registration/login attempts must be rate-limited.
+OTP request/verify/resend and proof completion return neutral account-eligibility messages where applicable. Failed OTP attempts share configurable rolling 15-minute budgets of ten per normalized email and fifty per IP; resends do not reset them. Existing five-attempt-per-challenge, 60-second cooldown and email/IP send limits remain. Origin checks apply to anonymous OTP writes; authenticated writes use the existing CSRF and Origin controls.
 
 The local password pilot has a separate [OpenAPI contract](openapi/password-pilot.yaml) for capability detection, password registration and login, session inspection, CSRF, and logout. The password pilot is enabled through local development configuration. Successful signup stores an unverified email or mobile, a salted Argon2id password hash, a private first draft, and a server-side session. It performs no email or SMS delivery. The pilot session is restricted to reading and editing its own private draft, dashboard data, and session lifecycle operations.
 
 The local-only admin review pilot uses a separate contract in [local-admin-pilot.yaml](openapi/local-admin-pilot.yaml). Its `/admin` endpoints require an active admin-scoped session and loopback development access; all writes require same-origin CSRF. `GET /admin/profiles` returns paginated status rows, `GET /admin/profiles/{profileId}` returns a pending submitted revision, `GET /admin/profiles/{profileId}/decisions` returns admin-only decision history, and `POST /admin/profiles/{profileId}/decision` records a decision. The authenticated owner reads their latest status and feedback from `GET /profiles/{profileId}/review-status`. Signed-in member discovery uses `GET /member/profiles/search` and `GET /member/profiles/{profileId}/summary`, which can include approved `REGISTERED_USERS` profiles. The public guest endpoints remain unchanged and exclude those profiles.
 
-The existing email OTP verification route can still accept `signupProfile` during registration. It creates a private draft with the account when those fields are supplied. Access to legacy OTP test accounts remains separate from password signup.
+The historical OTP route no longer accepts `signupProfile` or creates an account/session. `LOGIN` purpose verification is rejected. The local password pilot remains loopback/configuration restricted and cannot serve hosted signup. See the [versioned member-authentication OpenAPI contract](openapi/member-authentication-v1.0.yaml); the [password-pilot contract](openapi/password-pilot.yaml) is retained as local contract history.
 
 Future OTP must support both email and mobile/SMS with a channel-aware contract. Resend is selected for email. The SMS provider and OTP use cases are pending. Reconfirm the six-digit code, five-minute expiry, cooldown and rate limits before activation.
 
@@ -485,6 +489,13 @@ Future OTP must support both email and mobile/SMS with a channel-aware contract.
 The Resend webhook endpoint requires the raw request body and valid `svix-id`,
 `svix-timestamp`, and `svix-signature` headers. Event IDs are deduplicated in
 the database. Provider message IDs and delivery states remain internal.
+
+`POST /internal/email-outbox/sweep` runs a bounded retry sweep and
+`GET /internal/email-outbox/status` returns aggregate delivery and heartbeat
+metrics. Both require the server-only `EMAIL_OUTBOX_SWEEP_SECRET` bearer value,
+return no recipient or message content, and must not be cached. Vercel uses
+post-commit `waitUntil` dispatch and no in-process polling; scheduled sweeps
+remain disabled until a supported scheduler is approved and configured.
 
 ### Users and profiles
 

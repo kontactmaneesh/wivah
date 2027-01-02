@@ -5,9 +5,9 @@ import { ActionButton } from '../../components/ui/ActionButton';
 import { FeedbackMessage } from '../../components/ui/FeedbackMessage';
 import { FormField } from '../../components/ui/FormField';
 import { SignupProfileFields, type SignupProfileInput } from './SignupProfileFields';
-import { submitPasswordCredentials, type PasswordPilotPolicy } from './auth.api';
+import { loginMember, submitPasswordCredentials, type PasswordPilotPolicy } from './auth.api';
 
-export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login'; policy: PasswordPilotPolicy }) {
+export function PasswordAuthPage({ mode, policy, production = false }: { mode: 'register' | 'login'; policy: PasswordPilotPolicy; production?: boolean }) {
   const navigate = useNavigate();
   const isRegister = mode === 'register';
   const [channel, setChannel] = useState<'email' | 'mobile'>('email');
@@ -44,7 +44,8 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
 
     setSubmitting(true);
     try {
-      await submitPasswordCredentials(mode, { ...contact, password, signupProfile });
+      if (production) await loginMember(channel === 'email' ? { email: identifier.trim().toLowerCase() } : { mobileNumber: identifier.trim() }, password);
+      else await submitPasswordCredentials(mode, { ...contact, password, signupProfile });
       navigate('/dashboard', { replace: true });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Something went wrong. Please try again.');
@@ -60,9 +61,9 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
           <span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span>
           <span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span>
         </Link>
-        <span className="detail-kicker">Local test account</span>
+        <span className="detail-kicker">{production ? 'Member access' : 'Local test account'}</span>
         <h1 id="password-auth-title">{isRegister ? 'Create your Wivaah account' : 'Welcome back'}</h1>
-        <p>{isRegister ? 'Use a fictional email or mobile number to create a private test profile.' : 'Sign in with the email or mobile number and password you used to register.'}</p>
+        <p>{isRegister ? 'Use a fictional email or mobile number to create a private test profile.' : 'Sign in with your email or mobile number and password.'}</p>
         <form className="auth-form" onSubmit={submit}>
           <fieldset className="flex flex-wrap gap-4" disabled={submitting}>
             <legend className="auth-field mb-2">{isRegister ? 'Register with' : 'Sign in with'}</legend>
@@ -90,6 +91,9 @@ export function PasswordAuthPage({ mode, policy }: { mode: 'register' | 'login';
             {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
           </ActionButton>
         </form>
+        {!isRegister && !production && <Link className="auth-home-link" to="/forgot-password">Forgot password?</Link>}
+        {!isRegister && production && <Link className="auth-home-link" to="/forgot-password">Forgot password?</Link>}
+        {!isRegister && production && <Link className="auth-home-link" to="/set-password">Set a password for my verified account</Link>}
         <div className="auth-switch">
           {isRegister ? 'If you already have an account, ' : 'New to Wivaah? '}
           <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'sign in' : 'Register'}</Link>

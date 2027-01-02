@@ -6,10 +6,11 @@ import { OutboxPayloadCipher } from './outbox-payload-cipher.service';
 import { ResendEmailProvider } from './resend-email.provider';
 import { ResendWebhookController } from './resend-webhook.controller';
 import { ResendWebhookService } from './resend-webhook.service';
+import { EmailOutboxSweepController } from './email-outbox-sweep.controller';
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [ResendWebhookController],
+  controllers: [ResendWebhookController, EmailOutboxSweepController],
   providers: [
     ResendEmailProvider,
     { provide: EMAIL_PROVIDER, useExisting: ResendEmailProvider },

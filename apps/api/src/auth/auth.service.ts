@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   EmailDeliveryStatus,
+  AuthenticationProofPurpose,
   OtpChallengeStatus,
   OtpPurpose,
   ProfileGender,
@@ -13,11 +14,12 @@ import {
   SessionMethod,
   UserStatus,
 } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, createHmac } from 'node:crypto';
 import brand from '../../../../packages/shared/src/brand.json';
 import { PrismaService } from '../database/prisma.service';
 import { acquireAdvisoryTransactionLock } from '../database/advisory-lock.util';
 import { OutboxPayloadCipher } from '../email/outbox-payload-cipher.service';
+import { EmailDeliveryService } from '../email/email-delivery.service';
 import { parseAndValidateBirthDate } from '../profiles/profile-birth-date';
 import { createProfileCode } from '../profiles/profile-code';
 import { OtpCryptoService } from './otp-crypto.service';
@@ -47,11 +49,13 @@ export class AuthService {
     private readonly otpCrypto: OtpCryptoService,
     private readonly outboxCipher: OutboxPayloadCipher,
     private readonly config: ConfigService,
+    private readonly emailDelivery: EmailDeliveryService,
   ) {}
 
-  async requestOtp(emailInput: string, purpose: OtpPurpose, requestIp?: string) {
+  async requestOtp(emailInput: string, purpose: OtpPurpose, requestIp?: string, accountUserId?: string) {
     const email = normalizeEmail(emailInput);
-    await this.issueChallenge(email, purpose, requestIp);
+    const issued = await this.issueChallenge(email, purpose, requestIp, accountUserId);
+    if (issued.deliveryId) await this.emailDelivery.dispatchAfterCommit(issued.deliveryId);
     return this.neutralResponse();
   }
 
@@ -59,8 +63,10 @@ export class AuthService {
     emailInput: string,
     purpose: OtpPurpose,
     requestIp?: string,
+    accountUserId?: string,
   ) {
-    await this.issueChallenge(normalizeEmail(emailInput), purpose, requestIp);
+    const issued = await this.issueChallenge(normalizeEmail(emailInput), purpose, requestIp, accountUserId);
+    if (issued.deliveryId) await this.emailDelivery.dispatchAfterCommit(issued.deliveryId);
     return this.neutralResponse();
   }
 
@@ -68,23 +74,24 @@ export class AuthService {
     { email: emailInput, purpose, code, signupProfile }: VerifyOtpDto,
     request: { requestIp?: string; userAgent?: string },
   ) {
-    if (signupProfile && purpose !== OtpPurpose.REGISTRATION) {
-      throw new BadRequestException('Profile details are accepted only during registration');
+    if (signupProfile || purpose === OtpPurpose.LOGIN) {
+      throw new BadRequestException(INVALID_OTP_MESSAGE);
     }
-    const signupRevision = signupProfile && {
-      revisionNumber: 1,
-      displayName: signupProfile.displayName,
-      gender: signupProfile.gender,
-      genderDescription: signupProfile.gender === ProfileGender.SELF_DESCRIBED
-        ? signupProfile.genderDescription
-        : null,
-      dateOfBirth: parseAndValidateBirthDate(signupProfile.dateOfBirth),
-    };
     const email = normalizeEmail(emailInput);
     const now = new Date();
+    const ip = normalizeIp(request.requestIp) ?? 'unknown';
 
     const result = await this.prisma.$transaction(async (tx) => {
-      await acquireEmailLock(tx, email);
+      const emailKey = this.failureKey('email', email);
+      const ipKey = this.failureKey('ip', ip);
+      await acquireRateLimitLocks(tx, emailKey, ipKey);
+      const failureWindow = new Date(now.getTime() - 15 * 60_000);
+      const [emailFailures, ipFailures] = await Promise.all([
+        tx.otpVerificationFailure.count({ where: { emailKey, attemptedAt: { gt: failureWindow } } }),
+        tx.otpVerificationFailure.count({ where: { ipKey, attemptedAt: { gt: failureWindow } } }),
+      ]);
+      if (emailFailures >= this.getPositiveInteger('OTP_MAX_FAILED_VERIFICATIONS_PER_EMAIL', 10) || ipFailures >= this.getPositiveInteger('OTP_MAX_FAILED_VERIFICATIONS_PER_IP', 50)) return { success: false as const };
+      const recordFailure = () => tx.otpVerificationFailure.create({ data: { emailKey, ipKey, attemptedAt: now } });
       const challenge = await tx.otpChallenge.findFirst({
         where: {
           email,
@@ -107,7 +114,10 @@ export class AuthService {
         challenge.expiresAt > now &&
         challenge.attemptCount < challenge.maxAttempts;
 
-      if (!challenge) return { success: false as const };
+      if (!challenge) {
+        await recordFailure();
+        return { success: false as const };
+      }
       if (!isUsable) {
         if (
           challenge.status === OtpChallengeStatus.ACTIVE &&
@@ -118,6 +128,7 @@ export class AuthService {
             data: { status: OtpChallengeStatus.REVOKED, revokedAt: now },
           });
         }
+        await recordFailure();
         return { success: false as const };
       }
 
@@ -133,6 +144,7 @@ export class AuthService {
               : {}),
           },
         });
+        await recordFailure();
         return { success: false as const };
       }
 
@@ -142,29 +154,15 @@ export class AuthService {
 
       if (challenge.purpose === OtpPurpose.REGISTRATION) {
         user ??= await tx.user.findUnique({ where: { email: challenge.email } });
-        if (user && user.email !== challenge.email) {
+        if (user) {
           await revokeChallenge(tx, challenge.id, now);
+          await recordFailure();
           return { success: false as const };
         }
-        if (!user) {
-          user = await tx.user.create({
-            data: {
-              email: challenge.email,
-              status: UserStatus.ACTIVE,
-              emailVerifiedAt: now,
-              roles: { create: [{ role: 'MEMBER' }] },
-            },
-          });
-        } else if (
-          user.status === UserStatus.PENDING_VERIFICATION &&
-          !user.emailVerifiedAt
-        ) {
-          user = await tx.user.update({
-            where: { id: user.id },
-            data: { status: UserStatus.ACTIVE, emailVerifiedAt: now },
-          });
-        } else {
+      } else if (challenge.purpose === OtpPurpose.EMAIL_CHANGE) {
+        if (!user || user.status !== UserStatus.ACTIVE || user.id !== challenge.userId || await tx.user.findUnique({ where: { email: challenge.email } })) {
           await revokeChallenge(tx, challenge.id, now);
+          await recordFailure();
           return { success: false as const };
         }
       } else if (
@@ -174,13 +172,8 @@ export class AuthService {
         user.emailVerifiedAt === null
       ) {
         await revokeChallenge(tx, challenge.id, now);
+        await recordFailure();
         return { success: false as const };
-      }
-
-      if (signupRevision) {
-        await tx.profile.create({
-          data: { profileCode: createProfileCode(), createdByUserId: user.id, revisions: { create: signupRevision } },
-        });
       }
 
       await tx.otpChallenge.update({
@@ -188,30 +181,50 @@ export class AuthService {
         data: {
           status: OtpChallengeStatus.CONSUMED,
           consumedAt: now,
-          userId: user.id,
+          ...(user ? { userId: user.id } : {}),
         },
       });
-
-      const sessionToken = await createSession(tx, user.id, SessionMethod.EMAIL_OTP, request);
-      return { success: true as const, sessionToken };
+      const proofToken = randomBytes(32).toString('base64url');
+      const proofPurpose = challenge.purpose === OtpPurpose.REGISTRATION
+        ? AuthenticationProofPurpose.SIGNUP
+        : challenge.purpose === OtpPurpose.ENROLLMENT
+          ? AuthenticationProofPurpose.ENROLLMENT
+          : challenge.purpose === OtpPurpose.EMAIL_CHANGE
+            ? AuthenticationProofPurpose.EMAIL_CHANGE
+          : AuthenticationProofPurpose.RECOVERY;
+      await tx.authenticationProof.create({
+        data: {
+          userId: user?.id,
+          email,
+          purpose: proofPurpose,
+          verifierHash: createHash('sha256').update(proofToken).digest('hex'),
+          expiresAt: new Date(now.getTime() + 10 * 60_000),
+        },
+      });
+      return { success: true as const, proofToken };
     });
 
     if (!result.success) throw new BadRequestException(INVALID_OTP_MESSAGE);
-    return { authenticated: true as const, sessionToken: result.sessionToken };
+    return { authenticated: false as const, proofToken: result.proofToken };
   }
 
   private async issueChallenge(
     email: string,
     purpose: OtpPurpose,
     requestIp?: string,
+    accountUserId?: string,
   ): Promise<IssueResult> {
     const ip = normalizeIp(requestIp);
     const now = new Date();
 
     return this.prisma.$transaction(async (tx) => {
-      await acquireRateLimitLocks(tx, email, ip);
-      const user = await tx.user.findUnique({ where: { email } });
-      const eligible = await this.isEligibleUser(tx, user?.id, email, purpose);
+      await acquireRateLimitLocks(tx, this.failureKey('email', email), this.failureKey('ip', ip ?? 'unknown'));
+      const user = accountUserId
+        ? await tx.user.findUnique({ where: { id: accountUserId } })
+        : await tx.user.findUnique({ where: { email } });
+      const eligible = purpose === OtpPurpose.EMAIL_CHANGE
+        ? Boolean(user && user.status === UserStatus.ACTIVE && user.email !== email && !(await tx.user.findUnique({ where: { email } })))
+        : await this.isEligibleUser(tx, user?.id, email, purpose);
       const windowStart = new Date(now.getTime() - SEND_WINDOW_MS);
       const contactLimit = this.getPositiveInteger(
         'OTP_MAX_SENDS_PER_EMAIL_PER_HOUR',
@@ -358,7 +371,12 @@ export class AuthService {
     if (purpose === OtpPurpose.REGISTRATION) {
       return user.status === UserStatus.PENDING_VERIFICATION && !user.emailVerifiedAt;
     }
-    return user.status === UserStatus.ACTIVE && user.emailVerifiedAt !== null;
+    if (user.status !== UserStatus.ACTIVE || user.emailVerifiedAt === null) return false;
+    const roles = await tx.userRole.findMany({ where: { userId: user.id }, select: { role: true } });
+    if (!roles.some(({ role }) => role === 'MEMBER') || roles.some(({ role }) => role === 'ADMIN')) return false;
+    if (purpose === OtpPurpose.ENROLLMENT) return user.passwordHash === null;
+    if (purpose === OtpPurpose.RECOVERY) return Boolean(user.passwordHash);
+    return false;
   }
 
   private async createSuppressedChallenge(
@@ -425,6 +443,12 @@ export class AuthService {
     }
     return value;
   }
+
+  private failureKey(scope: 'email' | 'ip', value: string) {
+    const secret = this.config.get<string>('OTP_HMAC_SECRET');
+    if (!secret || Buffer.byteLength(secret) < 32) throw new ServiceUnavailableException('OTP authentication is not configured');
+    return createHmac('sha256', secret).update(`otp-failure:${scope}:${value}`).digest('hex');
+  }
 }
 
 function normalizeEmail(email: string): string {
@@ -457,10 +481,10 @@ async function countRequestsFromIp(
 
 async function acquireRateLimitLocks(
   tx: Prisma.TransactionClient,
-  email: string,
-  ip?: string,
+  emailKey: string,
+  ipKey?: string,
 ): Promise<void> {
-  const keys = [`otp-email:${email}`, ...(ip ? [`otp-ip:${ip}`] : [])].sort();
+  const keys = [`otp-email:${emailKey}`, ...(ipKey ? [`otp-ip:${ipKey}`] : [])].sort();
   for (const key of keys) {
     await acquireAdvisoryTransactionLock(tx, key);
   }

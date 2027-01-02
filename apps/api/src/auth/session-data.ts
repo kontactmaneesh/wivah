@@ -17,10 +17,12 @@ export async function createSession(
 ) {
   const token = randomBytes(32).toString('base64url');
   const now = new Date();
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { credentialVersion: true } });
   await tx.session.create({
     data: {
       userId,
       method,
+      credentialVersion: user.credentialVersion,
       secretHash: createHash('sha256').update(token).digest('hex'),
       userAgent: request.userAgent?.slice(0, 512),
       ipAddress: normalizeIp(request.requestIp),

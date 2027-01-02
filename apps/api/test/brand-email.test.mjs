@@ -54,4 +54,12 @@ test('verification payloads include Wivaah copy, expiry, and suppression rules',
   assert.equal(encryptedPayloads[1].subject, 'Your Wivaah verification code');
   assert.match(encryptedPayloads[1].text, /expires in 10 minutes/);
   assert.equal(generatedCodeCount, 2);
+  service.issueChallenge = async () => ({ deliveryId: 'private-delivery' });
+  service.emailDelivery = { dispatchAfterCommit: async () => {} };
+  for (const response of [
+    await service.requestOtp('member@example.test', 'REGISTRATION'),
+    await service.resendOtp('member@example.test', 'REGISTRATION'),
+  ]) {
+    assert.doesNotMatch(JSON.stringify(response), /123456|member@example|private-delivery|verifier|localCode/);
+  }
 });
