@@ -5,12 +5,13 @@ import { PrismaService } from '../database/prisma.service';
 import { PasswordRateLimitService } from '../auth/password-rate-limit.service';
 import { createSession } from '../auth/session-data';
 import type { AdminDecisionDto, AdminProfileQueryDto } from './admin.dto';
+import { NotificationsService, reviewType } from '../notifications/notifications.service';
 
 const DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=19456,t=2,p=1$t7VIqZ47bYzOZkySXkL6qQ$/4SGxdiDtlaHujg3kMYkGAyBVtIvZs9y64wuRlwcPkM';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly limits: PasswordRateLimitService) {}
+  constructor(private readonly prisma: PrismaService, private readonly limits: PasswordRateLimitService, private readonly notifications: NotificationsService) {}
 
   async login(emailValue: string, password: string, client: { requestIp: string; userAgent?: string }) {
     const email = emailValue.trim().toLowerCase();
@@ -118,7 +119,7 @@ export class AdminService {
   async decide(profileId: string, actorUserId: string, input: AdminDecisionDto) {
     const reason = input.reason?.trim();
     if (input.decision !== AdminProfileDecisionType.APPROVED && !reason) throw new ConflictException('A reason is required for this decision.');
-    return this.prisma.$transaction(async (tx) => {
+    const { decision, recipientId } = await this.prisma.$transaction(async (tx) => {
       const profile = await tx.profile.findUnique({ where: { id: profileId }, select: { id: true, status: true, createdByUserId: true } });
       if (!profile || profile.status !== ProfileStatus.PENDING_APPROVAL) throw new ConflictException('This profile is no longer pending review. Refresh the queue.');
       if (profile.createdByUserId === actorUserId) throw new ForbiddenException('You cannot review your own profile.');
@@ -136,8 +137,14 @@ export class AdminService {
       if (profileUpdate.count !== 1) throw new ConflictException('This profile is no longer pending review. Refresh the queue.');
       await tx.recommendationGeneration.update({ where: { id: 'all' }, data: { generation: { increment: 1 } } });
       await tx.recommendationSnapshot.deleteMany();
-      return { data: await tx.adminProfileDecision.create({ data: { profileId, revisionId: revision.id, actorUserId, decision: status, reason: reason || null } }), meta: {} };
+      const decision = await tx.adminProfileDecision.create({ data: { profileId, revisionId: revision.id, actorUserId, decision: status, reason: reason || null } });
+      return { decision, recipientId: profile.createdByUserId };
     });
+    await this.notifications.deliver({
+      recipientId, type: reviewType(decision.decision), sourceKey: decision.id,
+      profileId, revisionId: decision.revisionId, occurredAt: decision.createdAt,
+    });
+    return { data: decision, meta: {} };
   }
 
   async ownerDecision(userId: string, profileId: string) {

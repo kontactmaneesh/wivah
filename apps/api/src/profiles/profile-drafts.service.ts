@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   AdminProfileDecisionType,
+  NotificationType,
   MaritalStatus,
   ProfileGender,
   ProfileRevisionStatus,
@@ -19,6 +20,7 @@ import { PrismaService } from '../database/prisma.service';
 import { parseAndValidateBirthDate } from './profile-birth-date';
 import { createProfileCode } from './profile-code';
 import { SubmitProfileDto, UpdateProfileDraftDto } from './profile-draft.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const sensitiveSections: ProfileSectionKey[] = [
   ProfileSectionKey.RELIGION_COMMUNITY, ProfileSectionKey.FAMILY_DETAILS, ProfileSectionKey.LIFESTYLE,
@@ -43,7 +45,7 @@ const completionFields = 6;
 
 @Injectable()
 export class ProfileDraftsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
   async listForUser(userId: string, passwordPilot = false) {
     const profiles = await this.prisma.profile.findMany({
@@ -359,11 +361,26 @@ export class ProfileDraftsService {
     if (missing.length) throw new ConflictException({ message: 'Complete the required profile fields before submitting.', fields: missing });
 
     const submittedAt = new Date();
-    await this.prisma.$transaction(async (tx) => {
+    const isCorrection = await this.prisma.$transaction(async (tx) => {
+      const previousRevision = await tx.profileRevision.findFirst({
+        where: { profileId, revisionNumber: revision.revisionNumber - 1 },
+        select: { id: true },
+      });
+      const previousDecision = previousRevision ? await tx.adminProfileDecision.findFirst({
+        where: { profileId, revisionId: previousRevision.id, decision: AdminProfileDecisionType.CHANGES_REQUESTED },
+        select: { id: true },
+      }) : null;
       const profileChange = await tx.profile.updateMany({ where: { id: profileId, createdByUserId: userId, status: ProfileStatus.DRAFT, visibility: ProfileVisibility.PRIVATE }, data: { status: ProfileStatus.PENDING_APPROVAL } });
       const revisionChange = await tx.profileRevision.updateMany({ where: { id: revision.id, profileId, status: ProfileRevisionStatus.DRAFT, updatedAt: revision.updatedAt }, data: { status: ProfileRevisionStatus.PENDING_APPROVAL, submittedAt } });
       if (profileChange.count !== 1 || revisionChange.count !== 1) throw new ConflictException('Your saved profile changed. Refresh and try again.');
+      return previousDecision !== null && revision.revisionNumber > 1;
     });
+    if (isCorrection) {
+      await this.notifications.deliver({
+        recipientId: userId, type: NotificationType.PROFILE_RESUBMITTED, sourceKey: revision.id,
+        profileId, revisionId: revision.id, occurredAt: submittedAt,
+      });
+    }
     const updated = await this.prisma.profile.findUniqueOrThrow({ where: { id: profileId }, include: draftInclude });
     return { data: toDraftResponse(updated), meta: {} };
   }

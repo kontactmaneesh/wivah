@@ -159,6 +159,7 @@ model User {
   profilesCreated Profile[]
   shortlists      Shortlist[]
   adminDecisions  AdminProfileDecision[] @relation("AdminDecisionActor")
+  notifications   Notification[]
 
   @@map("users")
 }
@@ -178,6 +179,7 @@ model Profile {
   sectionVisibilities ProfileSectionVisibility[]
   shortlists          Shortlist[]
   adminDecisions      AdminProfileDecision[]
+  notifications       Notification[] @relation("NotificationProfile")
   interestsSent       Interest[]                 @relation("InterestSender")
   interestsReceived   Interest[]                 @relation("InterestRecipient")
   interestContactConsents InterestContactConsent[]
@@ -378,6 +380,39 @@ model AdminProfileDecision {
   @@index([actorUserId, createdAt])
   @@index([decision, createdAt])
   @@map("admin_profile_decisions")
+}
+
+enum NotificationType {
+  PROFILE_APPROVED
+  PROFILE_CHANGES_REQUESTED
+  PROFILE_REJECTED
+  PROFILE_RESUBMITTED
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @db.Uuid
+  type        NotificationType
+  sourceKey   String           @db.VarChar(100)
+  profileId   String           @db.Uuid
+  revisionId  String           @db.Uuid
+  occurredAt  DateTime         @default(now())
+  createdAt   DateTime         @default(now())
+  readAt      DateTime?
+  recipient   User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  profile     Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade, name: "NotificationProfile")
+
+  @@unique([recipientId, type, sourceKey])
+  @@index([recipientId, occurredAt, id])
+  @@index([recipientId, readAt, occurredAt, id])
+  @@map("notifications")
+}
+
+model NotificationRecoveryState {
+  id        Int      @id @default(1)
+  startedAt DateTime @default(now())
+
+  @@map("notification_recovery_state")
 }
 
 // This singleton stores fictional local preview data only. Its API route is

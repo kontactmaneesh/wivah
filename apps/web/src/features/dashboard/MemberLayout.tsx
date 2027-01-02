@@ -7,6 +7,7 @@ import { getMyProfiles, ProfileApiError } from '../profiles/profile.api';
 import type { MemberProfileDraft } from '../profiles/profile.types';
 import { ShortlistProvider } from '../shortlists/ShortlistContext';
 import { getInterests } from '../landing/api/interestsApi';
+import { NotificationBell, NotificationProvider } from '../notifications/NotificationsPage';
 
 type MemberContextValue = { profile: MemberProfileDraft | null; refreshProfile: () => void; updateProfile: (profile: MemberProfileDraft) => void; passwordPilot: boolean };
 const MemberContext = createContext<MemberContextValue | null>(null);
@@ -83,15 +84,18 @@ export function MemberLayout() {
     } finally { setSigningOut(false); }
   }
 
+
+
   const value = useMemo(() => ({ profile, passwordPilot, refreshProfile: () => setProfileAttempt((value) => value + 1), updateProfile: (next: MemberProfileDraft) => { if (next.id === primaryProfileId) setProfile(next); } }), [profile, passwordPilot, primaryProfileId]);
   const name = profile?.revision?.displayName?.trim() || 'Member';
   const initials = name.split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase();
 
-  return <MemberContext.Provider value={value}><ShortlistProvider>
+  return <MemberContext.Provider value={value}><ShortlistProvider><NotificationProvider key={gate} active={gate === 'ready'}>
     <div className="app-shell min-h-screen bg-canvas text-ink">
       <header className="topbar topbar-pilot member-topbar">
         <Link className="brand" to="/" aria-label="Wivaah public homepage"><span className="brand-mark" aria-hidden="true"><Icon name="heart" size={17} /></span><span className="brand-copy"><strong>Wivaah</strong><small>Curated Matrimony</small></span></Link>
         <div className="topbar-actions">
+          {gate === 'ready' && <NotificationBell />}
           <details className="dashboard-account-menu"><summary className="account-button" aria-label={`Account menu for ${name}`}><span className="avatar-initials" aria-hidden="true">{initials || 'M'}</span><span className="account-copy"><strong>{name}</strong><small>Member account</small></span><span className="account-chevron" aria-hidden="true">⌄</span></summary><div className="dashboard-account-actions"><button type="button" disabled={signingOut} onClick={() => void handleSignOut(false)}>Sign out</button><button type="button" disabled={signingOut} onClick={() => void handleSignOut(true)}>Sign out on all devices</button></div></details>
           <button className="icon-button mobile-menu-button" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="member-navigation" onClick={() => setMenuOpen((open) => !open)}><Icon name={menuOpen ? 'close' : 'menu'} /></button>
         </div>
@@ -103,6 +107,10 @@ export function MemberLayout() {
             <NavLink to="/member/discover" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="search" size={19} /><span>Discover Matches</span></NavLink>
             <NavLink to="/member/shortlisted" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Shortlisted</span></NavLink>
             <NavLink to="/member/interests" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="heart" size={19} /><span>Interests</span>{pendingInterestCount > 0 && <span className="nav-count" aria-label={`${pendingInterestCount} pending received interests`}>{pendingInterestCount}</span>}</NavLink>
+            <NavLink to="/member/notifications" onClick={event => {
+              if (document.querySelector('[data-unsaved-profile=true]') && !window.confirm('Discard unsaved profile edits? Cancel to save your changes.')) event.preventDefault();
+              else setMenuOpen(false);
+            }} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="bell" size={19} /><span>Notifications</span></NavLink>
             <NavLink to="/member/profiles" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>My Profile</span></NavLink>
             <NavLink to="/member/partner-preferences" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="sliders" size={19} /><span>Partner Preferences</span></NavLink>
             <NavLink to="/member/account/email" onClick={() => setMenuOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'nav-link-active' : ''}`}><Icon name="user" size={19} /><span>Verify email</span></NavLink>
@@ -115,5 +123,5 @@ export function MemberLayout() {
         </main>
       </div>
     </div>
-  </ShortlistProvider></MemberContext.Provider>;
+  </NotificationProvider></ShortlistProvider></MemberContext.Provider>;
 }

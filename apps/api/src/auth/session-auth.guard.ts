@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   UnauthorizedException,
+  SetMetadata,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
@@ -19,6 +20,9 @@ export type AuthenticatedRequest = Request & {
   authenticatedSessionId: string;
   sessionMethod: SessionMethod;
 };
+
+const MEMBER_ONLY = Symbol('memberOnly');
+export const MemberOnly = () => SetMetadata(MEMBER_ONLY, true);
 
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
@@ -76,7 +80,9 @@ export class SessionAuthGuard implements CanActivate {
       throw new UnauthorizedException('Authentication required');
     }
 
-    if (session.method === SessionMethod.PASSWORD) {
+    if (session.method === SessionMethod.PASSWORD || this.reflector.getAllAndOverride<boolean>(
+      MEMBER_ONLY, [context.getHandler(), context.getClass()],
+    )) {
       const roles = session.user.roles.map(({ role }) => role);
       if (!roles.includes(UserRoleName.MEMBER) || roles.includes(UserRoleName.ADMIN)) {
         throw new ForbiddenException('This action is unavailable to this account');
