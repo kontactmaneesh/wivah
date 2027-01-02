@@ -70,7 +70,7 @@ export class NotificationsService {
 
   private async recover(recipientId: string) {
     const state = await this.prisma.notificationRecoveryState.findUnique({ where: { id: 1 } });
-    if (!state) return false;
+    if (!state) return true;
     // Bound the missing events before materializing them in Node, even for long histories.
     const events = await this.prisma.$queryRaw<Prisma.NotificationCreateManyInput[]> `
       SELECT p."createdByUserId" AS "recipientId", e.*
@@ -93,15 +93,96 @@ export class NotificationsService {
           AND n.type = e.type::"NotificationType" AND n."sourceKey" = e."sourceKey")
       ORDER BY e."occurredAt" DESC, e."sourceKey" DESC LIMIT 51`;
     await this.write(events.slice(0, 50));
-    return events.length > 50;
+    if (events.length > 50) return true;
+    return this.recoverInterests(recipientId, 50 - events.length);
+  }
+
+  private async recoverInterests(recipientId: string, remaining: number) {
+    const state = await this.prisma.interestNotificationRecoveryState.findUnique({ where: { id: 1 } });
+    if (!state) return true;
+    const events = await this.prisma.$queryRaw<Prisma.NotificationCreateManyInput[]>`
+      WITH owner_profiles AS MATERIALIZED (
+        SELECT p.id FROM profiles p JOIN users u ON u.id = p."createdByUserId"
+        WHERE p."createdByUserId" = ${recipientId}::uuid
+          AND p.status::text = 'APPROVED'
+          AND p.visibility::text IN ('PUBLIC', 'REGISTERED_USERS')
+          AND u.status::text = 'ACTIVE'
+      ), candidates AS (
+        SELECT i.id::text AS "sourceKey", i.id AS "interestId", i."recipientProfileId" AS "profileId",
+          i."senderProfileId" AS "counterpartProfileId", ${recipientId}::uuid AS "recipientId",
+          'INTEREST_RECEIVED'::text AS type, i."createdAt" AS "occurredAt"
+        FROM owner_profiles received
+        JOIN interests i ON i."recipientProfileId" = received.id
+        WHERE i."createdAt" >= ${state.startedAt}
+          AND i.status::text IN ('PENDING', 'ACCEPTED')
+        UNION ALL
+        SELECT i.id::text, i.id, i."senderProfileId", i."recipientProfileId",
+          ${recipientId}::uuid, 'INTEREST_ACCEPTED'::text, i."respondedAt"
+        FROM owner_profiles sent
+        JOIN interests i ON i."senderProfileId" = sent.id
+        WHERE i.status::text = 'ACCEPTED' AND i."respondedAt" >= ${state.startedAt}
+      )
+      SELECT c."recipientId", c.type::"NotificationType" AS type, c."sourceKey", c."profileId",
+        NULL::uuid AS "revisionId", c."interestId", c."occurredAt"
+      FROM candidates c
+      JOIN profiles owner_profile ON owner_profile.id = c."profileId"
+        AND owner_profile."createdByUserId" = c."recipientId"
+        AND owner_profile.status::text = 'APPROVED'
+        AND owner_profile.visibility::text IN ('PUBLIC', 'REGISTERED_USERS')
+      JOIN users owner ON owner.id = c."recipientId" AND owner.status::text = 'ACTIVE'
+      JOIN profiles counterpart ON counterpart.id = c."counterpartProfileId"
+        AND counterpart.status::text = 'APPROVED'
+        AND counterpart.visibility::text IN ('PUBLIC', 'REGISTERED_USERS')
+      JOIN users counterpart_owner ON counterpart_owner.id = counterpart."createdByUserId"
+        AND counterpart_owner.status::text = 'ACTIVE'
+      JOIN profile_revisions published ON published.id = counterpart."publishedRevisionId"
+        AND published."profileId" = counterpart.id AND published.status::text = 'APPROVED'
+        AND published."displayName" IS NOT NULL AND published.gender IS NOT NULL
+        AND published."dateOfBirth" <= (CURRENT_DATE - INTERVAL '18 years')
+      WHERE c."recipientId" = ${recipientId}::uuid
+        AND NOT EXISTS (SELECT 1 FROM profile_section_visibilities visibility
+          WHERE visibility."profileId" = counterpart.id AND visibility.section::text = 'BASIC_INFORMATION'
+            AND visibility.visibility::text NOT IN ('PUBLIC', 'REGISTERED_USERS'))
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n."recipientId" = c."recipientId"
+          AND n.type = c.type::"NotificationType" AND n."sourceKey" = c."sourceKey")
+      ORDER BY c."occurredAt" DESC, c."sourceKey" DESC LIMIT ${remaining + 1}`;
+    await this.write(events.slice(0, remaining));
+    return events.length > remaining;
   }
 
   async target(recipientId: string, notificationId: string) {
     const notification = await this.prisma.notification.findFirst({
       where: { id: notificationId, recipientId },
-      select: { profileId: true, revisionId: true, type: true },
+      select: { profileId: true, revisionId: true, interestId: true, type: true },
     });
     if (!notification) throw new NotFoundException('Notification not found');
+    if (!notification.profileId) throw new NotFoundException('Notification not found');
+    if (notification.type === NotificationType.INTEREST_RECEIVED || notification.type === NotificationType.INTEREST_ACCEPTED) {
+      if (!notification.interestId) throw new NotFoundException('Notification not found');
+      const direction = notification.type === NotificationType.INTEREST_RECEIVED ? 'received' : 'sent';
+      const interest = await this.prisma.interest.findFirst({
+        where: {
+          id: notification.interestId,
+          ...(direction === 'received'
+            ? { recipientProfileId: notification.profileId, status: { in: ['PENDING', 'ACCEPTED'] } }
+            : { senderProfileId: notification.profileId, status: 'ACCEPTED' }),
+        },
+        select: { senderProfileId: true, recipientProfileId: true },
+      });
+      if (!interest) throw new NotFoundException('Notification not found');
+      const ownerProfile = await this.prisma.profile.findFirst({
+        where: {
+          id: notification.profileId, createdByUserId: recipientId, status: 'APPROVED',
+          visibility: { in: ['PUBLIC', 'REGISTERED_USERS'] },
+          createdBy: { is: { status: 'ACTIVE' } },
+          publishedRevision: { is: { status: 'APPROVED' } },
+        },
+        select: { id: true },
+      });
+      const counterpartId = direction === 'received' ? interest.senderProfileId : interest.recipientProfileId;
+      if (!ownerProfile || !(await this.memberCanSeeProfile(recipientId, counterpartId))) throw new NotFoundException('Notification not found');
+      return { data: { kind: 'interest' as const, interestId: notification.interestId, tab: direction }, meta: {} };
+    }
     const profile = await this.prisma.profile.findFirst({
       where: { id: notification.profileId, createdByUserId: recipientId },
       select: { id: true, status: true, revisions: { orderBy: { revisionNumber: 'desc' }, take: 1, select: { id: true } } },
@@ -112,7 +193,27 @@ export class NotificationsService {
       throw new NotFoundException('Notification not found');
     }
     const superseded = profile.revisions[0].id !== notification.revisionId || profile.status !== status;
-    return { data: { profileId: profile.id, section: superseded ? 'current' : section, superseded }, meta: {} };
+    return { data: { kind: 'profile' as const, profileId: profile.id, section: superseded ? 'current' : section, superseded }, meta: {} };
+  }
+
+  private async memberCanSeeProfile(viewerId: string, profileId: string) {
+    const cutoff = new Date();
+    cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 18);
+    const profile = await this.prisma.profile.findFirst({
+      where: {
+        id: profileId,
+        createdByUserId: { not: viewerId },
+        status: 'APPROVED',
+        visibility: { in: ['PUBLIC', 'REGISTERED_USERS'] },
+        createdBy: { is: { status: 'ACTIVE' } },
+        publishedRevision: { is: {
+          status: 'APPROVED', displayName: { not: null }, gender: { not: null }, dateOfBirth: { lte: cutoff },
+        } },
+        sectionVisibilities: { none: { section: 'BASIC_INFORMATION', visibility: { notIn: ['PUBLIC', 'REGISTERED_USERS'] } } },
+      },
+      select: { id: true },
+    });
+    return Boolean(profile);
   }
 
   async markRead(recipientId: string, id: string) {
@@ -132,6 +233,8 @@ const registry = {
   PROFILE_CHANGES_REQUESTED: { title: 'Changes requested', summary: 'Your profile needs an update.', action: 'View feedback', section: 'feedback', status: 'CHANGES_REQUESTED' },
   PROFILE_REJECTED: { title: 'Profile rejected', summary: 'A decision is available in My Profile.', action: 'View decision', section: 'decision', status: 'REJECTED' },
   PROFILE_RESUBMITTED: { title: 'Profile resubmitted', summary: 'Your corrections were sent for review.', action: 'View status', section: 'pending', status: 'PENDING_APPROVAL' },
+  INTEREST_RECEIVED: { title: 'Interest received', summary: 'You have a new interest to review.', action: 'View interest', section: '', status: '' },
+  INTEREST_ACCEPTED: { title: 'Interest accepted', summary: 'An interest you sent was accepted.', action: 'View interest', section: '', status: '' },
 } satisfies Record<NotificationType, { title: string; summary: string; action: string; section: string; status: string }>;
 
 function template(type: NotificationType) {

@@ -206,9 +206,11 @@ model Interest {
   sender             Profile        @relation("InterestSender", fields: [senderProfileId], references: [id], onDelete: Restrict)
   recipient          Profile        @relation("InterestRecipient", fields: [recipientProfileId], references: [id], onDelete: Restrict)
   contactConsents    InterestContactConsent[]
+  notifications      Notification[] @relation("NotificationInterest")
 
   @@index([recipientProfileId, status, createdAt])
   @@index([senderProfileId, createdAt])
+  @@index([senderProfileId, status, respondedAt])
   @@index([senderProfileId, recipientProfileId, status, createdAt])
   @@map("interests")
 }
@@ -387,6 +389,8 @@ enum NotificationType {
   PROFILE_CHANGES_REQUESTED
   PROFILE_REJECTED
   PROFILE_RESUBMITTED
+  INTEREST_RECEIVED
+  INTEREST_ACCEPTED
 }
 
 model Notification {
@@ -394,17 +398,20 @@ model Notification {
   recipientId String           @db.Uuid
   type        NotificationType
   sourceKey   String           @db.VarChar(100)
-  profileId   String           @db.Uuid
-  revisionId  String           @db.Uuid
+  profileId   String?          @db.Uuid
+  revisionId  String?          @db.Uuid
+  interestId  String?          @db.Uuid
   occurredAt  DateTime         @default(now())
   createdAt   DateTime         @default(now())
   readAt      DateTime?
   recipient   User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
-  profile     Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade, name: "NotificationProfile")
+  profile     Profile?         @relation(fields: [profileId], references: [id], onDelete: Cascade, name: "NotificationProfile")
+  interest    Interest?        @relation("NotificationInterest", fields: [interestId], references: [id], onDelete: SetNull)
 
   @@unique([recipientId, type, sourceKey])
   @@index([recipientId, occurredAt, id])
   @@index([recipientId, readAt, occurredAt, id])
+  @@index([recipientId, interestId])
   @@map("notifications")
 }
 
@@ -413,6 +420,13 @@ model NotificationRecoveryState {
   startedAt DateTime @default(now())
 
   @@map("notification_recovery_state")
+}
+
+model InterestNotificationRecoveryState {
+  id        Int      @id @default(1)
+  startedAt DateTime @default(now())
+
+  @@map("interest_notification_recovery_state")
 }
 
 // This singleton stores fictional local preview data only. Its API route is

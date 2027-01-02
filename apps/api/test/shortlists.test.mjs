@@ -14,7 +14,7 @@ import sharp from 'sharp';
 import argon2 from 'argon2';
 
 const require = createRequire(import.meta.url);
-const { interestResendAvailableAt, isInterestCooldownActive } = require('../dist/src/interests/interest-cooldown.js');
+const { interestResendAvailableAt, isInterestCooldownActive } = require('../dist/apps/api/src/interests/interest-cooldown.js');
 const COOLDOWN_MS = 72 * 60 * 60_000;
 
 const webOrigin = 'http://127.0.0.1:5173';
@@ -23,7 +23,7 @@ const password = 'Example passphrase — blue river';
 test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
   const database = new URL(process.env.DATABASE_URL);
   assert.equal(database.hostname, '127.0.0.1');
-  assert.equal(database.pathname, '/wivah_dev');
+  assert.equal(database.pathname, '/wivah_dev_v2', 'integration fixtures must use the clean replacement database');
   const name = `wivah_shortlist_test_${randomBytes(6).toString('hex')}`;
   const admin = new pg.Client({ connectionString: database.href });
   await admin.connect();
@@ -38,13 +38,23 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     const folders = (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory());
     const migrationNames = folders.map((entry) => entry.name).sort();
     const jobsMigrationName = migrationNames.find((folder) => folder.endsWith('_photo_jobs'));
+    const interestNotificationsMigration = migrationNames.find((folder) => folder.endsWith('_member_interest_notifications'));
     assert.ok(jobsMigrationName);
-    for (const folder of migrationNames.filter((name) => name !== jobsMigrationName)) await db.query(await readFile(new URL(`${folder}/migration.sql`, migrations), 'utf8'));
+    assert.ok(interestNotificationsMigration);
+    for (const folder of migrationNames.filter((name) => name !== jobsMigrationName && name !== interestNotificationsMigration)) await db.query(await readFile(new URL(`${folder}/migration.sql`, migrations), 'utf8'));
     const seed = spawn(process.execPath, [new URL('../prisma/seed.mjs', import.meta.url).pathname], { env: { ...process.env, DATABASE_URL: database.href, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let seedOutput = '';
     seed.stdout.on('data', (chunk) => { seedOutput += chunk; });
     seed.stderr.on('data', (chunk) => { seedOutput += chunk; });
     assert.equal((await once(seed, 'exit'))[0], 0, seedOutput);
+    const legacyNotice = await db.query(`INSERT INTO notifications(id,"recipientId",type,"sourceKey","profileId","revisionId","occurredAt","readAt")
+      SELECT $1,p."createdByUserId",'PROFILE_APPROVED',$2,p.id,r.id,NOW()-INTERVAL '2 days',NOW()-INTERVAL '1 day'
+      FROM profiles p JOIN profile_revisions r ON r.id=p."publishedRevisionId" LIMIT 1
+      RETURNING id,"recipientId","profileId","revisionId","occurredAt","readAt"`, [randomUUID(), `migration-preserve-${randomUUID()}`]);
+    assert.equal(legacyNotice.rowCount, 1, 'fixture includes a populated, already-read review notice before the interest migration');
+    await db.query(await readFile(new URL(`${interestNotificationsMigration}/migration.sql`, migrations), 'utf8'));
+    const preservedNotice = await db.query('SELECT id,"recipientId","profileId","revisionId","occurredAt","readAt" FROM notifications WHERE id=$1', [legacyNotice.rows[0].id]);
+    assert.deepEqual(preservedNotice.rows[0], legacyNotice.rows[0], 'interest migration preserves existing review targets, event time and read time');
     // Public discovery now requires one approved photo even when guest preview
     // is disabled. A metadata-only synthetic fixture is enough for this API test.
     const publicRevisions = await db.query(`SELECT "publishedRevisionId" FROM profiles WHERE "publishedRevisionId" IS NOT NULL`);
@@ -64,18 +74,28 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     await db.query(`INSERT INTO user_roles("userId",role) VALUES($1,'ADMIN')`,[adminId]);
 
     const port = await availablePort();
-    child = spawn(process.execPath, [new URL('../dist/src/main.js', import.meta.url).pathname], {
-      env: { ...process.env, NODE_ENV: 'development', DATABASE_URL: database.href, PORT: String(port), WEB_ORIGIN: webOrigin, LOCAL_PASSWORD_AUTH_ENABLED: 'true', ADMIN_PILOT_ENABLED:'true', PASSWORD_PILOT_RATE_LIMIT_SECRET: randomBytes(32).toString('hex'), RESEND_API_KEY: '' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let logs = '';
-    child.stdout.on('data', (chunk) => { logs += chunk; });
-    child.stderr.on('data', (chunk) => { logs += chunk; });
     const base = `http://127.0.0.1:${port}/api/v1`;
-    for (let i = 0; i < 50; i++) {
-      try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* wait */ }
-      if (i === 49) assert.fail(`API did not start: ${logs}`);
-      await sleep(100);
+    async function startApi() {
+      child = spawn(process.execPath, [new URL('../dist/apps/api/src/main.js', import.meta.url).pathname], {
+        env: { ...process.env, NODE_ENV: 'development', DATABASE_URL: database.href, PORT: String(port), WEB_ORIGIN: webOrigin, LOCAL_PASSWORD_AUTH_ENABLED: 'true', ADMIN_PILOT_ENABLED:'true', PASSWORD_PILOT_RATE_LIMIT_SECRET: randomBytes(32).toString('hex'), RESEND_API_KEY: '' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let logs = '';
+      child.stdout.on('data', (chunk) => { logs += chunk; });
+      child.stderr.on('data', (chunk) => { logs += chunk; });
+      for (let i = 0; i < 50; i++) {
+        try { if ((await fetch(`${base}/health`)).ok) return; } catch { /* wait */ }
+        if (i === 49) assert.fail(`API did not start: ${logs}`);
+        await sleep(100);
+      }
+    }
+    await startApi();
+    async function restartApi() {
+      const previous = child;
+      const exited = once(previous, 'exit');
+      previous.kill('SIGTERM');
+      await exited;
+      await startApi();
     }
 
     async function call(path, { method = 'GET', body, cookie = '', csrf = '', origin = webOrigin } = {}) {
@@ -146,10 +166,44 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     assert.equal('email' in senderPreview.body.data.profile, false);
     assert.equal('mobileNumber' in senderPreview.body.data.profile, false);
     assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId }, cookie: interestSender.cookie })).status, 403, 'interest writes require CSRF');
+    await db.query(`CREATE FUNCTION test_fail_interest_received() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.type::text = 'INTEREST_RECEIVED' THEN RAISE EXCEPTION 'injected notice failure'; END IF; RETURN NEW; END; $$`);
+    await db.query('CREATE TRIGGER test_fail_interest_received BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION test_fail_interest_received()');
     const interestWrites = await Promise.all([1, 2].map(() => call('/interests', { method: 'POST', body: { recipientProfileId }, cookie: interestSender.cookie, csrf: interestSender.csrf })));
+    await db.query('DROP TRIGGER test_fail_interest_received ON notifications');
+    await db.query('DROP FUNCTION test_fail_interest_received()');
     assert.equal(interestWrites.filter((result) => result.status === 201).length, 1, 'concurrent duplicate sends create one request');
     assert.equal(interestWrites.filter((result) => result.status === 409).length, 1);
     const interestId = interestWrites.find((result) => result.status === 201).body.data.id;
+    assert.equal((await db.query('SELECT status FROM interests WHERE id=$1', [interestId])).rows[0].status, 'PENDING', 'notification insert failure does not roll back the committed send');
+    assert.equal(Number((await db.query('SELECT count(*) FROM notifications WHERE "recipientId"=$1 AND "interestId"=$2 AND type=\'INTEREST_RECEIVED\'', [(await db.query('SELECT id FROM users WHERE email=$1', [interestSender.email])).rows[0].id, interestId])).rows[0].count), 0, 'sender receives no send confirmation');
+    await db.query('DELETE FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_RECEIVED\'', [interestId]);
+    await restartApi();
+    const receivedNotices = await call('/notifications?filter=all', { cookie: interestRecipient.cookie });
+    let receivedNotice = receivedNotices.body.data.find((item) => item.type === 'INTEREST_RECEIVED');
+    assert.ok(receivedNotice, 'a missing received notice is recovered from committed interest history');
+    assert.equal(Object.hasOwn(receivedNotice, 'interestId'), false, 'inbox rows omit private interest identifiers');
+    assert.equal(Object.hasOwn(receivedNotice, 'email'), false, 'inbox rows omit account contacts');
+    assert.equal(receivedNotices.body.meta.unreadCount, 1);
+    assert.equal(new Date(receivedNotice.occurredAt).toISOString(), (await db.query(`SELECT to_char("createdAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt" FROM interests WHERE id=$1`, [interestId])).rows[0].createdAt);
+    assert.equal((await call('/notifications?filter=all', { cookie: interestRecipient.cookie })).body.data.filter((item) => item.type === 'INTEREST_RECEIVED').length, 1, 'retries do not duplicate received notices');
+    assert.equal((await call(`/notifications/${receivedNotice.id}/read`, { method: 'POST', cookie: interestRecipient.cookie })).status, 403, 'notification read changes require CSRF');
+    assert.equal((await call(`/notifications/${receivedNotice.id}/read`, { method: 'POST', cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200);
+    const retainedReadAt = (await call('/notifications?filter=all', { cookie: interestRecipient.cookie })).body.data.find((item) => item.id === receivedNotice.id).readAt;
+    assert.ok(retainedReadAt, 'the recovered notice can be marked read');
+    assert.equal((await call('/notifications?filter=all', { cookie: interestRecipient.cookie })).body.data.find((item) => item.id === receivedNotice.id).readAt, retainedReadAt, 'recovery retries preserve read state');
+    await db.query('DELETE FROM notifications WHERE id=$1', [receivedNotice.id]);
+    await db.query('UPDATE profiles SET visibility=\'PRIVATE\' WHERE id=$1', [recipientProfileId]);
+    await call('/notifications?filter=all', { cookie: interestRecipient.cookie });
+    assert.equal(Number((await db.query('SELECT count(*) FROM notifications WHERE "interestId"=$1', [interestId])).rows[0].count), 0, 'recovery skips an owner profile that is no longer eligible');
+    await db.query('UPDATE profiles SET visibility=\'PUBLIC\' WHERE id=$1', [recipientProfileId]);
+    receivedNotice = (await call('/notifications?filter=all', { cookie: interestRecipient.cookie })).body.data.find((item) => item.type === 'INTEREST_RECEIVED');
+    assert.ok(receivedNotice, 'recovery resumes after owner eligibility returns');
+    assert.equal((await call(`/notifications/${receivedNotice.id}/target`, { cookie: interestRecipient.cookie })).body.data.interestId, interestId);
+    assert.equal((await call(`/notifications/${receivedNotice.id}/target`, { cookie: interestSender.cookie })).status, 404, 'notification targets are owner-scoped');
+    assert.equal((await call(`/notifications/${receivedNotice.id}/target`)).status, 401, 'notification targets require a session');
+    assert.equal((await call(`/interests/${interestId}/notification-entry`, { cookie: first.cookie })).status, 404, 'exact entry lookup is participant-scoped');
+    assert.equal((await call(`/interests/${interestId}/notification-entry`, { cookie: interestRecipient.cookie })).body.meta.direction, 'received');
     const receivedInterests = await call('/interests/received', { cookie: interestRecipient.cookie });
     assert.equal(receivedInterests.status, 200);
     assert.equal(receivedInterests.body.meta.pendingReceivedCount, 1);
@@ -160,7 +214,25 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     const recipientContactPreview = await call(`/interests/${interestId}/contact-preview`, { cookie: interestRecipient.cookie });
     assert.equal(recipientContactPreview.body.data.ownContacts.email, interestRecipient.email);
     assert.equal(recipientContactPreview.body.data.ownContacts.mobileNumber, '+919876543210');
+    await db.query(`CREATE FUNCTION test_fail_interest_accepted() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.type::text = 'INTEREST_ACCEPTED' THEN RAISE EXCEPTION 'injected notice failure'; END IF; RETURN NEW; END; $$`);
+    await db.query('CREATE TRIGGER test_fail_interest_accepted BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION test_fail_interest_accepted()');
     assert.equal((await call(`/interests/${interestId}/accept`, { method: 'POST', cookie: interestRecipient.cookie, csrf: interestRecipient.csrf })).status, 200);
+    await db.query('DROP TRIGGER test_fail_interest_accepted ON notifications');
+    await db.query('DROP FUNCTION test_fail_interest_accepted()');
+    assert.equal((await db.query('SELECT status FROM interests WHERE id=$1', [interestId])).rows[0].status, 'ACCEPTED', 'notification insert failure does not roll back committed acceptance');
+    await db.query('DELETE FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_ACCEPTED\'', [interestId]);
+    await restartApi();
+    const acceptedNotices = await call('/notifications?filter=all', { cookie: interestSender.cookie });
+    const acceptedNotice = acceptedNotices.body.data.find((item) => item.type === 'INTEREST_ACCEPTED');
+    assert.ok(acceptedNotice, 'a missing acceptance notice is recovered after API restart');
+    assert.equal(acceptedNotices.body.data.filter((item) => item.type === 'INTEREST_ACCEPTED').length, 1);
+    assert.equal(Number((await db.query('SELECT count(*) FROM notifications WHERE "recipientId"=$1 AND "interestId"=$2 AND type=\'INTEREST_ACCEPTED\'', [(await db.query('SELECT id FROM users WHERE email=$1', [interestRecipient.email])).rows[0].id, interestId])).rows[0].count), 0, 'recipient does not receive the sender acceptance notice');
+    assert.equal((await call(`/notifications/${acceptedNotice.id}/target`, { cookie: interestSender.cookie })).body.data.tab, 'sent');
+    assert.equal((await call(`/interests/${interestId}/notification-entry`, { cookie: interestSender.cookie })).body.meta.direction, 'sent');
+    await db.query('UPDATE profiles SET visibility=\'PRIVATE\' WHERE id=$1', [recipientProfileId]);
+    assert.equal((await call(`/notifications/${acceptedNotice.id}/target`, { cookie: interestSender.cookie })).status, 404, 'current visibility is rechecked when opening an accepted notice');
+    await db.query('UPDATE profiles SET visibility=\'PUBLIC\' WHERE id=$1', [recipientProfileId]);
     assert.equal((await call('/interests/sent', { cookie: interestSender.cookie })).body.data[0].status, 'ACCEPTED');
     assert.equal((await call('/interests/received', { cookie: interestRecipient.cookie })).body.meta.pendingReceivedCount, 0);
     const senderContacts = await call(`/interests/${interestId}/contact-details`, { cookie: interestSender.cookie });
@@ -218,6 +290,9 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     const declinedSend = await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf });
     assert.equal(declinedSend.status, 201);
     assert.equal((await call(`/interests/${declinedSend.body.data.id}/reject`, { method: 'POST', cookie: second.cookie, csrf: second.csrf })).status, 200);
+    await db.query('DELETE FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_RECEIVED\'', [declinedSend.body.data.id]);
+    await call('/notifications?filter=all', { cookie: second.cookie });
+    assert.equal(Number((await db.query('SELECT count(*) FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_RECEIVED\'', [declinedSend.body.data.id])).rows[0].count), 0, 'recovery suppresses a received notice after decline');
     assert.equal((await call('/interests', { method: 'POST', body: { recipientProfileId: secondProfileId }, cookie: first.cookie, csrf: first.csrf })).status, 409, 'the declined sender cannot immediately retry');
     const reverseSend = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: second.cookie, csrf: second.csrf });
     assert.equal(reverseSend.status, 201, 'the declining member can initiate in the reverse direction');
@@ -231,6 +306,9 @@ test('private member shortlist journey', { timeout: 90_000 }, async (t) => {
     assert.equal(duplicateWithdrawal.status, 404, 'a duplicate withdrawal cannot change the original deadline');
     const retainedWithdrawalMs = Number((await db.query('SELECT (EXTRACT(EPOCH FROM "withdrawnAt") * 1000)::bigint AS ms FROM interests WHERE id=$1', [reverseId])).rows[0].ms);
     assert.equal(retainedWithdrawalMs, Number(firstWithdrawal.withdrawnAtMs));
+    await db.query('DELETE FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_RECEIVED\'', [reverseId]);
+    await call('/notifications?filter=all', { cookie: first.cookie });
+    assert.equal(Number((await db.query('SELECT count(*) FROM notifications WHERE "interestId"=$1 AND type=\'INTEREST_RECEIVED\'', [reverseId])).rows[0].count), 0, 'recovery suppresses a received notice after withdrawal');
     const cooldownRetry = await call('/interests', { method: 'POST', body: { recipientProfileId: firstProfileId }, cookie: second.cookie, csrf: second.csrf });
     assert.equal(cooldownRetry.status, 409);
     assert.equal(cooldownRetry.body.code, 'INTEREST_COOLDOWN');

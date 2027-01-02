@@ -133,6 +133,77 @@ test('member bell, history and authorized review destinations', async ({ browser
   }
 });
 
+test('interest notices open the exact received and sent entries', async ({ browser, isMobile }) => {
+  const sender = await createMember(browser, 'Interest Sender');
+  const recipient = await createMember(browser, 'Interest Recipient');
+  const db = await fixture();
+  try {
+    for (const member of [sender, recipient]) {
+      await db.query(`UPDATE profile_revisions SET status='APPROVED',gender='WOMAN',"displayName"=$2,"dateOfBirth"='1992-04-12'
+        WHERE "profileId"=$1`, [member.profileId, member === sender ? 'Interest Sender' : 'Interest Recipient']);
+      await db.query(`UPDATE profiles SET status='APPROVED',visibility='PUBLIC',"publishedRevisionId"=(SELECT id FROM profile_revisions WHERE "profileId"=$1 ORDER BY "revisionNumber" DESC LIMIT 1) WHERE id=$1`, [member.profileId]);
+    }
+    const previewResponse = await fetch(`${api}/interests/preview/${recipient.profileId}`, { headers: { Cookie: sender.cookie, Origin: origin } });
+    expect(previewResponse.status).toBe(200);
+    const preview = await previewResponse.json() as { data: { consentProof: string } };
+    const sendResponse = await fetch(`${api}/interests`, { method: 'POST', headers: { Cookie: sender.cookie, Origin: origin, 'X-CSRF-Token': sender.csrfToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ recipientProfileId: recipient.profileId, consentProof: preview.data.consentProof }) });
+    expect(sendResponse.status).toBe(201);
+    const sent = await sendResponse.json() as { data: { id: string } };
+
+    const receivedPage = await recipient.context.newPage();
+    if (isMobile) await receivedPage.setViewportSize({ width: 320, height: 760 });
+    await receivedPage.goto('/member/notifications');
+    await receivedPage.getByRole('link', { name: /View interest/ }).click();
+    await expect(receivedPage).toHaveURL(/member\/interests\?tab=received&notice=/);
+    await expect(receivedPage.locator('.interest-card')).toContainText('Interest Sender');
+    await expect(receivedPage.locator('.interest-card')).toBeFocused();
+    if (isMobile) expect(await receivedPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expect(receivedPage.getByRole('button', { name: 'Notifications, 0 unread' })).toBeVisible();
+    await receivedPage.getByRole('link', { name: /Back to notifications/ }).click();
+    await expect(receivedPage).toHaveURL(/member\/notifications$/);
+
+    const consentResponse = await fetch(`${api}/interests/${sent.data.id}/contact-preview`, { headers: { Cookie: recipient.cookie, Origin: origin } });
+    expect(consentResponse.status).toBe(200);
+    const consent = await consentResponse.json() as { data: { consentProof: string } };
+    const acceptResponse = await fetch(`${api}/interests/${sent.data.id}/accept`, { method: 'POST', headers: { Cookie: recipient.cookie, Origin: origin, 'X-CSRF-Token': recipient.csrfToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ consentProof: consent.data.consentProof }) });
+    expect(acceptResponse.status).toBe(200);
+    await receivedPage.getByRole('link', { name: /View interest/ }).click();
+    await expect(receivedPage.locator('.interest-card')).toContainText('Interest accepted');
+    await expect(receivedPage.getByRole('button', { name: /Accept & share contact details/ })).toHaveCount(0);
+
+    const sentPage = await sender.context.newPage();
+    if (isMobile) await sentPage.setViewportSize({ width: 320, height: 760 });
+    await sentPage.goto('/member/notifications');
+    await sentPage.getByRole('article').filter({ hasText: 'Interest accepted' }).getByRole('link', { name: /View interest/ }).click();
+    await expect(sentPage).toHaveURL(/member\/interests\?tab=sent&notice=/);
+    await expect(sentPage.locator('.interest-card')).toContainText('Interest Recipient');
+    await expect(sentPage.locator('.interest-card')).toContainText('Interest accepted');
+    await expect(sentPage.locator('.interest-card')).toBeFocused();
+    if (isMobile) expect(await sentPage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const senderOwnerId = (await db.query('SELECT "createdByUserId" FROM profiles WHERE id=$1', [sender.profileId])).rows[0].createdByUserId;
+    const acceptedNoticeId = (await db.query(`SELECT id FROM notifications WHERE "recipientId"=$1 AND "interestId"=$2 AND type='INTEREST_ACCEPTED'`, [senderOwnerId, sent.data.id])).rows[0]?.id;
+    expect(acceptedNoticeId).toBeTruthy();
+    await db.query('UPDATE notifications SET "readAt"=NULL WHERE id=$1', [acceptedNoticeId]);
+    await db.query(`UPDATE profiles SET visibility='PRIVATE' WHERE id=$1`, [recipient.profileId]);
+    await sentPage.getByRole('link', { name: /Back to notifications/ }).click();
+    await expect(sentPage.getByRole('link', { name: /View interest/ })).toBeVisible();
+    await sentPage.getByRole('link', { name: /View interest/ }).click();
+    await expect(sentPage).toHaveURL(/member\/notifications$/);
+    await expect(sentPage.getByRole('alert')).toContainText(/no longer available/);
+    await expect(sentPage.getByText('Mark as read', { exact: true })).toBeVisible();
+    await sentPage.goto(`/member/interests?tab=sent&notice=${acceptedNoticeId}`);
+    await expect(sentPage.getByRole('alert')).toContainText(/no longer available/);
+    await expect(sentPage.getByRole('link', { name: /Back to notifications/ })).toBeVisible();
+    await sentPage.getByRole('link', { name: /Back to notifications/ }).click();
+    await expect(sentPage.getByText('Mark as read', { exact: true })).toBeVisible();
+    await db.query(`UPDATE profiles SET visibility='PUBLIC' WHERE id=$1`, [recipient.profileId]);
+  } finally {
+    await db.end();
+    await sender.context.close();
+    await recipient.context.close();
+  }
+});
+
 test('bounded refresh at MVP scale', async ({ browser, isMobile }) => {
   test.skip(isMobile, 'API workload runs once per database');
   test.setTimeout(120000);
@@ -148,6 +219,10 @@ test('bounded refresh at MVP scale', async ({ browser, isMobile }) => {
         INSERT INTO users(id,email,"updatedAt") SELECT gen_random_uuid(),gen_random_uuid()::text || '@example.test',now() FROM generate_series(1,$1::int) RETURNING id
       ) INSERT INTO profiles (id,"profileCode","createdByUserId","updatedAt")
         SELECT gen_random_uuid(),'NT-' || lpad((row_number() over () + $2::int)::text,6,'0'),id,now() FROM added`, [size-existing,existing]);
+      await db.query(`INSERT INTO interests(id,"senderProfileId","recipientProfileId",status,"respondedAt","updatedAt")
+        SELECT gen_random_uuid(),$1,p.id,'ACCEPTED',now(),now() FROM profiles p WHERE p."profileCode" LIKE 'NT-%' ON CONFLICT DO NOTHING`, [ids[0]]);
+      await db.query(`INSERT INTO interests(id,"senderProfileId","recipientProfileId",status,"updatedAt")
+        SELECT gen_random_uuid(),p.id,$1,'PENDING',now() FROM profiles p WHERE p."profileCode" LIKE 'NT-%' ON CONFLICT DO NOTHING`, [ids[1]]);
       await db.query(`INSERT INTO notifications (id,"recipientId",type,"sourceKey","profileId","revisionId")
         SELECT gen_random_uuid(),p."createdByUserId",'PROFILE_APPROVED',gen_random_uuid()::text,p.id,gen_random_uuid()
         FROM profiles p CROSS JOIN generate_series(1,10) WHERE NOT EXISTS (SELECT 1 FROM notifications n WHERE n."profileId"=p.id)`);
@@ -156,6 +231,17 @@ test('bounded refresh at MVP scale', async ({ browser, isMobile }) => {
         FROM profiles p CROSS JOIN generate_series(1,500) WHERE p.id=ANY($1::uuid[])`, [ids]);
       await db.query('ANALYZE notifications');
       await db.query('ANALYZE profiles');
+      await db.query('ANALYZE interests');
+      const senderRecovery = await db.query(`EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM interests
+        WHERE "senderProfileId"=$1 AND status='ACCEPTED' AND "respondedAt" >= NOW()-INTERVAL '1 day' ORDER BY "respondedAt" DESC LIMIT 51`, [ids[0]]);
+      const senderRoot = senderRecovery.rows[0]['QUERY PLAN'][0].Plan;
+      expect(senderRoot['Actual Rows']).toBe(51);
+      if (size === 10000) expect(JSON.stringify(senderRoot)).toContain('interests_senderProfileId_status_respondedAt_idx');
+      const recipientRecovery = await db.query(`EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM interests
+        WHERE "recipientProfileId"=$1 AND status='PENDING' AND "createdAt" >= NOW()-INTERVAL '1 day' ORDER BY "createdAt" DESC LIMIT 51`, [ids[1]]);
+      const recipientRoot = recipientRecovery.rows[0]['QUERY PLAN'][0].Plan;
+      expect(recipientRoot['Actual Rows']).toBe(51);
+      if (size === 10000) expect(JSON.stringify(recipientRoot)).toContain('interests_recipientProfileId_status_createdAt_idx');
       for (const unread of [false,true]) {
         const plan = await db.query(`EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM notifications
           WHERE "recipientId"=$1 ${unread ? 'AND "readAt" IS NULL' : ''} ORDER BY "occurredAt" DESC,id DESC LIMIT 21`, [owners[0]]);

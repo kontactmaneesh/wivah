@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
-import { getNotifications, markAllNotificationsRead, markNotificationRead, type Notice } from './notifications.api';
+import { getNotifications, markAllNotificationsRead, markNotificationRead, resolveNotificationTarget, type Notice } from './notifications.api';
 
 type Filter = 'all' | 'unread';
 type Inbox = {
@@ -102,9 +102,20 @@ function guardEdits(event: React.MouseEvent) {
 
 function Rows({ preview = false }: { preview?: boolean }) {
   const inbox = useContext(InboxContext)!;
+  const navigate = useNavigate();
+  const [targetError, setTargetError] = useState(false);
   const Heading = preview ? 'h2' : 'h1';
   const items = preview ? inbox.items.slice(0, 5) : inbox.items;
   const empty = inbox.filter === 'unread' ? 'You are all caught up.' : 'No notifications yet.';
+  async function openNotice(event: React.MouseEvent, id: string) {
+    guardEdits(event);
+    if (event.defaultPrevented) return;
+    event.preventDefault(); setTargetError(false);
+    try {
+      const target = (await resolveNotificationTarget(id)).data;
+      navigate(target.kind === 'interest' ? `/member/interests?tab=${target.tab}&notice=${encodeURIComponent(id)}` : `/member/profiles?notice=${encodeURIComponent(id)}`);
+    } catch { setTargetError(true); }
+  }
   return <>
     <div className="notification-heading">
       <Heading ref={inbox.heading} tabIndex={-1}>Notifications</Heading>
@@ -120,6 +131,7 @@ function Rows({ preview = false }: { preview?: boolean }) {
       {inbox.count > 0 && <button className="text-link" onClick={() => void inbox.read('')}>Mark all as read</button>}
     </div>
     {inbox.failure !== null && <p role="alert">Could not mark as read. <button onClick={() => void inbox.read(inbox.failure!)}>Retry</button></p>}
+    {targetError && <p role="alert">That update is no longer available. Refresh notifications and try another.</p>}
     {(inbox.error || inbox.pending) && <p role="alert">{inbox.error || 'Some updates are still arriving.'} <button onClick={() => void inbox.load()}>Retry</button></p>}
     {inbox.loading && <p role="status">Loading notifications…</p>}
     {!items.length && !inbox.error && !inbox.loading && !inbox.pending && <p>{empty}</p>}
@@ -131,7 +143,7 @@ function Rows({ preview = false }: { preview?: boolean }) {
           <time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleString()}</time>
         </div>
         <div className="notification-actions">
-          <Link className="button button-primary" onClick={guardEdits} to={'/member/profiles?notice=' + encodeURIComponent(item.id)}>{item.action} →</Link>
+          <Link className="button button-primary" onClick={(event) => void openNotice(event, item.id)} to={'/member/profiles?notice=' + encodeURIComponent(item.id)}>{item.action} →</Link>
           {!item.readAt && <button className="text-link" onClick={() => void inbox.read(item.id)}>Mark as read</button>}
         </div>
       </article>)}

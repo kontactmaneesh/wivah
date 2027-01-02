@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { ActionButton } from '../../components/ui/ActionButton';
-import { InterestApiError, acceptInterest, formatInterestDeadline, getContactDetails, getContactPreview, getInterests, grantContactConsent, rejectInterest, withdrawInterest } from '../landing/api/interestsApi';
+import { InterestApiError, acceptInterest, formatInterestDeadline, getContactDetails, getContactPreview, getInterestNotificationEntry, getInterests, grantContactConsent, rejectInterest, withdrawInterest } from '../landing/api/interestsApi';
+import { markNotificationRead, resolveNotificationTarget } from '../notifications/notifications.api';
 import type { InterestListEntry } from '../landing/api/interestsApi';
 
 type Tab = 'received' | 'sent';
@@ -16,6 +17,9 @@ export function InterestsPage() {
   const [error, setError] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [noticeReadFailed, setNoticeReadFailed] = useState(false);
+  const noticeId = params.get('notice');
+  const noticeTarget = useRef<HTMLElement>(null);
   const [contactDialog, setContactDialog] = useState<{ id: string; proof: string; contacts: { email: string | null; mobileNumber: string | null } | null; action: 'accept' | 'consent' } | null>(null);
   const [contactValues, setContactValues] = useState<{ id: string; email: string | null; mobileNumber: string | null } | null>(null);
   const [contactBusy, setContactBusy] = useState(false);
@@ -26,6 +30,27 @@ export function InterestsPage() {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(false);
+    if (noticeId) {
+      (async () => {
+        try {
+          const target = (await resolveNotificationTarget(noticeId)).data;
+          if (target.kind !== 'interest') throw new InterestApiError(404);
+          const entry = await getInterestNotificationEntry(target.interestId, controller.signal);
+          if (controller.signal.aborted) return;
+          setEntries([entry.data]); setPendingCount(0);
+          if (target.tab !== tab) setParams({ tab: target.tab, notice: noticeId }, { replace: true });
+          try {
+            await markNotificationRead(noticeId);
+            window.dispatchEvent(new Event('wivah:notifications-updated'));
+          } catch { setNoticeReadFailed(true); }
+        } catch (requestError) {
+          if (controller.signal.aborted) return;
+          if (requestError instanceof InterestApiError && [401, 403].includes(requestError.status)) navigate('/login', { replace: true, state: { from: `/member/interests?notice=${noticeId}` } });
+          else { setError(true); setEntries([]); }
+        } finally { if (!controller.signal.aborted) setLoading(false); }
+      })();
+      return () => controller.abort();
+    }
     getInterests(tab, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
       setEntries(result.data); setPendingCount(result.meta.pendingReceivedCount);
@@ -36,7 +61,11 @@ export function InterestsPage() {
       } else setError(true);
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [tab, attempt, navigate]);
+  }, [tab, attempt, navigate, noticeId, setParams]);
+
+  useEffect(() => {
+    if (!loading && noticeId && entries.length) noticeTarget.current?.focus();
+  }, [entries, loading, noticeId]);
 
   useEffect(() => {
     if (contactDialog && !dialogRef.current?.open) dialogRef.current?.showModal();
@@ -117,15 +146,17 @@ export function InterestsPage() {
   }
 
   return <section className="interests-page">
+    {noticeId && <Link className="text-link" to="/member/notifications">← Back to notifications</Link>}
     <header className="member-page-heading"><span className="eyebrow">Your connections</span><h1>Interests</h1><p>Accepting an interest shares the contact details both members have agreed to share.</p></header>
     <nav className="interest-tabs" aria-label="Interest lists">
       <Link to="?tab=received" aria-current={tab === 'received' ? 'page' : undefined} onClick={() => setParams({ tab: 'received' })}>Received{pendingCount > 0 && <span className="interest-count">{pendingCount}</span>}</Link>
       <Link to="?tab=sent" aria-current={tab === 'sent' ? 'page' : undefined} onClick={() => setParams({ tab: 'sent' })}>Sent</Link>
     </nav>
-    {error && <div className="shortlist-feedback" role="alert">{stalePreview ? 'Your contact preview expired or changed. Review the current details and try again.' : 'Interests could not be loaded or updated. Try again.'}<button type="button" onClick={refresh}>Try again</button></div>}
+    {error && <div className="shortlist-feedback" role="alert">{noticeId ? 'This interest is no longer available or cannot be opened. It may have been withdrawn or its profile access changed.' : stalePreview ? 'Your contact preview expired or changed. Review the current details and try again.' : 'Interests could not be loaded or updated. Try again.'}<button type="button" onClick={refresh}>Try again</button></div>}
+    {noticeReadFailed && noticeId && <p role="alert">Interest opened, but the notice could not be marked as read. <button type="button" onClick={() => { setNoticeReadFailed(false); void markNotificationRead(noticeId).then(() => window.dispatchEvent(new Event('wivah:notifications-updated'))).catch(() => setNoticeReadFailed(true)); }}>Retry</button></p>}
     {loading ? <div className="public-empty-state" role="status">Loading {tab} interests…</div> : error ? null : entries.length === 0
       ? <div className="public-empty-state" role="status"><strong>{tab === 'received' ? 'No interests received yet' : 'No interests sent yet'}</strong><p>Discover approved profiles to express or respond to interest.</p><Link className="button button-primary" to="/member/discover">Discover Matches</Link></div>
-      : <div className="interest-list">{entries.map((entry) => <article className="interest-card" key={entry.id}>
+      : <div className="interest-list">{entries.map((entry) => <article ref={noticeId ? noticeTarget : undefined} tabIndex={noticeId ? -1 : undefined} aria-label={noticeId ? 'Opened interest notification' : undefined} className="interest-card" key={entry.id}>
         {entry.unavailable || !entry.summary ? <><h2>Profile unavailable</h2><p>This profile is no longer available. Its details are hidden.</p></> : <>
           <div><h2>{entry.summary.displayName}, {entry.summary.age}</h2><p>{[entry.summary.city, entry.summary.profession].filter(Boolean).join(' · ')}</p><p className="profile-code">Wivaah ID · {entry.summary.profileCode}</p></div>
           <Link className="button button-outline" to={`/member/discover/${encodeURIComponent(entry.summary.id)}?returnTo=/member/interests?tab=${tab}`}>View profile</Link>
