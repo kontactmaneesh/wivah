@@ -34,11 +34,12 @@ export function ProfileManagementPage() {
     Promise.all([getMyProfiles(controller.signal), notice !== null ? resolveNotificationTarget(notice) : null])
       .then(([{ data, meta }, destination]) => {
         if (controller.signal.aborted) return;
-        if (destination && !data.some(row => row.id === destination.data.profileId)) throw new Error();
-        setTarget(destination?.data);
+        const profileTarget = destination?.data.kind === 'profile' ? destination.data : undefined;
+        if (destination && (!profileTarget || !data.some(row => row.id === profileTarget.profileId))) throw new Error();
+        setTarget(profileTarget);
         setPasswordPilot(meta.passwordPilot === true);
         setProfiles(data);
-        setSelectedProfileId(destination?.data.profileId ?? meta.primaryProfileId ?? data[0]?.id ?? null);
+        setSelectedProfileId(profileTarget?.profileId ?? meta.primaryProfileId ?? data[0]?.id ?? null);
       })
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return;
@@ -62,7 +63,7 @@ export function ProfileManagementPage() {
   }
 
   useEffect(() => {
-    if (isLoading || !notice || !target || selectedProfileId !== target.profileId) return;
+    if (isLoading || !notice || !target || target.kind !== 'profile' || selectedProfileId !== target.profileId) return;
     const element = document.getElementById('profile-review-' + target.section);
     if (!element) return;
     element.focus();
@@ -116,7 +117,7 @@ export function ProfileManagementPage() {
   return (
     <section className="member-profile-content">
         {notice && <Link className="text-link" to="/member/notifications">← Back to notifications</Link>}
-        {target?.superseded && <p role="status">This is an earlier update. Your current profile status appears below.</p>}
+        {target?.kind === 'profile' && target.superseded && <p role="status">This is an earlier update. Your current profile status appears below.</p>}
         {readFailed && notice && <p role="alert">Could not mark as read. <button onClick={() => void confirmRead(notice)}>Retry</button></p>}
         <div className="mb-7">
           <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary">Member profile</span>

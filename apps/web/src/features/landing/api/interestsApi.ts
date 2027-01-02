@@ -104,3 +104,9 @@ export async function getInterests(direction: 'sent' | 'received', signal?: Abor
   if (!response.ok) throw new InterestApiError(response.status);
   return response.json() as Promise<InterestList>;
 }
+
+export async function getInterestNotificationEntry(id: string, signal?: AbortSignal): Promise<{ data: InterestListEntry; meta: { direction: 'sent' | 'received' } }> {
+  const response = await fetch(`${API_BASE_URL}/interests/${encodeURIComponent(id)}/notification-entry`, { credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' }, signal });
+  if (!response.ok) throw new InterestApiError(response.status);
+  return response.json() as Promise<{ data: InterestListEntry; meta: { direction: 'sent' | 'received' } }>;
+}

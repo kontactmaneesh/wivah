@@ -17,4 +17,5 @@ export const getNotifications = (filter: 'all' | 'unread' = 'all', cursor = '', 
   request<Result<Notice[], ListMeta>>(`/notifications?filter=${filter}&limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
 export const markNotificationRead = (id: string) => request<Result<{ unreadCount: number }>>(`/notifications/${encodeURIComponent(id)}/read`, 'POST');
 export const markAllNotificationsRead = () => request<Result<{ unreadCount: number; updatedCount: number }>>('/notifications/read-all', 'POST');
-export const resolveNotificationTarget = (id: string) => request<Result<{ profileId: string; section: string; superseded: boolean }>>(`/notifications/${encodeURIComponent(id)}/target`);
+export type NotificationTarget = { kind: 'profile'; profileId: string; section: string; superseded: boolean } | { kind: 'interest'; interestId: string; tab: 'sent' | 'received' };
+export const resolveNotificationTarget = (id: string) => request<Result<NotificationTarget>>(`/notifications/${encodeURIComponent(id)}/target`);

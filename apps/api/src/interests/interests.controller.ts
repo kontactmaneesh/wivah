@@ -22,6 +22,12 @@ export class InterestsController {
     return this.interests.contactPreview(req.authenticatedUserId, id);
   }
 
+  @Get(':id/notification-entry')
+  @Header('Cache-Control', 'private, no-store')
+  notificationEntry(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.interests.notificationEntry(req.authenticatedUserId, id);
+  }
+
   @Get(':id/contact-details')
   @Header('Cache-Control', 'private, no-store')
   contactDetails(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {

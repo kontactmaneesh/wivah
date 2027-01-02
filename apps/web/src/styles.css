@@ -913,7 +913,7 @@
 .notification-heading, .notification-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .notification-row time { color: var(--color-muted); font-size: .875rem; }
 .notification-actions .button-primary { background: var(--color-primary); color: var(--color-on-primary, white); }
-.notification-menu :focus-visible, .notification-page :focus-visible, [id^="profile-review-"]:focus {
+.notification-menu :focus-visible, .notification-page :focus-visible, .interest-card:focus, [id^="profile-review-"]:focus {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
   scroll-margin-top: 110px;

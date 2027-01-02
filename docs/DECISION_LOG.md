@@ -1,3 +1,11 @@
+## 2027-01-02 — Member interest notifications (APPROVED FOR LOCAL IMPLEMENTATION)
+
+- After a committed send, notify the receiving member with “Interest received”. After a committed acceptance, notify the sending member with “Interest accepted”. Do not notify on decline, withdrawal, failed transitions or a sender's own send confirmation.
+- Reuse the member notification bell, inbox, read state, retained history and bounded recovery. Persist a distinct interest target and stable interest ID key; recover missing events from durable interest rows after restart without duplicating notices or resetting read timestamps.
+- Suppress an undelivered received notice if the interest is already declined or withdrawn. A permitted resend has a new interest ID and may produce its own notice. Accepted interest history may recover both the original received event and the later acceptance event.
+- Resolve only the current owner's Received or Sent entry after rechecking participant role, session, profile eligibility and current visibility. Show current state for accepted requests; keep stale/withdrawn history generic and offer no automatic read or replacement target. Never include contact values, consent proofs or private profile details in notification records.
+- Use the existing React, NestJS, PostgreSQL and Prisma monolith. No email, SMS, WebSockets, paid service or infrastructure change is approved. Preserve `wivah_dev`; use clean local `wivah_dev_v2` because the original database has a known checksum warning. Do not alter published migrations.
+
 ## 2027-01-02 — Member review notifications (APPROVED FOR LOCAL IMPLEMENTATION)
 
 - Approved in-app notifications for profile approval, changes requested, rejection, and successful correction resubmission.
@@ -263,3 +271,10 @@
 - Members choose and confirm Bride or Groom as a private Looking For setting. A clear suggestion may be preselected but requires confirmation. With no saved choice or clear suggestion, show “Select Bride or Groom” and do not start a default category search. Manual category searches remain available and do not confirm a choice.
 - Member Dashboard preview, Discover Matches defaults and personalized recommendation eligibility respect the saved category. An empty category remains selected. No automatic category fallback occurs. A confirmed Looking For choice alone does not satisfy the existing requirement for active partner criteria. Show “Complete Partner Preferences” and retain the current criteria eligibility gate.
 - Recommendation pairs require compatible confirmed choices in both directions before scoring or serving cached results. Keep the existing privacy projection, Required and Preferred criteria semantics, exclusions, freshness behavior and scoring weights. The choice remains owner-only and is excluded from public summaries and explanations.
+## 2027-01-02 — Interest activity notifications (APPROVED FOR LOCAL IMPLEMENTATION)
+
+- Approved in-app notifications for an eligible received interest and an accepted interest, using the existing notification bell, inbox, unread count, read actions and retained history.
+- Approved exact Received/Sent interest navigation with a fresh access and status check. Keep notification content generic and preserve existing contact-consent checks.
+- Suppress a received-interest notice when the interest is already withdrawn or declined during recovery. Keep a previously delivered generic notice in history when the interest later closes; opening it shows a safe unavailable state.
+- Reuse durable interest rows, stable interest IDs, uniqueness constraints and bounded read-time recovery. Keep events in the existing React, NestJS, PostgreSQL and Prisma monolith with no new service or paid provider.
+- The original local wivah_dev database is retained. New local development and migration verification use clean wivah_dev_v2.

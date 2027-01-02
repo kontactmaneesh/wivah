@@ -197,6 +197,7 @@ Illustrative endpoint group:
 | POST | `/interests` | Express interest |
 | GET | `/interests/received` | List received interests |
 | GET | `/interests/sent` | List sent interests |
+| GET | `/interests/:interestId/notification-entry` | Resolve one participant-owned current interest entry for an inbox destination |
 | POST | `/interests/:interestId/accept` | Accept interest |
 | POST | `/interests/:interestId/reject` | Reject interest |
 | POST | `/interests/:interestId/withdraw` | Withdraw sent interest |
@@ -242,13 +243,13 @@ Illustrative endpoint group:
 | POST | `/consents` | Record consent |
 | POST | `/consents/:consentId/withdraw` | Withdraw consent |
 | GET | `/notifications` | List notifications |
-| GET | `/notifications/:notificationId/target` | Resolve an owned profile review destination |
+| GET | `/notifications/:notificationId/target` | Resolve an owned profile review or current interest destination |
 | POST | `/notifications/:notificationId/read` | Mark notification read |
 | POST | `/notifications/read-all` | Mark all recipient notifications read |
 
-The member review inbox accepts `filter=all|unread`, `limit` (1–50, default 20) and the opaque `cursor` returned for that recipient and filter. The list snapshot includes `meta.unreadCount`, `nextCursor` and `catchUpPending`. Refresh page one when catch-up is pending. The owner-only target GET returns profile ID, section and superseded status. After the destination loads, the client explicitly marks the item read. Both writes require the session cookie, trusted origin and CSRF token. A single bulk update covers unread rows visible at statement start. The response includes the current unread count and bulk writes include updatedCount. Success responses use private, no-store. Invalid parameters return 400, missing or expired sessions 401, disallowed sessions or CSRF 403 and unavailable or foreign items 404. See the [local OpenAPI contract](openapi/password-pilot.yaml).
+The member inbox accepts `filter=all|unread`, `limit` (1–50, default 20) and the opaque `cursor` returned for that recipient and filter. The list snapshot includes `meta.unreadCount`, `nextCursor` and `catchUpPending`. Refresh page one when catch-up is pending. The owner-only target GET returns either a review section or a Received/Sent interest destination after checking current participant role and visibility. `GET /interests/:id/notification-entry` then returns the single currently available member-safe row, even when it is outside the first list page; it never includes contact values or consent proofs. After the destination loads, the client explicitly marks the item read. A single bulk update covers unread rows visible at statement start. Success responses use private, no-store. Invalid parameters return 400, missing or expired sessions 401, disallowed sessions or CSRF 403 and unavailable or foreign items 404. See the [local OpenAPI contract](openapi/password-pilot.yaml).
 
-The first inbox read after a gap retries up to 50 missing review events from decisions and submitted corrections since activation. Concurrent retries preserve history through the unique event key. Recovery failure leaves stored rows available and sets catchUpPending.
+The first inbox read after a gap retries up to 50 missing review events from decisions and submitted corrections, and up to 50 eligible interest events, since their independent activation boundaries. Durable accepted interests can recover both sent and accepted events; declined and withdrawn requests are excluded from received recovery. Concurrent retries preserve history through the unique event key. Recovery failure leaves stored rows available and sets catchUpPending.
 
 ## 12. Authorization rules
 
