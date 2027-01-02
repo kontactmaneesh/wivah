@@ -1,5 +1,6 @@
+import { markNotificationRead, resolveNotificationTarget } from '../notifications/notifications.api';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Icon } from '../dashboard/components/Icon';
 import { createProfileDraft, getMyProfiles, ProfileApiError, saveProfileDraft, startProfileCorrections, submitProfileDraft } from './profile.api';
 import { ProfileDraftForm } from './ProfileDraftForm';
@@ -10,6 +11,10 @@ import { useMemberContext } from '../dashboard/MemberLayout';
 import { ProfilePhotos } from './ProfilePhotos';
 
 export function ProfileManagementPage() {
+  const location = useLocation();
+  const notice = new URLSearchParams(location.search).get('notice');
+  const [target, setTarget] = useState<Awaited<ReturnType<typeof resolveNotificationTarget>>['data']>();
+  const [readFailed, setReadFailed] = useState(false);
   const { updateProfile } = useMemberContext();
   const [profiles, setProfiles] = useState<MemberProfileDraft[]>([]);
   const [passwordPilot, setPasswordPilot] = useState(false);
@@ -21,22 +26,48 @@ export function ProfileManagementPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getMyProfiles(controller.signal)
-      .then(({ data, meta }) => {
+    setIsLoading(true);
+    setSelectedProfileId(null);
+    setTarget(undefined);
+    setReadFailed(false);
+    setError('');
+    Promise.all([getMyProfiles(controller.signal), notice !== null ? resolveNotificationTarget(notice) : null])
+      .then(([{ data, meta }, destination]) => {
+        if (controller.signal.aborted) return;
+        if (destination && !data.some(row => row.id === destination.data.profileId)) throw new Error();
+        setTarget(destination?.data);
         setPasswordPilot(meta.passwordPilot === true);
         setProfiles(data);
-        setSelectedProfileId(meta.primaryProfileId ?? data[0]?.id ?? null);
+        setSelectedProfileId(destination?.data.profileId ?? meta.primaryProfileId ?? data[0]?.id ?? null);
       })
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return;
         if (loadError instanceof ProfileApiError && loadError.status === 401) setAuthRequired(true);
-        else setError(loadError instanceof Error ? loadError.message : 'Could not load your profiles.');
+        else setError(notice !== null ? 'This update is unavailable.' : loadError instanceof Error ? loadError.message : 'Could not load your profiles.');
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [notice]);
+
+  async function confirmRead(id: string) {
+    try {
+      await markNotificationRead(id);
+      setReadFailed(false);
+      window.dispatchEvent(new Event('wivah:notifications-updated'));
+    } catch {
+      setReadFailed(true);
+    }
+  }
+
+  useEffect(() => {
+    if (isLoading || !notice || !target || selectedProfileId !== target.profileId) return;
+    const element = document.getElementById('profile-review-' + target.section);
+    if (!element) return;
+    element.focus();
+    void confirmRead(notice);
+  }, [isLoading, notice, target, selectedProfileId]);
 
   async function createDraft() {
     setError('');
@@ -64,6 +95,7 @@ export function ProfileManagementPage() {
     const submitted = await submitProfileDraft(profile);
     setProfiles((current) => current.map((item) => item.id === profile.id ? submitted : item));
     updateProfile(submitted);
+    window.dispatchEvent(new Event('wivah:notifications-updated'));
     return submitted;
   }
 
@@ -76,8 +108,16 @@ export function ProfileManagementPage() {
 
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId) ?? null;
 
+  if (notice !== null && !isLoading && !target) return <section>
+    <p role="alert">This update is unavailable.</p>
+    <Link to="/member/notifications">Back to notifications</Link>
+  </section>;
+
   return (
     <section className="member-profile-content">
+        {notice && <Link className="text-link" to="/member/notifications">← Back to notifications</Link>}
+        {target?.superseded && <p role="status">This is an earlier update. Your current profile status appears below.</p>}
+        {readFailed && notice && <p role="alert">Could not mark as read. <button onClick={() => void confirmRead(notice)}>Retry</button></p>}
         <div className="mb-7">
           <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary">Member profile</span>
           <h1 className="mt-2 font-serif text-page-title font-semibold text-ink">Your profiles</h1>
@@ -131,7 +171,7 @@ export function ProfileManagementPage() {
                     </button>
                   ))}
                 </nav>
-                {selectedProfile && <div><ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} onStartCorrections={() => makeCorrections(selectedProfile.id)} /><ProfilePhotos profileId={selectedProfile.id} /></div>}
+                {selectedProfile && <div><div id="profile-notification-target" tabIndex={-1} aria-label="Profile review update"><ProfileDraftForm key={selectedProfile.id} profile={selectedProfile} onSave={(fields) => saveDraft(selectedProfile.id, fields)} onSubmit={submitForReview} onStartCorrections={() => makeCorrections(selectedProfile.id)} /></div><ProfilePhotos profileId={selectedProfile.id} /></div>}
               </div>
             )}
           </>

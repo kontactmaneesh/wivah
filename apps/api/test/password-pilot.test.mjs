@@ -121,7 +121,23 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const legacyPasswordSessionId = randomUUID();
     await db.query(`INSERT INTO "sessions" (id,"userId","secretHash",method,"idleExpiresAt","absoluteExpiresAt") VALUES ($1,$2,$3,'PASSWORD_PILOT',NOW()+INTERVAL '1 day',NOW()+INTERVAL '7 days')`, [legacyPasswordSessionId, legacyPasswordId, randomBytes(32).toString('hex')]);
     await db.query(await readFile(memberAuthMigration, 'utf8'));
-    for (const file of files.slice(files.indexOf(memberAuthMigration) + 1)) await db.query(await readFile(file, 'utf8'));
+    for (const file of files.slice(files.indexOf(memberAuthMigration) + 1)) {
+      const sql = await readFile(file, 'utf8');
+      if (file.pathname.includes('member_review_notifications')) {
+        const before = await db.query('SELECT id FROM users ORDER BY id');
+        assert.ok(before.rowCount > 0);
+        await db.query('BEGIN');
+        try {
+          await db.query(sql);
+          assert.deepEqual((await db.query('SELECT id FROM users ORDER BY id')).rows, before.rows);
+          assert.equal((await db.query('SELECT count(*)::int FROM notifications')).rows[0].count, 0);
+        } finally {
+          await db.query('ROLLBACK');
+        }
+        assert.equal((await db.query("SELECT to_regclass('notifications') AS projection")).rows[0].projection, null);
+      }
+      await db.query(sql);
+    }
 
     await t.test('pending mail survives key rotation and fails closed on premature retirement', async () => {
       const keys = { 1: randomBytes(32).toString('base64') };
@@ -794,6 +810,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       const expiredCsrf = await call('/auth/csrf', { cookies: signedInAgainCookie });
       const expiredProof = { cookies: `${signedInAgainCookie}; wivah_csrf=${expiredCsrf.cookies.wivah_csrf}`, csrf: expiredCsrf.data.data.csrfToken };
       await prisma.session.update({ where: { secretHash: createHash('sha256').update(signedInAgain.cookies.wivah_session).digest('hex') }, data: { idleExpiresAt: new Date(Date.now() - 1_000) } });
+      assert.equal((await call('/notifications', { cookies: signedInAgainCookie })).status, 401);
       assert.equal((await call(`/profiles/${profileId}/submit`, { method: 'POST', body: submitBody, ...expiredProof })).status, 401);
     });
 
@@ -856,6 +873,8 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
         await db.query('DROP FUNCTION reject_admin_decision()');
       }
 
+      const history = () => prisma.notification.findMany({ where: { profileId }, orderBy: { occurredAt: 'asc' } });
+      assert.deepEqual(await history(), [], 'initial submission and rolled-back review emit nothing');
       const changeRequestReason = 'Please add a little more detail to your profile headline.';
       const firstChangeRequest = await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'CHANGES_REQUESTED', reason: changeRequestReason, revisionId: revision.id } });
       assert.equal(firstChangeRequest.status, 201);
@@ -930,6 +949,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       const staleCorrectionSubmit = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: staleCorrectionRevision.id, revisionUpdatedAt: staleCorrectionRevision.updatedAt }, ...ownerProof });
       assert.equal(staleCorrectionSubmit.status, 409, 'stale correction submission is rejected');
       correctionDraft = (await call('/profiles/me', { cookies: memberCookie })).data.data.find((item) => item.id === profileId);
+      assert.deepEqual((await history()).map(row => row.type), ['PROFILE_CHANGES_REQUESTED'], 'stale submission emits nothing');
       const correctionSubmit = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: correctionDraft.revision.id, revisionUpdatedAt: correctionDraft.revision.updatedAt }, ...ownerProof });
       assert.equal(correctionSubmit.status, 201);
       assert.equal(correctionSubmit.data.data.status, 'PENDING_APPROVAL');
@@ -963,6 +983,15 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(secondReviewed.latestDecision.revisionId, correctionDraft.revision.id);
       assert.equal((await call(`/profiles/${profileId}/corrections`, { method: 'POST', ...ownerProof })).data.data.revision.revisionNumber, 3, 'a later change request creates the next revision');
       let finalCorrection = (await call('/profiles/me', { cookies: memberCookie })).data.data.find((item) => item.id === profileId);
+      const delivered = await history();
+      assert.deepEqual(delivered.map(row => row.type), ['PROFILE_CHANGES_REQUESTED', 'PROFILE_RESUBMITTED', 'PROFILE_CHANGES_REQUESTED']);
+      const first = delivered[0];
+      const readAt = new Date();
+      await prisma.notification.update({ where: { id: first.id }, data: { readAt } });
+      // A real INSERT failure would abort any enclosing PostgreSQL transaction.
+      await db.query(`CREATE FUNCTION fail_notice() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'fixture notification outage'; END $$`);
+      await db.query('CREATE TRIGGER fail_notice BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION fail_notice()');
       const finalCorrectionSubmit = await call(`/profiles/${profileId}/submit`, { method: 'POST', body: { revisionId: finalCorrection.revision.id, revisionUpdatedAt: finalCorrection.revision.updatedAt }, ...ownerProof });
       assert.equal(finalCorrectionSubmit.status, 201);
       const finalPendingDetail = await call(`/admin/profiles/${profileId}`, { cookies: adminCookie });
@@ -974,6 +1003,101 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(approved.data.data.decision, 'APPROVED');
       assert.equal((await call(`/profiles/${profileId}/corrections`, { method: 'POST', ...ownerProof })).status, 409, 'approved profile cannot start another correction without a new admin request');
       assert.equal((await call(`/admin/profiles/${profileId}/decision`, { method: 'POST', cookies: adminCookie, csrf: adminCsrf, body: { decision: 'APPROVED', revisionId: finalCorrection.revision.id } })).status, 409);
+      assert.equal((await history()).length, 3, 'both deliveries failed while the profile actions succeeded');
+      await db.query('DROP TRIGGER fail_notice ON notifications');
+      await db.query('DROP FUNCTION fail_notice()');
+
+      // Start a fresh API process with only the persisted database for recovery.
+      const recoveryPort = await availablePort();
+      const recoveryBase = `http://127.0.0.1:${recoveryPort}/api/v1`;
+      const restarted = startApi(recoveryPort);
+      try {
+        await waitForApi(recoveryBase, restarted);
+        const refresh = () => call('/notifications', { server: recoveryBase, cookies: memberCookie });
+        const results = await Promise.all([refresh(), refresh()]);
+        for (const response of results) assert.equal(response.status, 200);
+        await refresh();
+        const restored = await history();
+        assert.deepEqual(restored.map(row => row.type), [
+          'PROFILE_CHANGES_REQUESTED', 'PROFILE_RESUBMITTED', 'PROFILE_CHANGES_REQUESTED',
+          'PROFILE_RESUBMITTED', 'PROFILE_APPROVED',
+        ]);
+        assert.equal(restored[3].sourceKey, finalCorrection.revision.id);
+        assert.equal(restored[4].sourceKey, approved.data.data.id);
+        assert.equal(restored[0].readAt.getTime(), readAt.getTime());
+      } finally {
+        restarted.kill();
+      }
+      const inbox = (suffix = '', cookies = memberCookie) => call('/notifications' + suffix, { cookies });
+      const writeNotice = (suffix, proof = ownerProof) => call('/notifications' + suffix, { method: 'POST', ...proof });
+      assert.equal((await inbox('', '')).status, 401);
+      assert.equal((await inbox('', adminCookie)).status, 403);
+      assert.equal((await inbox('?cursor=invalid')).status, 400);
+      assert.equal((await inbox('?limit=51')).status, 400);
+      const page = await inbox('?limit=2');
+      assert.match(page.headers.get('cache-control'), /private, no-store/);
+      assert.equal(page.data.meta.unreadCount, 4);
+      assert.equal(page.data.data.length, 2);
+      assert.equal(page.data.data.some(row => 'reason' in row || 'profileId' in row || 'actorUserId' in row), false);
+      const next = '?limit=2&cursor=' + page.data.meta.nextCursor;
+      assert.equal((await inbox(next, foreignMemberCookie)).status, 400);
+      assert.equal(new Set([...page.data.data, ...(await inbox(next)).data.data].map(row => row.id)).size, 4);
+      const latest = page.data.data[0].id;
+      const foreignProof = { cookies: foreignMemberCookie + '; wivah_csrf=' + foreignMemberCsrf.cookies.wivah_csrf, csrf: foreignMemberCsrf.data.data.csrfToken };
+      assert.equal((await inbox('?filter=unread&cursor=' + page.data.meta.nextCursor)).status, 400);
+      assert.equal((await inbox('?filter=private')).status, 400);
+      assert.equal((await inbox('/' + latest + '/target', '')).status, 401);
+      assert.equal((await inbox('/' + latest + '/target', adminCookie)).status, 403);
+      assert.equal((await inbox('/' + latest + '/target')).headers.get('cache-control'), 'private, no-store');
+      assert.equal((await writeNotice('/read-all', foreignProof)).data.data.updatedCount, 0);
+      assert.equal((await inbox('', foreignMemberCookie)).data.meta.unreadCount, 0);
+      assert.equal((await inbox('/' + latest + '/target', foreignMemberCookie)).status, 404);
+      assert.equal((await writeNotice('/' + latest + '/read', foreignProof)).status, 404);
+      assert.equal((await writeNotice('/read-all', { cookies: memberCookie })).status, 403);
+      assert.equal((await writeNotice('/' + latest + '/read', { cookies: memberCookie })).status, 403);
+      assert.equal((await inbox('/' + latest + '/target')).data.data.section, 'visibility');
+      assert.equal((await inbox('/' + first.id + '/target')).data.data.superseded, true);
+      assert.equal((await inbox('?filter=unread')).data.data.length, 4);
+      for (let retry = 0; retry < 2; retry++) {
+        assert.equal((await writeNotice('/' + latest + '/read')).data.data.unreadCount, 3);
+      }
+      // Lock one existing row until the UPDATE has taken its statement snapshot.
+      const lock = new pg.Client({ connectionString: database.href });
+      await lock.connect();
+      const batch = writeNotice.bind(null, '/read-all');
+      let reading;
+      try {
+        await lock.query('BEGIN');
+        await lock.query('SELECT id FROM notifications WHERE id=$1 FOR UPDATE', [(await history())[1].id]);
+        reading = batch();
+        const until = Date.now() + 3000;
+        let waiting = false;
+        while (!waiting && Date.now() < until) {
+          const blocked = await lock.query('SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))');
+          waiting = blocked.rowCount > 0;
+        }
+        assert.ok(waiting, 'bulk read reached the locked row');
+        const copy = { ...first, id: undefined, sourceKey: 'snapshot-fixture', readAt: null };
+        await prisma.notification.create({ data: copy });
+      } finally {
+        await lock.query('ROLLBACK');
+        await lock.end();
+      }
+      const bulk = await reading;
+      assert.equal(bulk.data.data.updatedCount, 3);
+      assert.equal(bulk.data.data.unreadCount, 1);
+      assert.equal((await inbox('?filter=unread')).data.data.length, 1);
+      assert.equal((await batch()).data.data.updatedCount, 1);
+      assert.equal((await batch()).data.data.updatedCount, 0);
+      assert.equal((await inbox('?filter=unread')).data.data.length, 0);
+      await prisma.notification.deleteMany({ where: { profileId, sourceKey: 'snapshot-fixture' } });
+      const ownedProfile = await prisma.profile.findUniqueOrThrow({ where: { id: profileId } });
+      await prisma.profile.update({ where: { id: profileId }, data: { status: 'SUSPENDED' } });
+      try {
+        assert.equal((await inbox('/' + latest + '/target')).status, 404);
+      } finally {
+        await prisma.profile.update({ where: { id: profileId }, data: { status: ownedProfile.status } });
+      }
       const revisionsAfterApproval = await prisma.profileRevision.findMany({ where: { profileId }, orderBy: { revisionNumber: 'asc' } });
       assert.deepEqual(revisionsAfterApproval.map(({ revisionNumber, status }) => [revisionNumber, status]), [[1, 'CHANGES_REQUESTED'], [2, 'CHANGES_REQUESTED'], [3, 'APPROVED']], 'approval affects only the current revision and preserves prior review history');
       assert.equal((await prisma.profile.findUniqueOrThrow({ where: { id: profileId } })).publishedRevisionId, finalCorrection.revision.id);
@@ -990,6 +1114,12 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(reviewStatus.data.data.latestDecision.decision, 'APPROVED');
       assert.equal((await call('/profiles/search?category=BRIDE')).data.data.some((item) => item.id === profileId), false, 'guest search remains public-only');
       const ownerRelogin = await post('/auth/login', { email: emailContact, password });
+      const retained = await inbox('', 'wivah_session=' + ownerRelogin.cookies.wivah_session);
+      assert.equal(retained.status, 200);
+      assert.equal(retained.data.meta.unreadCount, 0);
+      assert.equal(retained.data.data.find(row => row.id === first.id).readAt, readAt.toISOString());
+      assert.equal(retained.data.data.length, 5);
+
       assert.equal((await call(`/profiles/${profileId}/review-status`, { cookies: `wivah_session=${ownerRelogin.cookies.wivah_session}` })).data.data.latestDecision.decision, 'APPROVED', 'owner feedback remains available after sign-in');
       const memberDiscoveryLogin = await post('/auth/login', { mobileNumber: '90000 00123', password });
       const memberDiscoveryCookie = `wivah_session=${memberDiscoveryLogin.cookies.wivah_session}`;

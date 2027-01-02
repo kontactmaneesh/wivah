@@ -1,3 +1,12 @@
+## 2027-01-02 — Member review notifications (APPROVED FOR LOCAL IMPLEMENTATION)
+
+- Approved in-app notifications for profile approval, changes requested, rejection, and successful correction resubmission.
+- Approved the header bell and unread count, recent dropdown, All and Unread inbox filters, individual and bulk read actions, retained history, and secure navigation to the relevant owned profile section.
+- Approved responsive desktop and mobile behavior in the existing Wivah design system. Mobile bell opens the full inbox.
+- Delivery stays in the existing React, NestJS, PostgreSQL and Prisma monolith. Email, SMS, WebSockets and additional infrastructure are excluded.
+- Interest, guardian and contact-change event producers remain separate implementation slices.
+- Hosted authentication verification and infrastructure migration remain paused. Implementation is local and does not authorize commit, push, deploy or archive.
+- The owner confirmed post-commit delivery and restart recovery from persistent review history. Integrate the base member-notifications requirements before merging the separate contact-change requirements. Retain the shared history and enforce event-specific access at navigation time.
 
 ## 2027-01-02 — Local authentication checkpoint and infrastructure pause
 

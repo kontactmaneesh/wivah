@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MemberAccessPage } from './features/auth/MemberAccessPage';
 import { PasswordProofPage } from './features/auth/PasswordProofPage';
 import { EmailAdditionPage } from './features/auth/EmailAdditionPage';
+import { NotificationsPage } from './features/notifications/NotificationsPage';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { PublicProfilePage } from './features/landing/PublicProfilePage';
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/member/recommendations" element={<RecommendationsPage />} />
           <Route path="/member/shortlisted" element={<ShortlistedPage />} />
           <Route path="/member/interests" element={<InterestsPage />} />
+          <Route path="/member/notifications" element={<NotificationsPage />} />
           <Route path="/member/profiles" element={<ProfileManagementPage />} />
           <Route path="/member/partner-preferences" element={<PartnerPreferencesPage />} />
           <Route path="/member/account/email" element={<EmailAdditionPage />} />

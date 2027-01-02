@@ -1,9 +1,21 @@
 # Implementation Status
 
-Last updated: 2027-01-01
-Working branch: `feature/member-registration-and-authentication`
+Last updated: 2027-01-02
+Working branch: `feature/member-review-notifications`
 
 Use this page to keep the implementation state clear. **Pushed** means the work is in the shared GitHub branch. **Local** means it exists only in the current working copy and still needs review and a commit/push.
+
+## Member review notifications — verified locally on feature/member-review-notifications
+
+The signed-in owner receives approval, change request, rejection and confirmed correction resubmission notices. Desktop shows five recent items and mobile opens the inbox. All and Unread support cursor navigation, individual reads and recipient-wide bulk reads. Profile actions resolve the latest authorized section and mark the notice read when the section receives focus. Older notices remain in history and link to the current status.
+
+Local verification used disposable PostgreSQL and Chromium fixtures.
+
+- The populated migration test rehearsed a transaction rollback before applying the notification tables. For application rollback, disable the UI first, then the API, retaining the tables, read history and activation boundary. Review decisions and submitted revisions allow catch-up on reactivation.
+- The API regression run passed 21 tests including restart recovery, retry races, cursor isolation, private targets, missing CSRF, invalid sessions, read retention after sign-in and bulk read concurrent with a new arrival. The registry unit test and 16 web regression checks passed.
+- Playwright exercised all four destinations on desktop and mobile, recent notices, history, stale and missing targets, error recovery, keyboard focus and dismissal, live region semantics and 320 CSS pixel layout with 200% text. The dashboard preview, inbox and feedback capture were reviewed alongside the mockups. Announcement checks used accessibility roles, live text and accessible names. Human screen reader audio assessment remains outside the automated evidence. Four local browser authentication regression journeys passed.
+- The local scale fixture gave ten owners 510 unread events each. At 500 and 10,000 profiles, All used an index-only scan and Unread used an index scan. Each plan returned 21 candidates for a page of 20. Ten simultaneous authenticated list requests took 14 ms and 17 ms respectively in one warm local run. These are observations on synthetic data. The browser recorded nine inbox reads across dashboard entry, bell opens, inbox, loading another page, dashboard revisit, target navigation and read confirmation. The API workload runs once per database.
+- The API and web builds, Prisma validation and OpenAPI contract checks passed. Hosted authentication verification and hosting migration remain deferred. Interest, guardian and contact-change producers have separate scopes.
 
 ## Planned MVP implementation sequence
 
@@ -15,7 +27,7 @@ Work through the items below one at a time. For each item, review the relevant p
 | 2 | Real profile photos | Member upload, private processing and delivery, moderation, owner gallery controls, and discovery eligibility are implemented locally and verified. Production R2 credentials and smoke checks remain deployment work. | Implemented and locally verified — uncommitted |
 | 3 | Express interest and contact exchange | Interest API, consent previews, accepted-interest contact access, legacy mutual opt-in, member UI and desktop/mobile journey are implemented locally and verified for this change's scope. Contact-change notification delivery is tracked separately in the [Notifications backlog](../openspec/changes/contact-change-notifications/proposal.md) and remains unimplemented. Blocking and impersonation reporting remain rollout decisions. | Implemented locally and verified — uncommitted |
 | 4 | Preference-based recommendations | Private settings, reviewed matching facts, ranking, view suppression, database snapshots, nightly refresh, shared editor, dashboard cards and full recommendation list are implemented locally. API/UI builds and focused PostgreSQL, worker, scoring, profile, shortlist/interest, photo and UI suites pass. Task 3.2's keyboard and manual VoiceOver verification is complete. Catalogue values and production rollout still need review. | Implemented and locally verified — uncommitted |
-| 5 | Guardian access and notifications | Guardian requests, recorded consent/grants/revocation, event notifications for review and interest activity, and privacy-safe contact-change notices remain to implement. Contact-change notices are tracked in the [Notifications backlog](../openspec/changes/contact-change-notifications/proposal.md). Treat these as separate designs and implementation slices within this milestone. | Pending |
+| 5 | Guardian access and notifications | Guardian requests, recorded consent/grants/revocation, interest activity notifications, and privacy-safe contact-change notices remain to implement. Contact-change notices are tracked in the [Notifications backlog](../openspec/changes/contact-change-notifications/proposal.md). Treat these as separate designs and implementation slices within this milestone. | Member review inbox verified locally. Other events pending. |
 | 6 | Launch readiness | Phase 3 mandatory email-OTP registration, password login, recovery, enrollment and legacy access are implemented locally and verified against disposable PostgreSQL fixtures and desktop/mobile browser journeys. Phase 4 hosted delivery acceptance and Phase 5 staging/production deployment, monitoring and rollback remain pending. The owner has approved local Phase 5 rehearsal only; hosted changes remain unauthorized. | Local authentication verified · hosted gates pending |
 
 Messaging remains outside the agreed MVP. Admin profile review itself is implemented in the local pilot; this list tracks the gaps that remain.

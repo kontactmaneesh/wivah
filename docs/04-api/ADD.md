@@ -242,7 +242,13 @@ Illustrative endpoint group:
 | POST | `/consents` | Record consent |
 | POST | `/consents/:consentId/withdraw` | Withdraw consent |
 | GET | `/notifications` | List notifications |
+| GET | `/notifications/:notificationId/target` | Resolve an owned profile review destination |
 | POST | `/notifications/:notificationId/read` | Mark notification read |
+| POST | `/notifications/read-all` | Mark all recipient notifications read |
+
+The member review inbox accepts `filter=all|unread`, `limit` (1–50, default 20) and the opaque `cursor` returned for that recipient and filter. The list snapshot includes `meta.unreadCount`, `nextCursor` and `catchUpPending`. Refresh page one when catch-up is pending. The owner-only target GET returns profile ID, section and superseded status. After the destination loads, the client explicitly marks the item read. Both writes require the session cookie, trusted origin and CSRF token. A single bulk update covers unread rows visible at statement start. The response includes the current unread count and bulk writes include updatedCount. Success responses use private, no-store. Invalid parameters return 400, missing or expired sessions 401, disallowed sessions or CSRF 403 and unavailable or foreign items 404. See the [local OpenAPI contract](openapi/password-pilot.yaml).
+
+The first inbox read after a gap retries up to 50 missing review events from decisions and submitted corrections since activation. Concurrent retries preserve history through the unique event key. Recovery failure leaves stored rows available and sets catchUpPending.
 
 ## 12. Authorization rules
 
@@ -580,7 +586,9 @@ Rejection, change requests, suspension and restoration require a reason. Decisio
 | Method | Path |
 |---|---|
 | GET | `/notifications` |
+| GET | `/notifications/:notificationId/target` |
 | POST | `/notifications/:notificationId/read` |
+| POST | `/notifications/read-all` |
 | GET | `/consents` |
 | POST | `/consents` |
 | POST | `/consents/:consentId/withdraw` |

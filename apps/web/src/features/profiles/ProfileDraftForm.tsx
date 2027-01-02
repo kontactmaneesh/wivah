@@ -299,10 +299,10 @@ export function ProfileDraftForm({
   }
 
   return (
-    <form className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-7" onSubmit={submit}>
+    <form data-unsaved-profile={hasUnsavedChanges} className="rounded-2xl border border-outline bg-surface p-5 shadow-sm sm:p-7" onSubmit={submit}>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <span className="text-label font-semibold uppercase tracking-[0.12em] text-primary" role="status" aria-atomic="true">{isCorrectionDraft ? 'Correction draft' : profile.status === 'DRAFT' ? 'Private draft' : profile.status === 'PENDING_APPROVAL' ? 'Pending review' : profile.status === 'CHANGES_REQUESTED' ? 'Changes requested' : profile.status === 'APPROVED' ? 'Approved profile' : 'Rejected profile'} · Revision {profile.revision?.revisionNumber ?? 1}</span>
+          <span id="profile-review-current" tabIndex={-1} className="text-label font-semibold uppercase tracking-[0.12em] text-primary" role="status" aria-atomic="true">{isCorrectionDraft ? 'Correction draft' : profile.status === 'DRAFT' ? 'Private draft' : profile.status === 'PENDING_APPROVAL' ? 'Pending review' : profile.status === 'CHANGES_REQUESTED' ? 'Changes requested' : profile.status === 'APPROVED' ? 'Approved profile' : 'Rejected profile'} · Revision {profile.revision?.revisionNumber ?? 1}</span>
           <h2 className="mt-2 font-serif text-section-title font-semibold text-ink">Profile details</h2>
           <p className="mt-1 text-body text-muted">{isEditable ? 'Save what you know now. You can complete the optional details later.' : 'Review the saved details and current review status.'}</p>
         </div>
@@ -313,9 +313,9 @@ export function ProfileDraftForm({
         </div>
       </div>
 
-      {!isEditable && profile.status !== 'CHANGES_REQUESTED' && <FeedbackMessage tone={profile.status === 'PENDING_APPROVAL' ? 'info' : profile.status === 'REJECTED' ? 'error' : 'success'} className="mb-4">{profile.status === 'PENDING_APPROVAL' ? `Submitted for review${profile.submittedAt ? ` on ${new Date(profile.submittedAt).toLocaleString()}` : ''}. This saved revision is read-only while it is pending.` : profile.status === 'APPROVED' ? 'Approved. Your permitted profile summary is visible to signed-in members.' : profile.status === 'REJECTED' ? `Not approved${profile.latestDecision?.reason ? `: ${profile.latestDecision.reason}` : '.'} Rejected profiles cannot be resubmitted in this pilot.` : 'This profile does not have an editable draft.'}</FeedbackMessage>}
+      {!isEditable && profile.status !== 'CHANGES_REQUESTED' && <div tabIndex={-1} id={profile.status === 'PENDING_APPROVAL' ? 'profile-review-pending' : profile.status === 'REJECTED' ? 'profile-review-decision' : 'profile-review-visibility'}><FeedbackMessage tone={profile.status === 'PENDING_APPROVAL' ? 'info' : profile.status === 'REJECTED' ? 'error' : 'success'} className="mb-4">{profile.status === 'PENDING_APPROVAL' ? `Submitted for review${profile.submittedAt ? ` on ${new Date(profile.submittedAt).toLocaleString()}` : ''}. This saved revision is read-only while it is pending.` : profile.status === 'APPROVED' ? 'Approved. Your permitted profile summary is visible to signed-in members.' : profile.status === 'REJECTED' ? `Not approved${profile.latestDecision?.reason ? `: ${profile.latestDecision.reason}` : '.'} Rejected profiles cannot be resubmitted in this pilot.` : 'This profile does not have an editable draft.'}</FeedbackMessage></div>}
 
-      {profile.status === 'CHANGES_REQUESTED' && <section className="mb-5 rounded-xl border border-champagne bg-surface-soft p-4" aria-labelledby="profile-corrections-title">
+      {profile.status === 'CHANGES_REQUESTED' && <section id="profile-review-feedback" tabIndex={-1} className="mb-5 rounded-xl border border-champagne bg-surface-soft p-4" aria-labelledby="profile-corrections-title">
         <h3 id="profile-corrections-title" className="font-semibold text-ink">Changes requested</h3>
         <p className="mt-1 text-secondary leading-relaxed text-muted" role="status" aria-atomic="true">{profile.latestDecision?.reason || 'The reviewer requested updates to your profile.'}</p>
         {genderGuidance}

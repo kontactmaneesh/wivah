@@ -237,7 +237,9 @@ Prevent duplicate active interests for the same pair in either direction. The ex
 
 ### `notifications`
 
-Stores notification recipient, type, payload/reference, read state and timestamps. Avoid putting unnecessary sensitive profile data in notification payloads.
+Stores recipient, registered event type, stable source key, profile and revision references, occurrence time and read time. A unique recipient/type/source key prevents duplicate projections. Profile review notifications contain no reviewer reason, contact value, reviewer identity or profile snapshot. The `notification_recovery_state` row records the activation boundary for reconciliation from durable review decisions and submitted revisions.
+
+The recipient and descending event time plus UUID support keyset paging. The unread index adds the read timestamp after the recipient. Both indexes can scan backwards. Retain read timestamps across retries, sign-in and new revisions. A bulk read updates only rows visible at the statement snapshot. A current target requires a matching owner and latest revision. Superseded history points to current status. Suspended and archived profiles prevent target resolution. The recovery query materializes at most 50 missing events per refresh and checks one more to signal pending work.
 
 ### `audit_logs`
 
