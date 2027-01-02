@@ -1,6 +1,8 @@
+import { CredentialWriteGuard } from './credential-write.guard';
 import {
   Body,
   Controller,
+  UseGuards,
   ForbiddenException,
   HttpCode,
   HttpStatus,
@@ -16,6 +18,7 @@ import { EmailOtpDto, VerifyOtpDto } from './otp.dto';
 import { OtpPurpose } from '@prisma/client';
 
 @Controller('auth/otp')
+@UseGuards(CredentialWriteGuard)
 export class AuthController {
   constructor(
     private readonly auth: AuthService,

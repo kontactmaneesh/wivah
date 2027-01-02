@@ -48,6 +48,39 @@
 
 - [ ] 7.1 Verify Vercel monorepo builds for React/Vite and NestJS including shared packages, native dependencies, Prisma Client and hosted timer dependencies. Local workspace builds and Prisma generation passed. Commercially eligible Vercel staging, DNS/TLS and environment-scoped secret verification remain blocked; no provider settings were changed.
 - [ ] 7.2 Rehearse isolated restore, serialized Prisma migrate deploy, compatibility readers and bounded pooled connections. Compare before/after cohort counts, ownership and active sessions. Measure peak login memory, DB waits and retry throughput. A local rehearsal deployed all migrations to a fresh disposable PostgreSQL database, applied the claim-fencing migration over a synthetic populated schema, confirmed synthetic account ID/hash/profile/role/session preservation, and restored a custom-format backup into a separate disposable database. All temporary databases were dropped. Local baseline: four concurrent Argon2id hashes sampled 166.4 MiB process RSS; 200 `SELECT 1` round trips over eight local clients had 0.98 ms p50, 1.83 ms p95 and 2.04 ms max; 50 outbox messages with 100 mocked transient/success attempts completed through Prisma at 533.5 messages/second. These synthetic local results are not production limits and do not measure the hosted login HTTP path or provider throughput. Hosted Neon restore/pool evidence and representative DB wait/load measurements remain pending.
+
+  **Local rehearsal at `44b50d6` (detached worktree).** Registry DNS and an uncached node-addon-api tarball blocked fresh npm ci. Copied installed dependencies, regenerated Prisma Client and built API and web with clean output directories. Brand, email reliability and hosted security tests passed 19/19. PostgreSQL password-pilot suite passed 21/21 with a temporary encryption key and mocked mail. Without the key the parallel reset case had zero successes.
+
+  Single local Nest process, 32 synthetic verified members per batch, same accounts reused, successful HTTP password logins, raised test throttles and Resend disabled. Sampled process RSS and PostgreSQL activity approximately every 25 ms plus sampling overhead. Initial RSS 264 MiB. Peaks are cumulative across batches.
+
+  | Concurrent requests | p50 / p95 ms | Logins/s | Peak RSS MiB | Peak API connections | Peak active lock waiters |
+  | --- | --- | --- | --- | --- | --- |
+  | 1 | 32.4 / 66.5 | 27.6 | 361 | 2 | 0 |
+  | 4 | 47.0 / 103.3 | 64.4 | 563 | 4 | 2 |
+  | 8 | 70.6 / 93.8 | 83.2 | 579 | 10 | 5 |
+
+  Applied migrations once to a fresh database. Stopped API writes, streamed a PostgreSQL custom dump through memory into a separate empty database via pg_restore and restarted against the restore. Identical joined member IDs, emails, password hashes, profile IDs and ownership, roles and session IDs, hashes and statuses. All 96 cookies matched their expected active owners and returned HTTP 200 on session lookup. Dropped both disposable databases. Short local batches measure sampled lock contention only. See the follow-up below.
+
+  **2027-01-02 · Local 7.2 follow-up.** Separate detached worktrees for 7f1bd48 and 44b50d6. Registry ping succeeded with network access. One fresh npm ci installed 641 packages at 44b50d6. Parent installed offline. Both API builds used their own generated Prisma clients. PostgreSQL 19 on loopback with disposable databases, synthetic fixtures and Resend disabled.
+
+  **Historical failure on the unpatched parent.** Applied parent migrations, seeded 40 members with roles and profiles and an active EMAIL_OTP session, then applied the three additive migrations. Parent GET /api/v1/auth/session returned 200 for the legacy session before and after migration and after current writes. Current password login and session lookup succeeded. Switching back to the parent returned 500 for the new session and 401 for a random token. Direct parent Prisma lookup read EMAIL_OTP but raised P2023 for PASSWORD, absent from its SessionMethod enum. Require a compatible rollback reader before enabling new writes. Session coverage only. Other new enum values and credential revocation require separate compatibility review.
+
+  **Pool saturation.** Single API process, pg default max 10. Closed-loop successful member password logins, distinct synthetic account per worker, test limits raised to 1,000 and synthetic attempts cleared between batches. Stop submissions after 850 completions or 15 seconds, drain outstanding requests. Instrumented pg.Pool.connect from request to acquisition for calls entering with all slots occupied. Sampled waitingCount and totalCount every 5 ms and at checkout. Queue depths are observed peaks.
+
+  | Workers | Successes / seconds | Peak connections | Queued / checkouts | Peak queue | Queued p50 / p95 / max (ms) |
+  | --- | --- | --- | --- | --- | --- |
+  | 4 | 853 / 8.03 | 5 | 0 / 4314 | 1 | n/a |
+  | 16 | 865 / 7.54 | 10 | 34 / 4363 | 6 | 0.96 / 5.37 / 14.66 |
+  | 32 | 881 / 7.81 | 10 | 72 / 4454 | 22 | 6.76 / 15.31 / 15.82 |
+
+  At four workers the brief pending acquisition occurred below capacity. Higher concurrency saturated the pool intermittently. All 2,599 requests succeeded. These bounded runs measured checkout delays independently of SQL lock waits. Hosted load, isolated hosted restore and compatible rollback acceptance remain pending.
+
+
+  **2027-01-02 · Local session rollback passed.** Use the expanded reader from 44b50d6 plus CredentialWriteGuard and its controller bindings with AUTH_ROLLBACK_MODE=true. Keep the matching member web client. The parent cannot decode PASSWORD. Preserve the additive schema, session methods and credential versions. See docs/IMPLEMENTATION_STATUS.md for the operating procedure.
+
+  Disposable PostgreSQL with Resend disabled, API build and password-pilot integration suite passed (21/21). Tested separate normal and fenced processes and a second pairing with the original 44b50d6 API as issuer. Both accepted a pre-migration EMAIL_OTP cookie and PASSWORD sessions from each process. Paused OTP requests, registration and reset returned 503. A reset on the normal issuer consumed one proof once, incremented credentialVersion, revoked both password sessions and invalidated the previous password on both processes. The unrelated legacy session survived. Rollback rejected a synthetic active stale-version session and accepted the replacement password and fresh session. Hosted acceptance and full release rehearsal remain pending.
+
+
 - [ ] 7.3 Verify wivaah.com and api.wivaah.com browser flow, TLS, credentialed CORS, CSRF writes, cache isolation, login, reset, legacy enrollment, resend and signed webhook recovery on staging. Keep auth.wivaah.com as sender.
 - [ ] 7.4 Exercise alerts, scheduler outage, compatible app rollback and queue reconciliation with new and reset accounts. Document named responders, accepted service thresholds, RPO/RTO, retention and release stop conditions.
 

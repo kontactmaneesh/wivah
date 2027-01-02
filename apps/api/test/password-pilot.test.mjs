@@ -83,7 +83,7 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
 
   const db = new pg.Client({ connectionString: database.href });
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: database.href }) });
-  let child, peer;
+  let child, peer, rollback;
   try {
     await db.connect();
     const migrations = new URL('../prisma/migrations/', import.meta.url);
@@ -105,7 +105,8 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     await db.query(`INSERT INTO "profiles" (id,"createdByUserId","updatedAt") VALUES ($1,$2,NOW())`, [legacyProfileId, legacyId]);
     await db.query(`INSERT INTO "profile_revisions" (id,"profileId","revisionNumber","displayName","updatedAt") VALUES ($1,$2,1,'Legacy Example',NOW())`, [randomUUID(), legacyProfileId]);
     const legacySessionId = randomUUID();
-    await db.query(`INSERT INTO "sessions" (id,"userId","secretHash","idleExpiresAt","absoluteExpiresAt") VALUES ($1,$2,$3,NOW(),NOW())`, [legacySessionId, legacyId, randomBytes(32).toString('hex')]);
+    const legacyToken = randomBytes(32).toString('base64url');
+    await db.query(`INSERT INTO "sessions" (id,"userId","secretHash","idleExpiresAt","absoluteExpiresAt") VALUES ($1,$2,$3,NOW()+INTERVAL '30 minutes',NOW()+INTERVAL '1 day')`, [legacySessionId, legacyId, createHash('sha256').update(legacyToken).digest('hex')]);
     for (const file of files.slice(files.indexOf(pilotMigration), files.indexOf(memberAuthMigration))) {
       await db.query(await readFile(file, 'utf8'));
     }
@@ -187,9 +188,13 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
     const sharedOtpSecret = randomBytes(32).toString('hex');
     const sweepSecret = randomBytes(32).toString('base64url');
     const webhookSecret = `whsec_${randomBytes(32).toString('base64')}`;
-    const startApi = (port) => spawn(process.execPath, ['dist/apps/api/src/main.js'], {
+    // Optionally run the issuing process from a separately built release.
+    const entry = 'dist/apps/api/src/main.js';
+    const issuer = process.env.ROLLBACK_TEST_ISSUER_MAIN || entry;
+    const startApi = (port, paused = false) => spawn(process.execPath, [paused ? entry : issuer], {
       env: {
         ...process.env,
+        AUTH_ROLLBACK_MODE: String(paused),
         NODE_ENV: 'development',
         DATABASE_URL: database.href,
         PORT: String(port),
@@ -450,6 +455,27 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(member.sessions[0].method, 'PASSWORD');
       assert.equal(complete.cookies.wivah_session?.length > 20, true);
       assert.equal(complete.cookies.wivah_auth_proof, '');
+      // Same expanded schema, independent process with the rollback write fence enabled.
+      const rollbackPort = await availablePort();
+      rollback = startApi(rollbackPort, true);
+      const fallback = `http://127.0.0.1:${rollbackPort}/api/v1`;
+      await waitForApi(fallback, rollback);
+      const sessionStatus = async (server, token) =>
+        (await call('/auth/session', { server, cookies: `wivah_session=${token}` })).status;
+      const loginAt = (server, password) => call('/auth/member/login', {
+        server, method: 'POST', body: { email: verifiedEmail, password },
+      });
+      const rollbackLogin = await loginAt(fallback, details.password);
+      assert.equal(rollbackLogin.status, 200);
+      const oldTokens = [complete.cookies.wivah_session, rollbackLogin.cookies.wivah_session];
+      for (const server of [base, fallback]) {
+        for (const token of [legacyToken, ...oldTokens]) assert.equal(await sessionStatus(server, token), 200);
+      }
+      assert.equal((await call('/auth/otp/request', {
+        server: fallback, method: 'POST', body: { email: verifiedEmail, purpose: 'RECOVERY' },
+      })).status, 503);
+      assert.equal((await call('/auth/member/register', { server: fallback, method: 'POST', body: details })).status, 503);
+      assert.equal((await call('/auth/register', { server: fallback, method: 'POST', body: details })).status, 503);
       await sleep(1_100);
       const unknownRecoveryRequest = await post('/auth/otp/request', { email: email(), purpose: 'RECOVERY' });
       const recoveryRequest = await post('/auth/otp/request', { email: verifiedEmail, purpose: 'RECOVERY' });
@@ -458,6 +484,10 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       const recoveryVerified = await post('/auth/otp/verify', { email: verifiedEmail, purpose: 'RECOVERY', code: '000000' });
       assert.equal(recoveryVerified.status, 200, JSON.stringify(recoveryVerified.data));
       assert.equal(recoveryVerified.cookies.wivah_session, undefined);
+      assert.equal((await call('/auth/member/recover', {
+        server: fallback, method: 'POST', body: { password: 'new correct horse battery staple' },
+        cookies: `wivah_auth_proof=${recoveryVerified.cookies.wivah_auth_proof}`,
+      })).status, 503);
       const resetAttempts = await Promise.all([
         call('/auth/member/recover', { method: 'POST', body: { password: 'new correct horse battery staple' }, cookies: `wivah_auth_proof=${recoveryVerified.cookies.wivah_auth_proof}` }),
         call('/auth/member/recover', { method: 'POST', body: { password: 'new correct horse battery staple' }, cookies: `wivah_auth_proof=${recoveryVerified.cookies.wivah_auth_proof}` }),
@@ -466,6 +496,21 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(resetAttempts.filter(({ status }) => status === 401).length, 1);
       assert.equal((await call('/auth/session', { cookies: `wivah_session=${complete.cookies.wivah_session}` })).status, 401);
       assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).credentialVersion, 1);
+      assert.equal(await prisma.session.count({ where: { userId: member.id, status: 'REVOKED', revokedAt: { not: null } } }), 2);
+      for (const server of [fallback, base]) {
+        for (const token of oldTokens) assert.equal(await sessionStatus(server, token), 401);
+        assert.equal(await sessionStatus(server, legacyToken), 200);
+        assert.equal((await loginAt(server, details.password)).status, 401);
+      }
+      // Simulate a late insert after the reset transaction revoked every visible session.
+      const staleToken = randomBytes(32).toString('base64url');
+      const stale = await prisma.session.create({ data: {
+        userId: member.id, method: 'PASSWORD', credentialVersion: 0,
+        secretHash: createHash('sha256').update(staleToken).digest('hex'),
+        idleExpiresAt: new Date(Date.now() + 60_000), absoluteExpiresAt: new Date(Date.now() + 120_000),
+      } });
+      assert.equal(await sessionStatus(fallback, staleToken), 401);
+      assert.equal((await prisma.session.findUniqueOrThrow({ where: { id: stale.id } })).status, 'REVOKED');
       const notice = await prisma.emailDelivery.findFirst({ where: { challengeId: null }, orderBy: { createdAt: 'desc' } });
       assert.equal(notice?.status, 'FAILED', 'the post-commit dispatch records the unavailable local Resend configuration');
       assert.equal(notice?.lastErrorCategory, 'configuration_missing');
@@ -475,6 +520,10 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal(login.status, 200);
       const memberSession = `wivah_session=${login.cookies.wivah_session}`;
       const newSessionRecord = await prisma.session.findUniqueOrThrow({ where: { secretHash: createHash('sha256').update(login.cookies.wivah_session).digest('hex') } });
+      assert.equal(await sessionStatus(fallback, login.cookies.wivah_session), 200);
+      const restoredLogin = await loginAt(fallback, 'new correct horse battery staple');
+      assert.equal(restoredLogin.status, 200);
+      assert.equal(await sessionStatus(base, restoredLogin.cookies.wivah_session), 200);
       assert.equal(newSessionRecord.credentialVersion, 1, 'new session snapshots the current credential version');
       assert.equal((await call('/auth/session', { cookies: memberSession })).status, 200);
 
@@ -1170,6 +1219,11 @@ test('password pilot and legacy OTP regression', { timeout: 45_000 }, async (t) 
       assert.equal((await post('/auth/otp/verify', { email: lockedEmail, purpose: 'REGISTRATION', code: '000000' })).status, 400, 'the correct code is rejected after five guesses');
     });
   } finally {
+    if (rollback?.exitCode === null && rollback.signalCode === null) {
+      const stopped = once(rollback, 'exit');
+      rollback.kill();
+      await stopped;
+    }
     if (peer?.exitCode === null && peer.signalCode === null) {
       const stopped = once(peer, 'exit');
       peer.kill();

@@ -1,4 +1,10 @@
 
+## 2027-01-02 — Local authentication checkpoint and infrastructure pause
+
+- Continue local MVP work within the zero infrastructure budget. Retain the existing Vercel configuration and Worker source. Oracle migration awaits Always Free capacity. Commercial hosting eligibility and hosted acceptance remain open.
+- Retain the expanded Prisma reader and credential-version checks during rollback. Use the tested write pause described in IMPLEMENTATION_STATUS.md. Keep require-email-otp-registration open until its release gates pass.
+- Hold branch publication until read-only evidence confirms a push cannot trigger deployment or infrastructure changes. Independent feature work requires owner approval.
+
 ## 2026-12-31 — Verified email registration and member password access (APPROVED)
 
 - New member registration requires a six-digit email OTP with a five-minute expiry. Successful verification grants a single-use signup proof that expires after ten minutes. Password creation follows email verification. Mobile remains optional and SMS verification is deferred.

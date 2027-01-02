@@ -1,3 +1,4 @@
+import { CredentialWriteGuard } from './credential-write.guard';
 import { Body, Controller, ForbiddenException, Header, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { EmailChangeDto, PasswordLoginDto, PasswordProofDto, VerifiedRegistrationDto } from './password-auth.dto';
@@ -15,6 +16,7 @@ export class MemberAuthenticationController {
   constructor(private readonly auth: PasswordAuthService, private readonly config: ConfigService, private readonly otp: AuthService) {}
 
   @Post('register')
+  @UseGuards(CredentialWriteGuard)
   @HttpCode(HttpStatus.CREATED)
   @Header('Cache-Control', 'no-store')
   async register(@Body() body: VerifiedRegistrationDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
@@ -45,6 +47,7 @@ export class MemberAuthenticationController {
   }
 
   @Post('enroll')
+  @UseGuards(CredentialWriteGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   async enroll(@Body() body: PasswordProofDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
@@ -55,6 +58,7 @@ export class MemberAuthenticationController {
   }
 
   @Post('recover')
+  @UseGuards(CredentialWriteGuard)
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
   async recover(@Body() body: PasswordProofDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
@@ -65,6 +69,7 @@ export class MemberAuthenticationController {
   }
 
   @Post('email/request')
+  @UseGuards(CredentialWriteGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   @UseGuards(SessionAuthGuard)
   @Header('Cache-Control', 'no-store')
@@ -76,6 +81,7 @@ export class MemberAuthenticationController {
   }
 
   @Post('email/confirm')
+  @UseGuards(CredentialWriteGuard)
   @HttpCode(HttpStatus.OK)
   @UseGuards(SessionAuthGuard)
   @Header('Cache-Control', 'no-store')
